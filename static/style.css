@@ -319,6 +319,17 @@ nav .menu.shut .menu-items { display: none; }
 .mc b { margin-left: auto; font-variant-numeric: tabular-nums; }
 .mc s { color: #999; font-size: 11px; text-decoration: line-through; }
 .mc.ch { border-color: #9cbbe6; background: #f2f7ff; }
+/* recipe tree */
+.rtree { font-size: 13px; }
+.rt-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; padding: 2px 4px; border-radius: 5px; border-left: 2px solid transparent; }
+.rt-row.path { border-left-color: #9cbbe6; }
+.rt-row.cur { background: #eef5ff; }
+.rt-row:hover { background: #f6f4ee; }
+.rt-fold { width: 12px; display: inline-block; text-decoration: none; color: var(--muted); }
+.rt-lab { font-weight: 500; }
+.rt-row.cur .rt-lab { font-weight: 700; }
+.rt-m { color: var(--muted); flex-basis: 100%; padding-left: 18px; }
+.rt-del { color: #b55; text-decoration: none; font-size: 12px; }
 
 .py-toast { position: fixed; right: 16px; bottom: 16px; z-index: 50; max-width: 420px; padding: 10px 14px; border-radius: 8px;
   background: #1d1d1b; color: #fff; font-size: 13.5px; box-shadow: 0 4px 14px rgba(0,0,0,.25); display: none; }

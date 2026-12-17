@@ -819,6 +819,15 @@
       const y = sc.scrollTop; host.style.minHeight = host.offsetHeight + "px";
       try { await f(); } finally { sc.scrollTop = y; setTimeout(() => { host.style.minHeight = ""; sc.scrollTop = y; }, 400); }
     };
+    // the recipe is a tree: every Apply adds a child of the current design; going up or clicking another node keeps all branches
+    let nid = 0;
+    const mkNode = (step, parent) => ({ id: ++nid, step, parent, kids: [], values: null, r: null, ok: true });
+    st.tree = mkNode(null, null); st.node = st.tree; st.fold = new Set();
+    const pathOf = (n) => { const p = []; for (let x = n; x && x.parent; x = x.parent) p.unshift(x); return p; };
+    const findNode = (id, n = st.tree) => { if (n.id === id) return n; for (const k of n.kids) { const f = findNode(id, k); if (f) return f; } return null; };
+    const clearValues = (n = st.tree) => { n.values = null; n.r = null; n.ok = true; n.kids.forEach((k) => clearValues(k)); };
+    const goTo = (n) => { st.node = n; st.steps = pathOf(n).map((x) => x.step); reset(); return render(); };
+    const newTree = () => { st.tree = mkNode(null, null); st.node = st.tree; st.steps = []; st.fold.clear(); };
     async function replay() {
       // the start design (direct / transposed FIR, or any graph from the analyzer); every step is re-applied and re-checked by the KB
       let g = st.custom || firGraphJS(st.h.length);
@@ -831,9 +840,19 @@
         g = r.graph;
       }
       st.results = res; st.cur = g; st.view = -1;
+      // remember each design's metrics on its tree node, so other branches show them without being replayed
+      const path = pathOf(st.node), off = 1 + base.length;
+      st.tree.values = res[off - 1].values; st.tree.label = res[off - 1].step ? res[off - 1].step.label : res[0].label;
+      path.forEach((n, j) => { const x = res[off + j]; if (x) { n.values = x.values; n.r = x.r; n.ok = x.ok; } else { n.ok = false; } });
     }
     const reset = () => { st.results = null; st.nb = null; st.live = null; st.cut.clear(); st.r = {}; st.clk = 0; st.gaText = null; st.gaRes = null; };
-    const addStep = (s) => { st.steps.push(s); reset(); return render(); };
+    const addStep = (s) => {
+      const key = JSON.stringify([s.op, s.params]);
+      let c = st.node.kids.find((k) => JSON.stringify([k.step.op, k.step.params]) === key);   // the same step again: reuse that branch
+      if (!c) { c = mkNode(s, st.node); st.node.kids.push(c); }
+      st.fold.delete(st.node.id);
+      return goTo(c);
+    };
     const WHY = {
       multipliers: "Fine-grain splits multipliers only: pick multiplier branches (with a coefficient) that are not split yet.",
       stage_times: "The two stages must share the multiplier time: m1 + m2 = T_M with both > 0.", edges_given: "Select at least one multiplier.",
@@ -989,7 +1008,7 @@
       const transformTab = groups.map((gr) => grp(gr.name, gr.ids.map((id) => { const t = TOOLS[id];
           return `<button class="xl-tool${st.tool === id ? " on" : ""}" data-tool="${id}" title="${esc(t.what || t.name)}"><span class="ic">${t.ic}</span>${esc(t.name)}${t.planned ? '<span class="muted" style="font-size:10px">planned</span>' : ""}</button>`; }).join("")
           + (gr.name === "Start" ? rb('data-ptoggle="editor" data-show="1"', visible("editor") && !st.layout.collapsed.includes("editor") && activeOf(stackOf("editor") || ["editor"]) === "editor", "▤", "JSON editor", "Show the design as JSON: edit it, analyze it, start from it") : ""))).join("")
-        + grp("Recipe", rb('id="xl-undo"', false, "↶", "Undo", "Remove the last step", st.steps.length ? "" : " disabled") + rb('id="xl-clear"', false, "✕", "Clear", "Remove every step", st.steps.length ? "" : " disabled"));
+        + grp("Recipe", rb('id="xl-undo"', false, "↶", "Up", "Go back one level; this branch stays in the recipe tree", st.steps.length ? "" : " disabled") + rb('id="xl-clear"', false, "⌂", "Start", "Back to the start design; every branch stays in the recipe tree", st.steps.length ? "" : " disabled"));
       const viewTab = grp("Graph", rb('data-gmode="sfg"', st.gv.mode === "sfg" && !dfgOnly, "↝", "SFG", "Signal-flow graph (Parhi §1.4.2): gains on branches, z⁻¹ on delayed branches", dfgOnly ? " disabled" : "")
             + rb('data-gmode="block"', st.gv.mode === "block" && !dfgOnly, "▭", "Block diagram", "Block diagram (Parhi §1.4.1): multipliers, adders and D registers", dfgOnly ? " disabled" : "")
             + rb('data-gmode="dfg"', st.gv.mode === "dfg" || dfgOnly, "◉", "DFG", "Data-flow graph (Parhi §1.4.3): operations only; branch points folded into the edges"))
@@ -1007,15 +1026,28 @@
       const simPane = `<div class="xl-simbar" style="margin-top:0"><b>Input</b> <select id="xl-in">${Object.entries(INPUTS).map(([k, [l]]) => `<option value="${k}"${k === st.inp ? " selected" : ""}>${l}</option>`).join("")}</select>
             <button id="xl-step" title="One clock">Step ▸</button><button id="xl-play" class="${st.playing ? "on" : ""}">${st.playing ? "Pause" : "Play"}</button><button id="xl-t0" title="Back to k = 0">⟲</button>
             <label><input id="xl-vals" type="checkbox"${st.vals ? " checked" : ""}> values on the graph</label><span class="muted">clock k = ${st.clk}</span></div>${simHtml}`;
-      const recipePane = `<p class="muted small" style="margin-top:0">Every step checked by the KB; "view" shows that design on the canvas.</p>
+      const pathIds = new Set([st.tree.id, ...pathOf(st.node).map((n) => n.id)]);
+      const mtx = (v) => v ? `M ${fmt(v.multipliers)} · A ${fmt(v.adders)} · R ${fmt(v.delays)} · CP ${fmt(v.critical_path)} · L ${fmt(v.parallelism)} · T<sub>clk</sub>/L ${fmt(v.sample_period)}` : '<span class="muted">open it to compute</span>';
+      const count = (n) => n.kids.reduce((a, k) => a + 1 + count(k), 0);
+      const treeHtml = (n, d) => { const f = st.fold.has(n.id), cur = n === st.node;
+        return `<div class="rt-row${cur ? " cur" : ""}${pathIds.has(n.id) ? " path" : ""}" style="padding-left:${4 + d * 18}px">
+            ${n.kids.length ? `<a href="#" class="rt-fold" data-fold="${n.id}" title="${f ? "Unfold" : "Fold"}">${f ? "▸" : "▾"}</a>` : '<span class="rt-fold"></span>'}
+            <a href="#" data-node="${n.id}" class="rt-lab" title="Show this design and continue from it">${esc(n.step ? opLabel(n.step) : n.label || "start design")}</a>
+            ${!n.ok ? '<span class="bad small">no longer applies</span>' : ""}${f ? `<span class="muted small">(${count(n)} more)</span>` : ""}
+            ${cur ? '<span class="badge">current</span>' : ""}${n.parent ? `<a href="#" class="rt-del" data-del="${n.id}" title="Delete this branch">✕</a>` : ""}
+            <span class="rt-m small">${mtx(n.values)}</span></div>${f ? "" : n.kids.map((k) => treeHtml(k, d + 1)).join("")}`; };
+      const recipePane = `<p class="muted small" style="margin-top:0">Every Apply adds a branch under the current design. Click any design to show it and continue from there, ↶ Up goes one level back, and no branch is lost; ✕ deletes one.</p>
+        <div class="rtree">${treeHtml(st.tree, 0)}</div>
+        <details style="margin-top:8px"><summary class="small">Checks, Lean theorems and metric changes along the current branch</summary>
         <table class="mtab" style="font-size:12.5px"><tr><th>#</th><th>step</th><th>checks</th><th>Lean</th>${KEYS.map(([, l]) => `<th>${l}</th>`).join("")}<th></th></tr>
           ${res.map((x, i) => `<tr${x === shown ? ' style="background:#eef5ff"' : ""}>
             <td>${i}</td><td>${x.step ? esc(opLabel(x.step)) : esc(x.label)}${x.step && !x.ok ? `<div class="bad small">${esc(x.r.error || (x.r.checks || []).filter((c) => !c.ok).map((c) => c.detail).join("; ") || "invalid")}</div>` : ""}<div class="muted small">${esc((x.r && x.r.relation) || "")}</div></td>
             <td class="small">${x.r ? (x.r.checks || []).map((c) => `<span title="${esc(c.detail)}">${c.ok ? "✓" : "✗"} ${esc(c.id)}</span>`).join("<br>") : ""}</td>
             <td><div class="fact"><code>${x.r ? (x.r.lean || []).map(esc).join(", ") : st.custom ? "" : "DSP.firDirectSFG_correct"}</code></div></td>
-            ${vals(x.values)}<td>${x.graph ? `<a href="#" data-view="${i}">view</a>` : ""}</td></tr>
-            ${i > 0 && x.values ? `<tr class="muted small"><td></td><td colspan="3" style="text-align:right">change</td>${delta(res[i - 1].values, x.values)}<td></td></tr>` : ""}`).join("")}</table>
-        ${broken ? `<p class="bad">The recipe stops at the first step that no longer applies (for example after you changed N); undo it or clear.</p>` : ""}`;
+            ${vals(x.values)}<td>${x.graph ? `<a href="#" data-view="${i}">show</a>` : ""}</td></tr>
+            ${i > 0 && x.values ? `<tr class="muted small"><td></td><td colspan="3" style="text-align:right">change</td>${delta(res[i - 1].values, x.values)}<td></td></tr>` : ""}`).join("")}
+        </table></details>
+        ${broken ? `<p class="bad">This branch stops at a step that no longer applies (for example after you changed N); go up or pick another branch.</p>` : ""}`;
       const body = { tool: sidePane(), metrics: metricsPane(st.gaRes || st.mcache.get(g), res[0].values, st.gaRes ? "the edited JSON" : shownLabel), editor: editorPane(), sim: simPane, recipe: recipePane };
       const title = { ...PANES, tool: `${T.ic} ${T.name}` };
       const stackHtml = (k) => { const vis = k.filter(visible), id = activeOf(k), c = st.layout.collapsed.includes(id);
@@ -1071,8 +1103,14 @@
           for (const p0 of z.querySelectorAll(".wb-pane")) { if (p0.dataset.pane === id) continue; const r0 = p0.getBoundingClientRect();
             if (horiz ? e.clientY < r0.bottom && e.clientX < r0.left + r0.width / 2 : e.clientY < r0.top + r0.height / 2) { before = p0.dataset.pane; break; } }
           movePane(id, z.dataset.zone, before); render(); }; });
-      on("#xl-undo", "onclick", () => { st.steps.pop(); reset(); render(); });
-      on("#xl-clear", "onclick", () => { st.steps = []; reset(); render(); });
+      on("#xl-undo", "onclick", () => { if (st.node.parent) goTo(st.node.parent); });
+      on("#xl-clear", "onclick", () => goTo(st.tree));
+      host.querySelectorAll("[data-node]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); const n = findNode(+a.dataset.node); if (n) { st.clk = 0; goTo(n); } }));
+      host.querySelectorAll("[data-fold]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); const id = +a.dataset.fold; st.fold.has(id) ? st.fold.delete(id) : st.fold.add(id); render(); }));
+      host.querySelectorAll("[data-del]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); const n = findNode(+a.dataset.del); if (!n || !n.parent) return;
+        n.parent.kids = n.parent.kids.filter((k) => k !== n);
+        for (let x = st.node; x; x = x.parent) if (x === n) return goTo(n.parent);
+        render(); }));
       on("#xl-latest", "onclick", (e) => { e.preventDefault(); st.view = -1; render(); });
       on("#xl-check", "onclick", async () => { await check(); await render(); popup(st.live); });
       on("#xl-apply", "onclick", () => { popup(null); const T = TOOLS[st.tool]; return addStep({ op: T.op, params: paramsOf(st.tool) }); });
@@ -1086,11 +1124,11 @@
       host.querySelectorAll("[data-view]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); st.view = +a.dataset.view; st.clk = 0; st.gaText = null; st.gaRes = null; render(); }));
       host.querySelectorAll("[data-nb]").forEach((b) => (b.onclick = () => { const c = st.nb.candidates[+b.dataset.nb]; addStep({ op: c.op, params: c.params, label: c.label }); }));
       host.querySelectorAll("[data-nbv]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); const c = st.nb.candidates[+a.dataset.nbv]; drawIt(c.graph, `preview: ${c.label} (not applied; Apply adds it)`); }));
-      on("#xl-N", "onchange", (e) => { const n = Math.max(1, Math.min(32, +e.target.value || 1)); const h = st.h.slice(0, n); while (h.length < n) h.push(1); st.h = h; reset(); render(); });
-      host.querySelectorAll("[data-form]").forEach((b) => (b.onclick = () => { st.form = b.dataset.form; reset(); render(); }));
+      on("#xl-N", "onchange", (e) => { const n = Math.max(1, Math.min(32, +e.target.value || 1)); const h = st.h.slice(0, n); while (h.length < n) h.push(1); st.h = h; clearValues(); reset(); render(); });
+      host.querySelectorAll("[data-form]").forEach((b) => (b.onclick = () => { st.form = b.dataset.form; clearValues(); reset(); render(); }));
       host.querySelectorAll(".xl-h").forEach((el) => (el.onchange = () => { st.h[+el.dataset.i] = +el.value || 0; render(); }));
       on("#xl-htxt", "onchange", (e) => { const v = e.target.value.split(/[\s,]+/).filter(Boolean).map(Number); st.h = st.h.map((_, i) => (Number.isFinite(v[i]) ? v[i] : 0)); render(); });
-      on("#xl-fir", "onclick", () => { st.custom = null; st.steps = []; reset(); render(); });
+      on("#xl-fir", "onclick", () => { st.custom = null; newTree(); reset(); render(); });
       on("#xl-json", "oninput", (e) => { st.gaText = e.target.value; });
       on("#xl-revert", "onclick", () => { st.gaText = null; st.gaRes = null; render(); });
       const parsed = () => { try { return JSON.parse(q("#xl-json").value); } catch (err) { st.gaRes = { error: "JSON: " + err.message }; return null; } };
@@ -1099,7 +1137,7 @@
         const r = await post("/api/graph/analyze", { graph: gr, params: { t_mult: 2, t_add: 1 } }); if (r.error) { st.gaRes = r; return render(); }
         const taps = (gr.edges || []).map((e) => String(e.gain ?? "")).join(" ").match(/h(\d+)/g) || [];
         const need = taps.length ? 1 + Math.max(...taps.map((t) => +t.slice(1))) : 0; while (st.h.length < need) st.h.push(1);
-        st.custom = gr; st.steps = []; reset(); st.tool = "design"; render(); });
+        st.custom = gr; newTree(); reset(); st.tool = "design"; render(); });
       on("#xl-in", "onchange", (e) => { st.inp = e.target.value; st.clk = 0; render(); });
       on("#xl-step", "onclick", () => { stopPlay(); st.clk++; render(); });
       on("#xl-t0", "onclick", () => { stopPlay(); st.clk = 0; render(); });
@@ -1136,7 +1174,7 @@
         <p class="muted small">Retiming for the minimum clock (Parhi §4.4) and folding (Ch. 6) join this list when they are formalized.</p>`;
     }
     render();
-    return { change: (c) => { st.h = c.h; st.form = c.form; reset(); render(); } };
+    return { change: (c) => { st.h = c.h; st.form = c.form; clearValues(); reset(); render(); } };
   }
 
   /** The Explorer tab: a full page for transforming a filter step by step and exploring systematically. */
