@@ -343,7 +343,7 @@
    "id": "xf",
    "title": "Structure-to-structure transformations",
    "type": "root",
-   "note": "Transformations that change a structure while keeping its function: transposition, pipelining, fine-grain pipelining, parallel processing, unfolding, look-ahead, and their use for speed and low power. X0 is the machine-readable catalogue (MCP list_transformations).",
+   "note": "Transformations that change a structure while keeping its function: transposition, pipelining, fine-grain pipelining, parallel processing, unfolding, look-ahead, retiming (X13) and folding (X16), and their use for speed, area and low power. X0 is the machine-readable catalogue (MCP list_transformations).",
    "children": [
     {
      "id": "xforms",

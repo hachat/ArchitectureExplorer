@@ -1318,7 +1318,7 @@
         ${nb.candidates.map((c, i) => `<tr><td>${front.has(i) ? '<b style="color:#1f6fb2">●</b> ' : ""}${esc(c.label)}${c.valid ? "" : `<div class="muted">✗ ${esc((c.checks || []).filter((k) => !k.ok).map((k) => k.id).join(", ") || c.error || "")}</div>`}</td>
           ${c.after ? `<td>${obj(c)[0]}</td><td>${fmt(c.after.sample_period)}</td>` : "<td></td><td></td>"}
           <td style="white-space:nowrap">${c.valid && c.graph ? `<a href="#" data-nbv="${i}">preview</a> <button data-nb="${i}">Apply</button>` : ""}</td></tr>`).join("")}</table>
-        <p class="muted small">Retiming for the minimum clock (Parhi §4.4) and folding (Ch. 6) join this list when they are formalized.</p>`;
+        <p class="muted small">Folding (Ch. 6) is in the list with N = 2, 4 and N = the number of multipliers (folding sets in ASAP order; use the Fold tool to choose your own). Retiming for the minimum clock (Parhi §4.4) joins it when it is formalized.</p>`;
     }
     render();
     return { change: (c) => { st.h = c.h; st.form = c.form; clearValues(); reset(); render(); } };

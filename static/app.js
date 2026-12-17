@@ -124,6 +124,19 @@ function srcHtml(s) {
   return `<div class="src">${esc(s.title || s.citation || s.file)} ${s.link ? `<a href="${s.link}" target="_blank">open</a>` : ""}</div>`;
 }
 const techLink = (t) => `<div class="src"><a href="#${t.id}">#${t.seq} ${t.id}</a> ${esc(t.name)} <span class="muted">${esc(t.outline || "")}</span></div>`;
+// the Lean knowledge base concepts and catalogue transformations that formalize a technique (ontology "technique"/"techniques")
+let ontoCache = null, xfCache = null;
+async function leanFor(tid) {
+  try {
+    ontoCache = ontoCache || await (await fetch("/static/ontology.json")).json();
+    xfCache = xfCache || await (await fetch("/static/transformations.json")).json();
+  } catch (e) { return ""; }
+  const cs = ontoCache.nodes.filter((n) => n.technique === tid || (n.techniques || []).includes(tid));
+  const xs = xfCache.transformations.filter((x) => (x.techniques || []).includes(tid));
+  if (!cs.length && !xs.length) return `<h4>Lean knowledge base</h4><div class="muted">not formalized yet</div>`;
+  return `<h4>Lean knowledge base</h4>${cs.map((n) => `<div class="src"><a href="#lean/c-${esc(n.id)}">${esc(n.label)}</a> <span class="muted">(${esc(n.kind)}, ${esc(n.status)})</span>${n.lean ? ` · <code>${esc(n.lean)}</code>` : ""}</div>`).join("")}
+    ${xs.filter((x) => !cs.some((n) => n.id === x.onto)).map((x) => `<div class="src"><a href="#lean/c-${esc(x.onto)}">${esc(x.name)}</a> <span class="muted">(catalogue, ${esc(x.status)})</span></div>`).join("")}`;
+}
 async function openTech(id) {
   curTech = id; markSel();
   const t = await api("/api/techniques/" + id);
@@ -139,6 +152,7 @@ async function openTech(id) {
     ${row("Description", t.description)}${row("Parameters", t.parameters)}${row("Effect", t.effect)}${row("Constraints", t.constraints)}
     ${t.uses_detail.length ? `<h4>Uses</h4>${t.uses_detail.map(techLink).join("")}` : ""}
     ${t.used_by_detail.length ? `<h4>Used by</h4>${t.used_by_detail.map(techLink).join("")}` : ""}
+    ${await leanFor(t.id)}
     <h4>Sources</h4>${(t.sources || []).map(srcHtml).join("") || '<div class="muted">none</div>'}
     ${(t.further_reading || []).length ? `<h4>Further reading (publication list)</h4>${t.further_reading.map((f) =>
       `<div class="src">${esc(f.citation)} <a href="${f.link}" target="_blank">list p.${f.pdf_page}</a></div>`).join("")}` : ""}`;
