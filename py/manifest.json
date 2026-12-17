@@ -12,6 +12,10 @@
   "url": "py/rules.py"
  },
  {
+  "path": "folding.py",
+  "url": "py/folding.py"
+ },
+ {
   "path": "ppa.py",
   "url": "py/ppa.py"
  },

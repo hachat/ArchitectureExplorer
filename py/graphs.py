@@ -266,7 +266,10 @@ def area_model(word_bits: int = 16, area_mult: float | None = None, area_add: fl
 def analyze(graph: dict, t_mult: float = 2.0, t_add: float = 1.0, unit_ns: float = 1.0, word_bits: int = 16,
             parallelism: int | None = None, area_mult: float | None = None, area_add: float | None = None,
             area_reg: float | None = None) -> dict:
-    """Compute the metrics of METRIC_DEFS for an SFG or DFG."""
+    """Compute the metrics of METRIC_DEFS for an SFG or DFG (or a folded architecture, folding.metrics)."""
+    if isinstance(graph, dict) and graph.get("kind") == "folded":
+        import folding
+        return folding.metrics(graph, unit_ns, word_bits, area_mult, area_add, area_reg)
     kind, nodes, edges = _norm(graph)
     dfg = to_dfg(graph, t_mult, t_add)
     dn, de = dfg["nodes"], dfg["edges"]
@@ -346,6 +349,16 @@ TRANSFORM_DEFS = [
                    "a pipelining cut through the U→N edges then latches between the stages (fine-grain pipelining, Fig. 3.8).",
      "refs": [{"label": "§3.2.2 fine-grain pipelining, multiplier broken into 6 + 4 u.t.", "pdf_page": 86}], "technique": "T013",
      "params": {"edges": "list of [from, to] multiplier branches", "m1": "time of the first stage (0 < m1 < T_M)", "t_mult": "T_M (default 2)"}},
+    {"id": "fold", "name": "Folding (time-multiplexing onto N-way shared units)", "applies_to": "sfg|dfg",
+     "definition": "Each operation U gets a unit H_U and a folding order u < N (folding sets); edge U→V with w delays becomes a path "
+                   "H_U → H_V with D_F = N·w − P_U + v − u registers, switched into H_V at N·l + v (eq. 6.1). Negative D_F is removed "
+                   "by retiming with r(U) − r(V) ≤ ⌊D_F/N⌋ (6.5). The result is a folded architecture (kind 'folded'): fewer units, "
+                   "sample period N clocks, output delayed by r(output) samples.",
+     "refs": [{"label": "§6.2 folding equation (6.1)", "pdf_page": 167}, {"label": "§6.2 retiming for folding (6.5), Table 6.2", "pdf_page": 170},
+              {"label": "§6.3–6.4 lifetime analysis, register minimization", "pdf_page": 173}], "technique": "T032",
+     "params": {"N": "folding factor ≥ 1", "sets": "optional {op node: [unit, order]} (units M0, M1, … for multiplications, A0, … for additions); "
+                "default: ASAP order, N per unit", "pipelined": "units pipelined to a 1 u.t. clock (P = ⌈T⌉, default) or one clock of max(T_M, T_A)",
+                "t_mult": "T_M", "t_add": "T_A"}},
 ]
 
 
@@ -429,6 +442,12 @@ def transform(graph: dict, op: str, **params) -> dict:
         if missing:
             raise GraphError("not branches of the graph: " + ", ".join(missing))
         return {"kind": kind, "name": f"split({name})", "nodes": new_nodes, "edges": new_edges}
+    if graph.get("kind") == "folded" if isinstance(graph, dict) else False:
+        raise GraphError("a folded architecture is final here: go back to the design before folding to transform it")
+    if op == "fold":
+        import folding
+        return folding.fold(graph, int(params.get("N", 2)), params.get("sets"), bool(params.get("pipelined", True)),
+                            float(params.get("t_mult", 2.0)), float(params.get("t_add", 1.0)))
     if op == "unfold":
         J = int(params.get("J", 2))
         if J < 1:

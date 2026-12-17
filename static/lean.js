@@ -591,6 +591,27 @@
       <p><b>Fig. 4.1</b>: <code>DFG.fig41a_criticalPath</code> (3 u.t.), <code>DFG.fig41b_criticalPath</code> (2 u.t.), <code>DFG.fig41_registers</code> (4, 5),
       <code>DFG.fig41_loops</code> (2 and 3 delays before and after), <code>SFG.fig41_same</code> (same output for every a, b, x), <code>SFG.fig41_impulse</code>.
       Next in the book: solving the inequality system with shortest paths (§4.3) and retiming for minimum clock period / registers (§4.4).</p>`,
+    folding: `<div class="mathbox">D<sub>F</sub>(U → V) = N·w(e) − P<sub>U</sub> + v − u &nbsp; (eq. 6.1) &nbsp;·&nbsp; realizable ⇔ D<sub>F</sub> ≥ 0 &nbsp;·&nbsp; retiming: r(U) − r(V) ≤ ⌊D<sub>F</sub>(U → V)/N⌋ &nbsp; (6.5)</div>
+      <p><b>Book.</b> "The folding transformation provides a systematic technique for designing control circuits for hardware where several algorithm
+      operations are time-multiplexed on a single functional unit" (§6.2, p. 151 [167]). Each operation U gets a unit H<sub>U</sub> (pipelined by P<sub>U</sub> stages)
+      and a folding order u ∈ {0, …, N−1}: its l-th iteration runs at N·l + u, its result is ready at N·l + u + P<sub>U</sub>, and V uses it at N(l + w) + v, so the
+      edge becomes a path H<sub>U</sub> → H<sub>V</sub> with D<sub>F</sub> registers, switched into H<sub>V</sub> at N·l + v (Fig. 6.2). A <i>folding set</i> lists the N operations of one unit in
+      time order (p. 152 [168]).</p>
+      <p><b>Proved for every DFG</b> (<code>GDFG</code>: loops, any delays, nonlinear nodes) and every folding with one operation per unit and time partition
+      (<code>Fold.Folding.Valid</code>): the hardware is modelled step by step, every unit writing its result on its output bus at N·l + u + P<sub>U</sub>
+      (<code>unitOut</code>), every edge a chain of D<sub>F</sub> registers. <code>folded_reads</code>: the value switched into H<sub>V</sub> at N·l + v from edge U → V is exactly
+      z<sup>−w</sup>s<sub>U</sub> at iteration l, the DFG's input; <code>folded_correct</code>: so H<sub>V</sub> computes iteration l of V; <code>unit_delivers</code>: and delivers it at
+      N·l + v + P<sub>V</sub>. No other node of the same unit can interfere, because the folding orders differ (<code>unitOut_slot</code>).</p>
+      <p><b>Retiming for folding</b> (p. 153–154 [169–170]): <code>DF_retime</code>: retiming adds N·(r(V) − r(U)) to D<sub>F</sub>; <code>retime_realizable_iff</code>: the retimed edge is
+      realizable iff r(U) − r(V) ≤ ⌊D<sub>F</sub>/N⌋ (6.5). The constraints are solved with the constraint graph of §4.3 (Bellman–Ford in the Explorer's Fold tool);
+      a negative cycle means the folding sets are infeasible.</p>
+      <p><b>Biquad example</b> (Fig. 6.3–6.5, N = 4, P<sub>A</sub> = 1, P<sub>M</sub> = 2, S₁ = {4, 2, 3, 1}, S₂ = {5, 8, 6, 7}), all by <code>decide</code>:
+      <code>biquad_table62</code> (D<sub>F</sub> = −3, 0, 2, 7, 5, 0, 0, 0, −4, −3, −3, Table 6.2, p. 155 [171]), <code>biquad_bounds</code>, <code>biquad_r_feasible</code> (the book's r = −1, 0, −1, 0, −1, −1, −2, −1),
+      <code>biquad_retimed</code>, <code>biquad_eq62</code> (eq. 6.2: 1, 0, 2, 3, 5, 0, 0, 0, 0, 1, 1), <code>biquad_registers</code> (6 registers as drawn in Fig. 6.4, 13 with a chain per edge).</p>
+      <p><b>Register minimization</b> (§6.3–6.4, p. 157–166 [173–182]): lifetime table (<code>Folding.lifetimes</code>, node U lives u + P<sub>U</sub> → u + P<sub>U</sub> + max D<sub>F</sub>) and the
+      maximum number of live variables (<code>maxLive</code>): <code>biquad_lifetimes</code> (Table 6.4, node 1: 4 → 9) and <code>biquad_min_registers</code> = 2 (Fig. 6.14). That this
+      count is a lower bound and that forward-backward allocation reaches it is the book's argument (§6.3.2), not yet a Lean theorem. Folding of multirate
+      systems (§6.5) is pending. Try it on any FIR in the Explorer: <a href="#explorer">Fold tool</a>.</p>`,
     ppa: `<div class="mathbox">intrinsics x = (M mults, A adds, R registers, L parallelism, IO words/iteration, cp = cpM·T<sub>M</sub> + cpA·T<sub>A</sub>)</div>
       <div class="mathbox">A = A<sub>M</sub>M + A<sub>A</sub>A + A<sub>R</sub>R + A<sub>IO</sub>IO &nbsp;·&nbsp; C<sub>iter</sub> = C<sub>M</sub>M + C<sub>A</sub>A + C<sub>R</sub>R + C<sub>IO</sub>IO &nbsp;·&nbsp;
         P = C<sub>iter</sub>V² / (L·T<sub>s</sub>) &nbsp;·&nbsp; feasible ⇔ cp·δ(V) ≤ L·T<sub>s</sub></div>
@@ -683,7 +704,7 @@
     if (n.type === "errata") return openErrata(D, n);
 
     const facts = { algrep: ["algorithm", "conv"], firdfg: ["fig124a", "dfg"], dfgprec: ["dfg", "datadriven", "prec", "intra", "inter"], classes: ["c_lsr", "c_lmr", "c_nsr", "c_nmr", "decim", "sq", "sqdec"], primitives: ["delay", "mult", "adder", "lti"], conv: ["conv", "sfg"], fir: ["fir", "direct", "transposed"],
-      form: [n.onto, "transpose"], sfg: ["sfg", "transpose"], transposethm: ["transpose", "pathsum", "lin_dfg", "sqdbl"], commute: ["transpose", "cascade", "conv", "sfg"], tmetrics: ["transpose", "m_ops", "m_delays", "m_cp", "m_tinf", "m_bw", "m_par"], timing: ["m_cp", "m_rate", "m_effcp", "fig31", "fig32", "pipeline", "parallel"], cutset: ["cutset", "ffcutset", "pipeline", "fig34", "fig33"], finegrain: ["t_m", "t_a", "finegrain", "fig38", "nodesplit"], parallel: ["parallel", "s2p", "fig310", "m_par", "blockdelay"], block: ["tiby", "finmem", "polyphase", "lookahead", "unfold", "gdfg", "duality"], power: ["m_power", "m_tpd", "c_charge", "c_total", "vscale", "powerred"], lowpower: ["lowpower", "c_charge", "c_total", "vscale", "powerred", "c_reg", "m_power"], iobound: ["iobound"], converters: ["s2p", "toggle"], fastfir: ["fastfir", "ffa_valid", "m_area", "parallel", "lowpower"], rules: ["rewrite_rule", "fastfir", "transpose", "lti"], iir: ["iir", "loop", "causal_sfg", "transpose", "pipeline", "m_tinf", "lookahead", "unfold"], retiming: ["retime", "loop", "m_tinf", "pipeline", "cutset", "m_cp", "iir"], ppa: ["ppa", "intrinsics", "pareto", "m_power", "m_area", "vscale"], runs: ["pareto", "ppa", "rewrite_rule", "transpose", "pipeline", "unfold", "retime"] }[n.type] || [];
+      form: [n.onto, "transpose"], sfg: ["sfg", "transpose"], transposethm: ["transpose", "pathsum", "lin_dfg", "sqdbl"], commute: ["transpose", "cascade", "conv", "sfg"], tmetrics: ["transpose", "m_ops", "m_delays", "m_cp", "m_tinf", "m_bw", "m_par"], timing: ["m_cp", "m_rate", "m_effcp", "fig31", "fig32", "pipeline", "parallel"], cutset: ["cutset", "ffcutset", "pipeline", "fig34", "fig33"], finegrain: ["t_m", "t_a", "finegrain", "fig38", "nodesplit"], parallel: ["parallel", "s2p", "fig310", "m_par", "blockdelay"], block: ["tiby", "finmem", "polyphase", "lookahead", "unfold", "gdfg", "duality"], power: ["m_power", "m_tpd", "c_charge", "c_total", "vscale", "powerred"], lowpower: ["lowpower", "c_charge", "c_total", "vscale", "powerred", "c_reg", "m_power"], iobound: ["iobound"], converters: ["s2p", "toggle"], fastfir: ["fastfir", "ffa_valid", "m_area", "parallel", "lowpower"], rules: ["rewrite_rule", "fastfir", "transpose", "lti"], iir: ["iir", "loop", "causal_sfg", "transpose", "pipeline", "m_tinf", "lookahead", "unfold"], retiming: ["retime", "loop", "m_tinf", "pipeline", "cutset", "m_cp", "iir"], folding: ["fold", "folding_set", "lifetime", "retime", "unfold", "dfg"], ppa: ["ppa", "intrinsics", "pareto", "m_power", "m_area", "vscale"], runs: ["pareto", "ppa", "rewrite_rule", "transpose", "pipeline", "unfold", "retime"] }[n.type] || [];
     const hasSfg = n.type === "form" || n.type === "fir";
     const hasFig = n.type === "fastfir", hasRules = n.type === "rules", hasIir = n.type === "iir", hasPpa = n.type === "ppa", hasRuns = n.type === "runs";
     const tabs = [...(hasSfg ? [["sfg", "Interactive SFG"]] : []), ...(hasFig ? [["cfg", "Configure taps & parallelism"], ["fig", "Fig. 3.18 graphs"]] : []), ...(hasRules ? [["rs", "Rule set"]] : []), ...(hasIir ? [["iv", "Transformation validity on IIR"]] : []), ...(hasPpa ? [["px", "Pareto explorer"]] : []), ...(hasRuns ? [["rv", "Run viewer"]] : []), ["math", "Definition & proofs"], ["lean", "Lean 4 source"]];
@@ -752,8 +773,29 @@
     return { y, L, val };
   }
 
+  /** Run a folded architecture (graph kind 'folded', app/folding.py) step by step, as Fold.Folding models it (Fig. 6.2(b)):
+      unit H_U puts iteration l of U on its bus at N·l + u + P_U; edge U → V hands H_V the bus value of D_F steps earlier at N·l + v. */
+  function simulateFolded(g, h, x, T) {
+    const N = g.N, ops = g.ops, io = g.io, ins = {};
+    for (const e of g.folded_edges) (ins[e.to] = ins[e.to] || []).push(e);
+    const unit = (v) => (ops[v] ? ops[v].unit : v), order = (v) => (ops[v] ? ops[v].order : 0), bus = new Map();
+    const read = (e, l) => bus.get(unit(e.from) + "@" + (N * l + order(e.to) - e.DF)) || 0;
+    const ev = Object.keys(ops).sort((a, b) => ops[a].order - ops[b].order), y = new Array(T).fill(0);
+    for (let l = 0; l < T; l++) {
+      for (const [v, op] of Object.entries(io)) if (op === "input") bus.set(v + "@" + N * l, x(l));
+      for (const v of ev) {
+        const o = ops[v], vals = (ins[v] || []).map((e) => read(e, l)), key = o.unit + "@" + (N * l + o.order + g.P[o.op]);
+        if (bus.has(key)) throw new Error("two results on one unit's bus at the same time");
+        bus.set(key, o.op === "mult" ? gainValue(o.gain, h) * vals[0] : vals.reduce((a, b) => a + b, 0));
+      }
+      for (const [v, op] of Object.entries(io)) if (op === "output") y[l] = (ins[v] || []).reduce((a, e) => a + read(e, l), 0);
+    }
+    return { y, L: 1, folded: true };
+  }
+  const simAny = (g, h, x, T) => (g.kind === "folded" ? simulateFolded(g, h, x, T) : simulateSFG(g, h, x, T));
+
   function initTransformLab(host, init, wire) {
-    const st = { h: init.h, form: init.form, custom: null, steps: [], tool: "design", cut: new Set(), split: new Set(), m1: 0.5, cmp: null, k: 1, r: {}, J: 2, L: 2, F: "2",
+    const st = { h: init.h, form: init.form, custom: null, steps: [], tool: "design", cut: new Set(), split: new Set(), m1: 0.5, FN: 2, fpip: true, fsets: null, cmp: null, k: 1, r: {}, J: 2, L: 2, F: "2",
       results: null, nb: null, view: -1, live: null, inp: "impulse", clk: 0, vals: true, playing: null, gaText: null, gaRes: null,
       gv: { mode: "sfg", lay: "grid", cp: true }, rtab: "transform", mcache: new Map() };
     // dockable panes: left / right column or the bottom row; drag a title bar or use its dock buttons; kept in localStorage
@@ -810,15 +852,16 @@
         what: "Plain L-parallel block FIR (the straightforward way): L samples per clock using L² sub-filters of N/L taps, so L·N multipliers. Applies to the direct form; L must divide N." },
       fastfir: { ic: "⚡", why: "The same data-rate gain as plain parallel with fewer of the expensive multipliers (25 % fewer for L = 2, 33 % for L = 3), paid with some cheap adders: less area and power, especially for long filters.", name: "Fast FIR", group: "Parallelism", op: "fastfir", book: "§9.2, Fig. 3.18(c)", lean: "FastFIR.ffa_correct",
         what: "Fast FIR algorithm (FFA), the cheaper way to the same L samples per clock: 3 sub-filters instead of 4 for L = 2 (1.5·N multipliers instead of 2N), 6 instead of 9 for L = 3 (2N instead of 3N), paid for with pre- and post-adders. Applies to the direct form." },
-      fold: { ic: "⤓", why: "Saves area by sharing one multiplier or adder among several operations over time, at a lower sample rate.", name: "Fold", group: "Resources", planned: true,
-        what: "Folding (Parhi Ch. 6) time-multiplexes several operations onto one hardware unit. It is not formalized in the knowledge base yet; it appears here when its Lean theorem lands." },
+      fold: { ic: "⤓", why: "Less hardware: one multiplier and one adder can do the work of many by taking turns, N operations each per sample. Good when the required sample rate is far below what the circuit could do (audio, sensors, control). Costs N clocks per sample, some registers and switches.", name: "Fold", group: "Resources", op: "fold", book: "§6.2, eq. 6.1, Table 6.2", lean: "Fold.Folding.folded_correct",
+        what: "Folding (Parhi Ch. 6): every operation gets a unit and a time slot (folding sets); edge U → V with w delays becomes D_F = N·w − P_U + v − u registers between the units, switched in at N·l + v. Negative D_F is fixed by retiming first (r(U) − r(V) ≤ ⌊D_F/N⌋). The folded hardware computes the same outputs, one sample every N clocks." },
       explore: { ic: "⌕", why: "Not sure what to try next? Lists every legal next step with its cost and speed and marks the best trade-offs.", name: "Explore", group: "Explore",
         what: "Try every applicable transformation on the current design (systematic parameters, pipelining at every arrival-time cutset) and compare them. MCP explore_rewrites." },
     };
     const opLabel = (s) => s.label || (s.op === "pipeline" ? `pipeline cut (${s.params.edges.length} edges, k = ${s.params.k})` : s.op === "retime" ? `retime ${Object.entries(s.params.r).map(([v, r]) => `r(${v}) = ${r > 0 ? "+" : ""}${r}`).join(", ")}`
       : s.op === "split" ? `split ${s.params.edges.length} multiplier${s.params.edges.length === 1 ? "" : "s"} in two parts (${+s.params.m1} + ${+st.tech.tm - s.params.m1} u.t.)`
+      : s.op === "fold" ? `fold N = ${s.params.N}${s.params.sets ? " (your folding sets)" : ""}`
       : s.op === "unfold" ? `unfold J = ${s.params.J}` : s.op === "parallel" ? `${s.params.ffa.slice(5)}-parallel (plain block)` : s.op === "fastfir" ? `fast FIR ${s.params.ffa}-parallel (FFA)` : s.op);
-    const paramsOf = (t) => t === "pipeline" ? { edges: [...st.cut].map((s) => s.split(">")), k: st.k } : t === "finegrain" ? { edges: [...st.split].map((s) => s.split(">")), m1: st.m1 * st.tech.tm } : t === "retime" ? { r: { ...st.r } }
+    const paramsOf = (t) => t === "fold" ? { N: st.FN, pipelined: st.fpip, ...(st.fsets ? { sets: st.fsets } : {}) } : t === "pipeline" ? { edges: [...st.cut].map((s) => s.split(">")), k: st.k } : t === "finegrain" ? { edges: [...st.split].map((s) => s.split(">")), m1: st.m1 * st.tech.tm } : t === "retime" ? { r: { ...st.r } }
       : t === "unfold" ? { J: st.J } : t === "parallel" ? { ffa: "plain" + st.L } : t === "fastfir" ? { ffa: st.F } : {};
     const keepScroll = async (f) => {
       let sc = host.parentElement; while (sc && !/(auto|scroll)/.test(getComputedStyle(sc).overflowY)) sc = sc.parentElement;
@@ -862,7 +905,12 @@
     };
     const WHY = {
       multipliers: "Fine-grain splits multipliers only: pick multiplier branches (with a coefficient) that are not split yet.",
-      stage_times: "The two stages must share the multiplier time: m1 + m2 = T_M with both > 0.", edges_given: "Select at least one multiplier.",
+      stage_times: "The two stages must share the multiplier time: m1 + m2 = T_M with both > 0.",
+      no_conflict: "Two operations are on the same unit in the same time slot: a unit can do only one operation per clock. Move one to another slot or unit.",
+      orders: "A time slot must be between 0 and N − 1.", unit_kinds: "Multiplications must go on multipliers (M…) and additions on adders (A…).",
+      all_assigned: "Every operation needs a unit and a time slot.", N_positive: "N must be at least 1.",
+      retiming: "No retiming can make every folded edge non-negative with these folding sets (the constraints r(U) − r(V) ≤ ⌊D_F/N⌋ contain a negative cycle). Try other time slots or another N.",
+      not_folded: "This design is already folded; folding is the last step here. Go up in the recipe to transform the design before folding.", edges_given: "Select at least one multiplier.",
       feed_forward: "Not a forward cutset: some path crosses this cut in the other direction, or the cut does not separate the graph. Adding delays here would change what the filter computes.",
       io_sides: "The input and the output must be on opposite sides of the cut, otherwise the cut does not pipeline the path from input to output.",
       edges_exist: "A selected edge is not in the current design.", cut_given: "Select at least one edge.", k_positive: "k must be at least 1.",
@@ -910,7 +958,30 @@
         ${N <= 16 ? `<div class="row" style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px">${st.h.map((v, i) => `<label class="small"><i>h(${i})</i><br><input class="xl-h" data-i="${i}" type="number" value="${v}" style="width:4.5em"></label>`).join("")}</div>`
           : `<input id="xl-htxt" value="${esc(st.h.join(", "))}" style="width:100%">`}
         <p class="muted small">Changing N or the form re-applies the whole recipe; a step that no longer applies stops it.</p>`;
-      if (st.tool === "fold") return head;
+      if (st.tool === "fold") {
+        const L = st.live, fg = L && L.preview && L.preview.kind === "folded" ? L.preview : null;
+        const sets = st.fsets || (fg ? Object.fromEntries(Object.entries(fg.ops).map(([v, o]) => [v, [o.unit, o.order]])) : null);
+        const nm = (st.cur ? st.cur.edges : []).filter((e) => e.multiplier || (e.gain !== undefined && String(e.gain) !== "1")).length || st.h.length;
+        const units = sets ? [...new Set(Object.values(sets).map((x) => x[0]))] : [];
+        const opsOf = (k) => (sets ? Object.keys(sets).filter((v) => sets[v][0][0] === k).sort((a, b) => (sets[a][0] + sets[a][1]).localeCompare(sets[b][0] + sets[b][1], undefined, { numeric: true })) : []);
+        const gainOf = (v) => { const m = /^×\((.+)→(.+?)\)/.exec(v); const e = m && st.cur && st.cur.edges.find((x) => x.from === m[1] && x.to === m[2]); return e ? `× ${e.gain}` : v; };
+        const sel = (v) => { const k = sets[v][0][0], pool = [...new Set([...units.filter((u) => u[0] === k), k + units.filter((u) => u[0] === k).length])];
+          return `<tr><td>${esc(gainOf(v))}</td><td><select class="xl-fu" data-v="${esc(v)}">${pool.map((u) => `<option${u === sets[v][0] ? " selected" : ""}>${u}</option>`).join("")}</select></td>
+            <td><select class="xl-fo" data-v="${esc(v)}">${Array.from({ length: st.FN }, (_, j) => `<option value="${j}"${j === sets[v][1] ? " selected" : ""}>${j}</option>`).join("")}</select></td></tr>`; };
+        const facts = fg ? `<p class="small" style="margin:6px 0 2px"><b>Folded:</b> ${fg.nodes.filter((n) => n.op === "mult").length} multiplier(s), ${fg.nodes.filter((n) => n.op === "add").length} adder(s), one sample every ${fg.N} clocks of ${fg.clock} u.t.;
+            ${fg.unit_registers} registers as one chain per unit, ${fg.min_registers} after register minimization (lifetime analysis); output ${fg.latency} sample${fg.latency === 1 ? "" : "s"} later.
+            ${Object.keys(fg.r || {}).length ? `Retimed first (retiming for folding): ${Object.entries(fg.r).map(([v, x]) => `r(${esc(v)}) = ${x}`).join(", ")}.` : "No retiming needed."}</p>
+          <details class="small"><summary>Folding equations D_F = N·w − P_U + v − u (${fg.folded_edges.length} edges)</summary><table class="mtab small"><tr><th>edge</th><th>w</th><th>D_F</th></tr>
+            ${fg.folded_edges.map((e) => `<tr><td>${esc(e.from)} → ${esc(e.to)}</td><td>${e.w}</td><td>${e.DF}</td></tr>`).join("")}</table></details>` : "";
+        return head + `<ol class="small" style="padding-left:18px"><li>Choose N: how many operations share one unit (and clocks per sample).</li><li>Press <b>Check fold</b>: the KB assigns the folding sets (ASAP order) and checks them; edit any unit or time slot below and check again.</li><li>Apply.</li></ol>
+          <div class="row">N <select id="xl-FN">${[...new Set([2, 3, 4, 6, 8, nm, Math.max(2, nm >> 1)])].filter((n) => n >= 2 && n <= Math.max(8, nm)).sort((a, b) => a - b).map((n) => `<option${n === st.FN ? " selected" : ""}>${n}</option>`).join("")}</select>
+            <label class="small" title="Pipelined units (P_M = ⌈T_M⌉, P_A = ⌈T_A⌉ stages) clocked at 1 u.t., as in the book's example; otherwise each operation takes one clock of max(T_M, T_A)"><input id="xl-fpip" type="checkbox"${st.fpip ? " checked" : ""}> pipelined units</label>
+            ${st.fsets ? '<button id="xl-fauto" title="Forget your edits and let the KB assign the folding sets">auto-assign</button>' : ""}</div>
+          ${cta(true, `Check fold (N = ${st.FN})`)}
+          ${facts}
+          ${sets ? `<p class="small" style="margin:8px 0 2px"><b>Folding sets</b> <span class="muted">(unit and time slot of every operation; one operation per unit and slot)</span></p>
+            <table class="mtab small"><tr><th>operation</th><th>unit</th><th>slot</th></tr>${[...opsOf("M"), ...opsOf("A")].map(sel).join("")}</table>` : ""}`;
+      }
       if (st.tool === "explore") return head + `<div class="row"><button id="xl-explore">Explore from the current design</button></div>${st.nb ? nbTable() : ""}`;
       if (st.tool === "finegrain") {
         const stage1 = (st.cur ? st.cur.edges : []).filter((e) => e.stage === 1 && !e.delay);
@@ -957,7 +1028,7 @@
       if (R.error) return `<p class="bad">${esc(R.error)}</p>`;
       const v = R.values || {}, v0 = (R0 && R0.values) || R0 || {};
       const SHORT = { multipliers: "M", adders: "A", macs: "MAC", ops_per_sample: "ops/sample", delays: "delays", registers: "regs", critical_path: "CP", iteration_bound: "T∞",
-        parallelism: "L", clock_period: "T_clk", sample_period: "T_clk/L", throughput: "throughput", data_rate: "data rate", concurrency: "concurrency", area: "area" };
+        parallelism: "L", clock_period: "T_clk", sample_period: "T_clk/L", throughput: "throughput", data_rate: "data rate", concurrency: "concurrency", area: "area", folding_factor: "N (fold)" };
       const cf = (x) => { if (typeof x !== "number") return fmt(x); const a = Math.abs(x); return a >= 1e9 ? (x / 1e9).toFixed(2) + "G" : a >= 1e6 ? (x / 1e6).toFixed(1) + "M" : a >= 1e4 ? (x / 1e3).toFixed(1) + "k" : fmt(x); };
       // one register chip: delays Σw (= registers of a direct mapping, used for area); fan-out sharing shown inside it when it saves some.
       // MACs per sample = multipliers / L, so it only says something new when L > 1 (it is labelled ×/sample then)
@@ -1048,12 +1119,12 @@
       let simHtml = "", sim = null, L = 1;
       try {
         const rx = (n) => (n >= 0 && n < 512 ? RND[n] : 0);
-        const a = simulateSFG(g, st.h, rx, 64), b0 = simulateSFG(g0, st.h, rx, 64 * a.L);
+        const a = simAny(g, st.h, rx, 64), b0 = simulateSFG(g0, st.h, rx, 64 * a.L);
         let lat = null; for (let d = 0; d < 40 && lat === null; d++) if (a.y.slice(0, 100).every((v, n) => Math.abs(v - (n - d >= 0 ? b0.y[n - d] : 0)) < 1e-9)) lat = d;
-        sim = simulateSFG(g, st.h, xin(), 64); L = sim.L;
+        sim = simAny(g, st.h, xin(), 64); L = sim.L;
         const r0 = simulateSFG(g0, st.h, xin(), 64 * L).y, yref = sim.y.map((_, n) => (lat !== null && n - lat >= 0 ? r0[n - lat] : 0));
         simHtml = `<p class="small">${lat !== null ? "✓" : "✗"} <b>Simulated</b> with your coefficients: ${lat !== null ? `same output as the start design${lat ? `, ${lat} sample${lat > 1 ? "s" : ""} later (latency)` : ""}` : "output differs from the start design"}
-          (100 samples of a random input).${L > 1 ? ` One clock handles ${L} samples.` : ""}</p>${plotHtml(sim.y, yref, L)}`;
+          (100 samples of a random input).${L > 1 ? ` One clock handles ${L} samples.` : ""}${sim.folded ? ` The folded hardware was run clock by clock: ${g.N} clocks per sample, units shared as in the folding sets.` : ""}</p>${plotHtml(sim.y, yref, L)}`;
       } catch (e) { simHtml = `<p class="bad">Simulation: ${esc(e.message)}</p>`; }
       const vals = (v) => KEYS.map(([k]) => `<td>${fmt(v && v[k])}</td>`).join("");
       const delta = (a, b) => KEYS.map(([k]) => { const x = a && a[k], y = b && b[k]; if (x === undefined || y === undefined || x === y) return "<td></td>"; return `<td>${y > x ? "+" : "−"}${fmt(Math.abs(y - x))}</td>`; }).join("");
@@ -1176,6 +1247,13 @@
       on("#xl-check", "onclick", async () => { await check(); await render(); popup(st.live); });
       on("#xl-apply", "onclick", () => { popup(null); const T = TOOLS[st.tool]; return addStep({ op: T.op, params: paramsOf(st.tool), ...(T.op === "split" ? { share: st.m1 } : {}) }); });
       on("#xl-clearsel", "onclick", () => { st.cut.clear(); st.split.clear(); st.r = {}; st.live = null; render(); });
+      on("#xl-FN", "onchange", (e) => { st.FN = +e.target.value || 2; st.fsets = null; st.live = null; render(); });
+      on("#xl-fpip", "onchange", (e) => { st.fpip = e.target.checked; st.live = null; render(); });
+      on("#xl-fauto", "onclick", () => { st.fsets = null; st.live = null; render(); });
+      host.querySelectorAll(".xl-fu, .xl-fo").forEach((el) => (el.onchange = () => {
+        if (!st.fsets) { const fg = st.live && st.live.preview; if (!fg || !fg.ops) return; st.fsets = Object.fromEntries(Object.entries(fg.ops).map(([v, o]) => [v, [o.unit, o.order]])); }
+        const v = el.dataset.v; st.fsets[v] = el.classList.contains("xl-fu") ? [el.value, st.fsets[v][1]] : [st.fsets[v][0], +el.value];
+        st.live = null; render(); }));
       on("#xl-m1", "onchange", (e) => { st.m1 = +e.target.value || 0.5; st.live = null; render(); });
       on("#xl-allm", "onclick", (e) => { e.preventDefault(); st.split = new Set(cur.edges.filter((x) => !x.stage && (x.multiplier === true || (x.multiplier !== false && !(x.gain === 1 || x.gain === "1" || x.gain === undefined)))).map((x) => x.from + ">" + x.to)); st.live = null; render(); });
       on("#xl-tocut", "onclick", () => { st.tool = "pipeline"; st.live = null; popup(null); st.cut = new Set(cur.edges.filter((x) => x.stage === 1 && !x.delay).map((x) => x.from + ">" + x.to)); render(); });
@@ -1214,7 +1292,7 @@
       on("#xl-play", "onclick", () => { if (st.playing) { stopPlay(); render(); return; }
         st.playing = setInterval(() => { if (!document.body.contains(host)) return stopPlay(); st.clk = (st.clk + 1) % 24; render(); }, 1100); render(); });
       const editing = (st.tool === "pipeline" || st.tool === "retime" || st.tool === "finegrain") && g === cur;
-      const val = st.vals && sim ? { val: (id) => (sim.val[id] ? sim.val[id][st.clk] : undefined), reg: (e) => (sim.val[e.from] && st.clk - e.delay >= 0 ? sim.val[e.from][st.clk - e.delay] : 0) } : {};
+      const val = st.vals && sim && sim.val ? { val: (id) => (sim.val[id] ? sim.val[id][st.clk] : undefined), reg: (e) => (sim.val[e.from] && st.clk - e.delay >= 0 ? sim.val[e.from][st.clk - e.delay] : 0) } : {};
       const drawIt = (gr, note) => { const w = q("#xl-gv");
         return graphView(w, gr, { tp: TP(), ctl: st.gv, extra: gr === g ? val : {}, note, pick: editing && gr === cur ? (st.tool === "finegrain"
           ? { selEdges: st.split, onEdge: (e) => { const k = e.from + ">" + e.to;
@@ -1712,7 +1790,7 @@
    *  Used by the run viewer (X15) and the Graph analyzer (F4). State lives on `wrap._gv` so it survives redraws. */
   async function graphView(wrap, graph, o = {}) {
     const GM = window.GraphMetrics;
-    const isDFG = graph.kind === "dfg";
+    const isDFG = graph.kind === "dfg" || graph.kind === "folded";
     const st = wrap._gv && wrap._gv.graph === graph ? wrap._gv : (wrap._gv = { graph, mode: isDFG ? "dfg" : (wrap._gv && wrap._gv.mode) || "sfg", lay: (wrap._gv && wrap._gv.lay) || "grid", pos: {}, view: {}, cp: true });
     // o.ctl = {mode, lay, cp}: the view is driven from outside (the Explorer's View ribbon), so the toolbar is hidden
     if (o.ctl) { const c = o.ctl; if (st.lay !== c.lay) { st.pos = {}; st.view = {}; } if (st.mode !== c.mode) st.view = {}; st.mode = c.mode; st.lay = c.lay; st.cp = c.cp; }
@@ -2365,7 +2443,7 @@ M ${o(c).mults}, A ${o(c).adds}, R ${o(c).regs}, L ${c.intrinsics.par}; cp ops/s
     const lbl = (e) => {
       const g = e.gain === undefined || String(e.gain) === "1" ? "" : String(e.gain);
       const d = e.delay ? (e.delay === 1 ? "D" : `${e.delay}D`) : "";
-      return [g, d].filter(Boolean).join(" · ");
+      return [g, d, e.switch ? "→ " + e.switch : ""].filter(Boolean).join(" · ");
     };
     const res = await new window.ELK().layout({
       id: "g", layoutOptions: { "elk.algorithm": "layered", "elk.direction": "RIGHT", "elk.spacing.nodeNode": "28",
@@ -2398,8 +2476,8 @@ M ${o(c).mults}, A ${o(c).adds}, R ${o(c).regs}, L ${c.intrinsics.par}; cp ops/s
       else if (n.op === "node" || !n.op) mk("circle", { r: 4, fill: "#111" }, g);
       else mk("circle", { r, fill: n.op === "mult" || n.op === "mult2" ? "#fff6dc" : n.op === "add" ? "#eef3fb" : "#f4f4f2", stroke: opts.cp && opts.cp.has(String(n.id)) ? "#d0312d" : "#111", "stroke-width": opts.cp && opts.cp.has(String(n.id)) ? 2.6 : 1.2 }, g);
       const t = mk("text", { y: n.op === "node" || !n.op ? -9 : 4, "text-anchor": "middle", "font-size": 11.5, "font-family": "Times New Roman, serif", "font-style": "italic" }, g);
-      t.textContent = n.op === "mult2" ? "×②" : n.op === "mult" ? (n.gain !== undefined && String(n.gain).length <= 6 ? String(n.gain) : "×") : String(n.id).length > 8 ? String(n.id).slice(0, 7) + "…" : n.id;
-      mk("title", {}, g).textContent = `${n.id}${n.op ? ` (${n.op}${n.time !== undefined ? `, ${n.time} u.t.` : ""})` : ""}`;
+      t.textContent = n.op === "mult2" ? "×②" : n.ops ? String(n.id) : n.op === "mult" ? (n.gain !== undefined && String(n.gain).length <= 6 ? String(n.gain) : "×") : String(n.id).length > 8 ? String(n.id).slice(0, 7) + "…" : n.id;
+      mk("title", {}, g).textContent = n.label || `${n.id}${n.op ? ` (${n.op}${n.time !== undefined ? `, ${n.time} u.t.` : ""})` : ""}`;
     }
   }
 

@@ -1325,6 +1325,188 @@
    }
   },
   {
+   "id": "fold",
+   "name": "Folding (time-multiplexing, folding sets)",
+   "onto": "fold",
+   "status": "proved",
+   "level": [
+    "DFG",
+    "architecture (control circuit, switches)"
+   ],
+   "parameters": [
+    {
+     "name": "N",
+     "meaning": "folding factor: operations per unit and clocks per sample"
+    },
+    {
+     "name": "S",
+     "meaning": "folding sets: unit H_U and folding order u ∈ {0 … N−1} per operation"
+    },
+    {
+     "name": "P",
+     "meaning": "pipelining stages of each unit (P_M, P_A)"
+    }
+   ],
+   "precondition": "every operation in a folding set, one operation per unit and time partition (Fold.Folding.Valid); realizable iff D_F(U → V) = N·w(e) − P_U + v − u ≥ 0 on every edge (p. 153), otherwise retime first with r(U) − r(V) ≤ ⌊D_F/N⌋ (6.5, solvable iff the constraint graph has no negative cycle, §4.3); r(input) = 0",
+   "preserves": {
+    "function": "exactly: every value switched into H_V at N·l + v is the DFG's input of V at iteration l (Fold.Folding.folded_reads), so H_V computes iteration l of V for every behaviour of the DFG (Fold.Folding.folded_correct), any DFG including loops and nonlinear nodes; after retiming for folding the output is delayed by r(output) samples (SFG.retime_iirResponse)",
+    "latency_samples": "r(output) − r(input) from the retiming for folding"
+   },
+   "metrics": {
+    "function": {
+     "formula": "same outputs, delayed by r(output) samples; one sample every N clocks",
+     "status": "proved-general",
+     "lean": [
+      "Fold.Folding.folded_correct",
+      "Fold.Folding.folded_reads",
+      "Fold.Folding.unit_delivers"
+     ]
+    },
+    "folded_delays": {
+     "formula": "D_F(U → V) = N·w(e) − P_U + v − u per edge (6.1); retiming adds N·(r(V) − r(U))",
+     "status": "proved-general",
+     "lean": [
+      "Fold.Folding.DF",
+      "Fold.Folding.DF_retime"
+     ],
+     "example": {
+      "value": "biquad, N = 4: Table 6.2 (−3, 0, 2, 7, 5, 0, 0, 0, −4, −3, −3) and eq. (6.2) after retiming (1, 0, 2, 3, 5, 0, 0, 0, 0, 1, 1)",
+      "lean": [
+       "Fold.biquad_table62",
+       "Fold.biquad_eq62"
+      ]
+     }
+    },
+    "retiming_constraints": {
+     "formula": "realizable after retiming r iff r(U) − r(V) ≤ ⌊D_F(U → V)/N⌋ for every edge (6.5)",
+     "status": "proved-general",
+     "lean": [
+      "Fold.Folding.retime_realizable_iff"
+     ],
+     "example": {
+      "value": "biquad: r = (−1, 0, −1, 0, −1, −1, −2, −1) (p. 155)",
+      "lean": [
+       "Fold.biquad_r_feasible",
+       "Fold.biquad_retimed"
+      ]
+     }
+    },
+    "multipliers": {
+     "formula": "number of multiplier units = number of multiplier folding sets ≥ ⌈M/N⌉",
+     "status": "construction",
+     "lean": [
+      "Fold.Folding.Valid"
+     ]
+    },
+    "adders": {
+     "formula": "number of adder units = number of adder folding sets ≥ ⌈A/N⌉",
+     "status": "construction",
+     "lean": [
+      "Fold.Folding.Valid"
+     ]
+    },
+    "delays": {
+     "formula": "one tapped chain per unit: Σ_h max_{U on h, U→V} D_F(U → V) (Fig. 6.4); Σ_e D_F without sharing",
+     "status": "construction",
+     "lean": [
+      "Fold.Folding.unitRegisters",
+      "Fold.Folding.foldedRegisters"
+     ],
+     "example": {
+      "value": "biquad: 6 registers (13 without sharing)",
+      "lean": [
+       "Fold.biquad_registers"
+      ]
+     }
+    },
+    "registers": {
+     "formula": "minimum = max over the N time partitions of the live variables, lifetimes [u + P_U, u + P_U + max_V D_F(U → V)] (§6.3.1, Table 6.4); reached by forward-backward allocation (§6.3.2)",
+     "status": "book",
+     "lean": [
+      "Fold.Folding.lifetimes",
+      "Fold.maxLive"
+     ],
+     "example": {
+      "value": "biquad: 2 registers (Fig. 6.14–6.16)",
+      "lean": [
+       "Fold.biquad_lifetimes",
+       "Fold.biquad_min_registers"
+      ]
+     }
+    },
+    "sample_period": {
+     "formula": "N clocks per sample: T_s = N·T_clk (T_clk = 1 u.t. with units pipelined by P = ⌈T⌉)",
+     "status": "proved-general",
+     "lean": [
+      "Fold.Folding.unit_delivers"
+     ]
+    },
+    "latency": {
+     "formula": "r(output) samples (retiming for folding with r(input) = 0)",
+     "status": "proved-general",
+     "lean": [
+      "Fold.Folding.retime_realizable_iff",
+      "SFG.retime_iirResponse"
+     ]
+    }
+   },
+   "lean": [
+    "Fold.Folding.folded_correct",
+    "Fold.Folding.folded_reads",
+    "Fold.Folding.unit_delivers",
+    "Fold.Folding.DF_retime",
+    "Fold.Folding.retime_realizable_iff",
+    "Fold.biquad_table62",
+    "Fold.biquad_eq62",
+    "Fold.biquad_min_registers"
+   ],
+   "book": [
+    {
+     "what": "folding transformation, folding equation (6.1), Fig. 6.2",
+     "printed": 151,
+     "pdf": 167
+    },
+    {
+     "what": "folding sets; biquad folded with N = 4, eq. (6.2), Fig. 6.3/6.4",
+     "printed": 152,
+     "pdf": 168
+    },
+    {
+     "what": "retiming for folding (6.3)–(6.5)",
+     "printed": 153,
+     "pdf": 169
+    },
+    {
+     "what": "Table 6.2, retiming solution",
+     "printed": 155,
+     "pdf": 171
+    },
+    {
+     "what": "lifetime analysis (§6.3.1)",
+     "printed": 157,
+     "pdf": 173
+    },
+    {
+     "what": "biquad register minimization: 6 → 2 registers",
+     "printed": 164,
+     "pdf": 180
+    }
+   ],
+   "techniques": [
+    "T032",
+    "T033",
+    "T036"
+   ],
+   "examples": [],
+   "iir": {
+    "verdict": "valid",
+    "note": "Valid for every DFG, loops included (the biquad is an IIR filter): folded_correct needs only a behaviour of the GDFG; a loop's delays bound which folding sets are feasible (negative cycle in the retiming constraints).",
+    "lean": [
+     "Fold.Folding.folded_correct"
+    ]
+   }
+  },
+  {
    "id": "unfold",
    "name": "Unfolding (J-unfolding)",
    "onto": "unfold",

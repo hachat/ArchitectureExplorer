@@ -146,6 +146,10 @@ GLOBAL_OPS = [
      "relation": "same response: each selected multiplier becomes two stages f₂ ∘ f₁ with m1 + m2 = T_M (node split, GDFG.split_sol); "
                  "a pipelining cut through the first-stage edges then latches between the stages (fine-grain pipelining, Fig. 3.8)",
      "params": {"edges": "multiplier branches [from, to] to split", "m1": "time of the first stage, 0 < m1 < T_M"}, "function_metric": "latency"},
+    {"id": "fold", "catalogue": "fold", "apply": "fold",
+     "relation": "folded architecture: the same outputs, one sample every N clocks, delayed by r(output) samples (Fold.Folding.folded_correct, retiming for folding)",
+     "params": {"N": "folding factor ≥ 1", "sets": "optional {op node: [unit, order]}", "pipelined": "pipelined units (default true)"},
+     "function_metric": "latency"},
     {"id": "parallel", "catalogue": "parallel", "apply": "parallel",
      "relation": "L-parallel block filter (plainFFA p, Fig. 3.18(b)): output j of block k is y(pk + j)",
      "params": {"ffa": "plain2 … plain8 (p-parallel); applies to an N-tap direct-form FIR with p | N"}, "function_metric": "function"},
@@ -180,7 +184,13 @@ def global_ops() -> list[dict]:
     return out
 
 
-def _checks(op: str, graph: dict, params: dict, t_mult: float = 2.0) -> list[dict]:
+def _checks(op: str, graph: dict, params: dict, t_mult: float = 2.0, t_add: float = 1.0) -> list[dict]:
+    if graph.get("kind") == "folded":
+        return [{"id": "not_folded", "ok": False, "detail": "a folded architecture is final here; go back to the design before folding"}]
+    if op == "fold":
+        import folding
+        p = folding.plan(graph, int(params.get("N", 2)), params.get("sets"), bool(params.get("pipelined", True)), t_mult, t_add)
+        return p["checks"]
     kind, nodes, edges = graphs._norm(graph)
     ins = [n["id"] for n in nodes if n.get("op") == "input"]
     outs = [n["id"] for n in nodes if n.get("op") == "output"]
@@ -255,7 +265,7 @@ def apply_global(op: str, graph: dict, params: dict | None = None, analyze: bool
     if not meta["apply"]:
         return {"op": op, "valid": False, "safe": False, "checks": [], "error": meta["why_not_safe"]}
     try:
-        checks = _checks(op, graph, params, t_mult)
+        checks = _checks(op, graph, params, t_mult, t_add)
     except graphs.GraphError as e:
         return {"op": op, "valid": False, "safe": meta["safe"], "checks": [], "error": str(e)}
     valid = all(c["ok"] for c in checks)
@@ -264,7 +274,7 @@ def apply_global(op: str, graph: dict, params: dict | None = None, analyze: bool
            "checks": checks, "metrics": meta["metrics"]}
     if valid:
         try:
-            g2 = graphs.transform(graph, meta["apply"], **({**params, "t_mult": t_mult} if op == "split" else params))
+            g2 = graphs.transform(graph, meta["apply"], **({**params, "t_mult": t_mult} if op == "split" else {**params, "t_mult": t_mult, "t_add": t_add} if op == "fold" else params))
         except graphs.GraphError as e:
             return {**out, "valid": False, "safe": False, "error": str(e)}
         out["graph"] = g2
@@ -301,9 +311,14 @@ def neighbours(graph: dict, t_mult: float = 2.0, t_add: float = 1.0, max_nodes: 
     with the same validity checks as apply_global (so each valid result carries its Lean theorems), plus its metrics.
     Pipeline cuts are the arrival-time cutsets S = {v : arrival(v) <= tau} (one per distinct arrival time), the
     systematic family that splits the critical path (Parhi §3.2); retiming for a minimum clock is §4.4 (not yet in the KB)."""
+    if graph.get("kind") == "folded":
+        raise graphs.GraphError("a folded architecture is final here; explore from the design before folding")
     kind, nodes, edges = graphs._norm(graph)
     before = graphs.analyze(graph, t_mult, t_add)["values"]
     cands: list[tuple[str, dict, str]] = [("transpose", {}, "transpose")]
+    nm = before.get("multipliers") or 0
+    for N in sorted({2, 4, nm} - {0, 1}):
+        cands.append(("fold", {"N": N}, f"fold N = {N} (folding sets in ASAP order)"))
     for J in (2, 3, 4):
         cands.append(("unfold", {"J": J}, f"unfold J = {J}"))
     if graphs.fir_taps(graph) is not None:

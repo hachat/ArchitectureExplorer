@@ -16,9 +16,14 @@ removal version, and are only removed in the next MAJOR.
 """
 from __future__ import annotations
 
-API_VERSION = "2.4.0"
+API_VERSION = "2.5.0"
 
 CHANGELOG = [
+    {"version": "2.5.0", "date": "2026-12-17",
+     "changes": ["global operator and transformation `fold` (POST /api/rules/global op `fold`, params {N, sets?, pipelined?}; "
+                 "/api/graph/transform op `fold`): folding (Parhi Ch. 6, Fold.Folding.folded_correct) with retiming for folding "
+                 "(6.5) by Bellman–Ford; returns a graph of kind 'folded' (units, folded edges with D_F registers and switch times, "
+                 "latency, unit and minimum registers); /api/graph/analyze accepts it (metric folding_factor). Additive."]},
     {"version": "2.4.0", "date": "2026-12-17",
      "changes": ["Global operator split (MCP apply_global_rewrite / POST /api/rules/global op 'split', params {edges, m1}): splits "
                  "multiplier branches into two stages with m1 + m2 = T_M (node split, GDFG.split_sol), the first step of fine-grain "
@@ -317,7 +322,7 @@ METRIC_EVIDENCE: dict[str, dict] = {
 }
 
 # analyze_graph/transform_graph op → transformation catalogue id
-TRANSFORM_CATALOG = {"transpose": "transpose", "retime": "retime", "unfold": "unfold", "pipeline": "pipeline", "split": "nodesplit"}
+TRANSFORM_CATALOG = {"transpose": "transpose", "retime": "retime", "unfold": "unfold", "pipeline": "pipeline", "split": "nodesplit", "fold": "fold"}
 
 # ---------------------------------------------------------------- MCP tool outputs (inputs come from the server)
 
@@ -482,7 +487,7 @@ ROUTES: dict[str, dict] = {
                                                   "503": {"description": "Lean checker not installed on this server"}}}},
     "/api/rules/global": {"post": {"summary": "Apply a global graph operator after validity checks (MCP apply_global_rewrite)",
                                    "requestBody": {"required": True, "content": {_J: {"schema": {"type": "object", "required": ["op", "graph"], "properties": {
-                                       "op": {"enum": ["pipeline", "unfold", "transpose", "retime", "split", "parallel", "fastfir"]}, "graph": _ref("graph"),
+                                       "op": {"enum": ["pipeline", "unfold", "transpose", "retime", "split", "fold", "parallel", "fastfir"]}, "graph": _ref("graph"),
                                        "params": {"type": "object"}, "t_mult": {"type": "number"}, "t_add": {"type": "number"}}}}}},
                                    "responses": {**_ok(TOOL_OUTPUTS["apply_global_rewrite"]), "400": {"description": "bad request", "content": {_J: {"schema": _ERR}}}}}},
     "/api/ppa": {"post": {"summary": "PPA evaluation, Pareto front and weighted-cost ranking of candidate designs (MCP ppa_evaluate)",

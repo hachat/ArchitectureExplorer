@@ -17,6 +17,7 @@ import DspKb.Area
 import DspKb.IIR
 import DspKb.Retiming
 import DspKb.PPA
+import DspKb.Folding
 
 #check @DSP.Area.area
 #check @DSP.Area.ffa22_area_W16
@@ -81,6 +82,24 @@ import DspKb.PPA
 #check @DSP.FnDFG.fig38_response
 #check @DSP.FnDFG.latchCut_delayCount
 #check @DSP.FnDFG.latchCut_response
+#check @DSP.Fold.Folding.DF
+#check @DSP.Fold.Folding.DF_retime
+#check @DSP.Fold.Folding.Valid
+#check @DSP.Fold.Folding.foldedRegisters
+#check @DSP.Fold.Folding.folded_correct
+#check @DSP.Fold.Folding.folded_reads
+#check @DSP.Fold.Folding.lifetimes
+#check @DSP.Fold.Folding.retime_realizable_iff
+#check @DSP.Fold.Folding.unitRegisters
+#check @DSP.Fold.Folding.unit_delivers
+#check @DSP.Fold.biquad_eq62
+#check @DSP.Fold.biquad_lifetimes
+#check @DSP.Fold.biquad_min_registers
+#check @DSP.Fold.biquad_r_feasible
+#check @DSP.Fold.biquad_registers
+#check @DSP.Fold.biquad_retimed
+#check @DSP.Fold.biquad_table62
+#check @DSP.Fold.maxLive
 #check @DSP.GDFG.split
 #check @DSP.GDFG.split_ins_delays
 #check @DSP.GDFG.split_ins_new

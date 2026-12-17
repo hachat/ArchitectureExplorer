@@ -1956,6 +1956,74 @@
         "pareto_exists: every non-empty candidate list has a Pareto-optimal design (proved)",
         "dominates_irrefl, dominates_trans: dominance is a strict partial order (proved)"
       ]
+    },
+    {
+      "id": "fold",
+      "label": "Folding",
+      "kind": "transformation",
+      "status": "proved",
+      "book": "§6.2 eq. 6.1, printed p. 151",
+      "pdf_page": 167,
+      "technique": "T032",
+      "facts": [
+        "folding equation (6.1) D_F(U → V) = N·w(e) − P_U + v − u (Fold.Folding.DF)",
+        "the folded hardware computes the DFG, any DFG incl. loops and nonlinear nodes (Fold.Folding.folded_reads, folded_correct, unit_delivers)",
+        "realizable iff D_F ≥ 0; retiming for folding r(U) − r(V) ≤ ⌊D_F/N⌋ (6.5) (Fold.Folding.DF_retime, retime_realizable_iff)",
+        "biquad N = 4: Table 6.2, r = (−1, 0, −1, 0, −1, −1, −2, −1), eq. (6.2), 6 → 2 registers (Fold.biquad_*)"
+      ],
+      "definition": "Folding time-multiplexes N operations of a DFG onto one functional unit: each operation U gets a unit H_U and a folding order u < N, and iteration l of U runs at N·l + u. The edge U → V with w delays becomes a path H_U → H_V with D_F(U → V) = N·w(e) − P_U + v − u registers, switched into H_V at N·l + v (eq. 6.1, §6.2, p. 151 [167]).",
+      "aliases": [
+        "folding transformation",
+        "time-multiplexing",
+        "folding factor"
+      ],
+      "techniques": [
+        "T032",
+        "T033",
+        "T036"
+      ],
+      "lean": "DSP.Fold.Folding.DF, DSP.Fold.Folding.folded_correct"
+    },
+    {
+      "id": "folding_set",
+      "label": "Folding set",
+      "kind": "concept",
+      "status": "proved",
+      "book": "§6.2, printed p. 152",
+      "pdf_page": 168,
+      "technique": "T032",
+      "facts": [
+        "an ordered set of N operations executed by the same unit; position j = time partition j; null operations allowed",
+        "valid: one operation per unit and partition (Fold.Folding.Valid)",
+        "biquad: S₁ = {4, 2, 3, 1}, S₂ = {5, 8, 6, 7}"
+      ],
+      "definition": "A folding set is an ordered set of N operations executed by the same functional unit; the operation in position j runs in time partition j (N·l + j). Some entries may be null operations (§6.2, p. 152 [168]).",
+      "aliases": [
+        "folding order",
+        "time partition"
+      ],
+      "lean": "DSP.Fold.Folding.Valid"
+    },
+    {
+      "id": "lifetime",
+      "label": "Lifetime analysis",
+      "kind": "concept",
+      "status": "partial",
+      "book": "§6.3.1, printed p. 157",
+      "pdf_page": 173,
+      "technique": "T036",
+      "facts": [
+        "a variable is live from the cycle after it is produced through the cycle it is consumed (p. 158)",
+        "minimum registers = maximum number of live variables in a period (Fold.maxLive); reached by forward-backward allocation (§6.3.2, book)",
+        "biquad lifetimes Table 6.4, 2 registers (Fold.biquad_lifetimes, biquad_min_registers)"
+      ],
+      "definition": "Lifetime analysis computes the minimum number of registers of a periodic schedule: each variable is live from production to its last use, and the maximum number of simultaneously live variables (over the N time partitions, all iterations) is the minimum register count (§6.3.1, p. 157 [173]).",
+      "aliases": [
+        "register minimization",
+        "lifetime chart",
+        "forward-backward register allocation"
+      ],
+      "lean": "DSP.Fold.maxLive, DSP.Fold.Folding.lifetimes"
     }
   ],
   "edges": [
@@ -2993,6 +3061,31 @@
       "from": "ppa",
       "to": "vscale",
       "rel": "uses"
+    },
+    {
+      "from": "fold",
+      "to": "dfg",
+      "rel": "acts-on"
+    },
+    {
+      "from": "fold",
+      "to": "retime",
+      "rel": "uses (retiming for folding, 6.5)"
+    },
+    {
+      "from": "fold",
+      "to": "folding_set",
+      "rel": "parameterized-by"
+    },
+    {
+      "from": "fold",
+      "to": "lifetime",
+      "rel": "registers minimized by"
+    },
+    {
+      "from": "fold",
+      "to": "unfold",
+      "rel": "inverse-direction-of (unfolding the folded biquad by 4 gives Fig. 6.3, p. 155)"
     }
   ]
 }

@@ -27,5 +27,6 @@ import DspKb.Rules
 import DspKb.Area
 import DspKb.IIR
 import DspKb.Retiming
+import DspKb.Folding
 import DspKb.PPA
 import DspKb.CatalogCheck

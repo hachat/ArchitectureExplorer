@@ -1253,6 +1253,6 @@
  "generated_by": "lake exe dspkb-rules export (lean/DspKb/RulesMain.lean)",
  "count": 28,
  "certificates": "A DSE result is a start term plus a list of steps {rule, dir, path?, subst?}. `dspkb-rules check` (or POST /api/rules/certify) replays it with DSP.Rules.replay, which returns each new term together with the proof that it is equivalent to the start (replay_sound).",
- "source_sha256": "fa192993aacdc2319f010d9490379b46a7ce2ab747ba7379ea85887d18730fe3",
+ "source_sha256": "3da04219a5d0d65d3d7c11a46bebc90287809b9d3241b230cb6f33c42ebd7859",
  "content_sha256": "36b6077b427bc05eac5a3292d9a50bef8959d50b41a16f56fc5747e44208bdbe"
 }

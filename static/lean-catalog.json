@@ -527,6 +527,19 @@
      "onto": "retime"
     },
     {
+     "id": "folding",
+     "num": "X16",
+     "title": "Folding: folding sets, folding equation, retiming for folding, register minimization (Ch. 6)",
+     "status": "done",
+     "type": "folding",
+     "book": {
+      "section": "6.2–6.4",
+      "pdf_page": 167
+     },
+     "file": "DspKb/Folding.lean",
+     "onto": "fold"
+    },
+    {
      "id": "ppa",
      "num": "X14",
      "title": "PPA cost model and Pareto optimality (power, performance, area)",
