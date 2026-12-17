@@ -1,0 +1,134 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "schemas/errata.schema.json",
+ "title": "Errata and open concerns",
+ "type": "object",
+ "required": [
+  "about",
+  "kinds",
+  "statuses",
+  "errata"
+ ],
+ "properties": {
+  "about": {
+   "type": "string"
+  },
+  "kinds": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "string"
+   }
+  },
+  "statuses": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "string"
+   }
+  },
+  "errata": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "id",
+     "title",
+     "kind",
+     "status",
+     "book",
+     "claim",
+     "concern",
+     "resolution",
+     "evidence",
+     "concepts"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^E[0-9]{2,}$"
+     },
+     "title": {
+      "type": "string"
+     },
+     "kind": {
+      "enum": [
+       "erratum",
+       "rounding",
+       "assumption",
+       "ambiguity",
+       "pending",
+       "source-defect"
+      ]
+     },
+     "status": {
+      "enum": [
+       "resolved-in-kb",
+       "open"
+      ]
+     },
+     "book": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "printed",
+        "pdf",
+        "quote"
+       ],
+       "properties": {
+        "printed": {
+         "type": "integer"
+        },
+        "pdf": {
+         "type": "integer",
+         "description": "page of the scanned PDF"
+        },
+        "what": {
+         "type": "string"
+        },
+        "section": {
+         "type": "string"
+        },
+        "quote": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "claim": {
+      "type": "string"
+     },
+     "concern": {
+      "type": "string"
+     },
+     "resolution": {
+      "type": "string"
+     },
+     "evidence": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "lean",
+        "what"
+       ],
+       "properties": {
+        "lean": {
+         "type": "string"
+        },
+        "what": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "concepts": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    }
+   }
+  }
+ }
+}

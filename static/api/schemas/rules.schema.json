@@ -1,0 +1,165 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "schemas/rules.schema.json",
+ "title": "Rewrite rules generated from Lean (static/api/rules.json, GET /api/rules)",
+ "type": "object",
+ "required": [
+  "generated_by",
+  "lean_version",
+  "ir",
+  "soundness",
+  "count",
+  "rules",
+  "source_sha256",
+  "content_sha256"
+ ],
+ "properties": {
+  "generated_by": {
+   "type": "string"
+  },
+  "lean_version": {
+   "type": "string"
+  },
+  "ir": {
+   "type": "object"
+  },
+  "soundness": {
+   "type": "string"
+  },
+  "certificates": {
+   "type": "string"
+  },
+  "count": {
+   "type": "integer"
+  },
+  "source_sha256": {
+   "type": [
+    "string",
+    "null"
+   ]
+  },
+  "content_sha256": {
+   "type": "string"
+  },
+  "rules": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "id",
+     "name",
+     "kind",
+     "scope",
+     "lhs",
+     "rhs",
+     "vars",
+     "guards",
+     "egglog",
+     "cost_delta",
+     "lean",
+     "proof",
+     "status",
+     "safe"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "kind": {
+      "enum": [
+       "structural",
+       "algebraic",
+       "retiming",
+       "multirate",
+       "fast-fir"
+      ]
+     },
+     "scope": {
+      "const": "local"
+     },
+     "lhs": {
+      "type": "string",
+      "description": "s-expression pattern; lowercase symbols are variables"
+     },
+     "rhs": {
+      "type": "string"
+     },
+     "vars": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "name",
+        "sort"
+       ]
+      }
+     },
+     "guards": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "egglog",
+        "text"
+       ]
+      }
+     },
+     "egglog": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "direction",
+        "rule"
+       ],
+       "properties": {
+        "direction": {
+         "enum": [
+          "lhs→rhs",
+          "rhs→lhs"
+         ]
+        },
+        "rule": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "cost_delta": {
+      "type": "object",
+      "required": [
+       "mults",
+       "adds",
+       "delays"
+      ],
+      "additionalProperties": {
+       "type": "string",
+       "description": "rhs cost − lhs cost, formula in the pattern variables"
+      }
+     },
+     "lean": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "proof": {
+      "type": "string"
+     },
+     "status": {
+      "const": "proved-general"
+     },
+     "safe": {
+      "type": "boolean"
+     },
+     "note": {
+      "type": "string"
+     }
+    }
+   }
+  }
+ }
+}

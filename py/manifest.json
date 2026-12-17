@@ -1,0 +1,46 @@
+[
+ {
+  "path": "static_api.py",
+  "url": "py/static_api.py"
+ },
+ {
+  "path": "graphs.py",
+  "url": "py/graphs.py"
+ },
+ {
+  "path": "rules.py",
+  "url": "py/rules.py"
+ },
+ {
+  "path": "ppa.py",
+  "url": "py/ppa.py"
+ },
+ {
+  "path": "dse_demo.py",
+  "url": "py/dse_demo.py"
+ },
+ {
+  "path": "api_contract.py",
+  "url": "py/api_contract.py"
+ },
+ {
+  "path": "static/api/rules.json",
+  "url": "py/static/api/rules.json"
+ },
+ {
+  "path": "static/api/rules.egg",
+  "url": "py/static/api/rules.egg"
+ },
+ {
+  "path": "static/api/fig318.json",
+  "url": "py/static/api/fig318.json"
+ },
+ {
+  "path": "static/api/ppa.json",
+  "url": "py/static/api/ppa.json"
+ },
+ {
+  "path": "static/transformations.json",
+  "url": "py/static/transformations.json"
+ }
+]

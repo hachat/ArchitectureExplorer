@@ -1,0 +1,85 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "schemas/graph.schema.json",
+ "title": "SFG / DFG graph JSON (analyze_graph, transform_graph)",
+ "type": "object",
+ "required": [
+  "nodes",
+  "edges"
+ ],
+ "properties": {
+  "kind": {
+   "enum": [
+    "sfg",
+    "dfg"
+   ],
+   "default": "sfg"
+  },
+  "nodes": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "id"
+    ],
+    "properties": {
+     "id": {
+      "type": [
+       "string",
+       "integer"
+      ]
+     },
+     "op": {
+      "enum": [
+       "input",
+       "output",
+       "add",
+       "mult",
+       "node"
+      ]
+     },
+     "time": {
+      "type": "number",
+      "description": "execution time in u.t. (DFG)"
+     }
+    }
+   }
+  },
+  "edges": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "from",
+     "to"
+    ],
+    "properties": {
+     "from": {
+      "type": [
+       "string",
+       "integer"
+      ]
+     },
+     "to": {
+      "type": [
+       "string",
+       "integer"
+      ]
+     },
+     "delay": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 0
+     },
+     "gain": {
+      "type": [
+       "number",
+       "string"
+      ],
+      "description": "SFG branch gain"
+     }
+    }
+   }
+  }
+ }
+}

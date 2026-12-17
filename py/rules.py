@@ -1,0 +1,327 @@
+"""Rewrite rules for design-space exploration.
+
+Local rules (e-graph saturation) are NOT defined here: they are Lean values (lean/DspKb/Rules.lean), each carrying
+its soundness proof, exported by `lake exe dspkb-rules` into static/api/rules.json and static/api/rules.egg
+(tools/rules_export.py). This module only
+  * verifies the export (content hash, and source hash against the deployed Lean sources),
+  * runs the Lean certificate checker when its binary is available,
+  * lists the global graph operators (cutset pipelining, unfolding, transposition, retiming) with executable
+    validity checks for OpenEvolve-style mutations. Their status, Lean names and metric formulas are read from the
+    catalogue (transformations.json, itself checked against Lean by catalog.py); the graph code is app/graphs.py.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import subprocess
+from collections import defaultdict
+from pathlib import Path
+
+import graphs
+
+HERE = Path(__file__).resolve().parent
+API = HERE / "static" / "api"
+RULES_JSON = API / "rules.json"
+RULES_EGG = API / "rules.egg"
+FIG318_JSON = API / "fig318.json"
+PPA_JSON = API / "ppa.json"
+CATALOG = HERE / "static" / "transformations.json"
+LEAN_DIR = Path(os.environ.get("LEAN_DIR", HERE.parent / "lean"))
+HASH_KEYS = ("source_sha256", "content_sha256")
+
+
+# ----------------------------------------------------------------------------------------------- export integrity
+def source_hash(lean_dir: Path = LEAN_DIR) -> str | None:
+    """sha256 over the Lean sources the export is generated from (every DspKb module + lakefile + toolchain)."""
+    files = sorted((lean_dir / "DspKb").glob("*.lean")) + [lean_dir / "DspKb.lean", lean_dir / "lakefile.toml",
+                                                           lean_dir / "lean-toolchain"]
+    if not all(f.exists() for f in files):
+        return None
+    h = hashlib.sha256()
+    for f in files:
+        h.update(str(f.relative_to(lean_dir)).encode() + b"\n" + f.read_bytes() + b"\n")
+    return h.hexdigest()
+
+
+def _content_hash(data: dict, egg_body: str) -> str:
+    core = {k: v for k, v in data.items() if k not in HASH_KEYS}
+    return hashlib.sha256((json.dumps(core, sort_keys=True, ensure_ascii=False) + "\n" + egg_body).encode()).hexdigest()
+
+
+def _egg_body(egg: str) -> str:
+    return "\n".join(l for l in egg.splitlines() if not l.startswith(";; source_sha256")) + "\n"
+
+
+def stamp(data: dict, egg: str, src: str | None) -> tuple[str, str]:
+    """Attach the hashes to a fresh export; returns (rules.json text, rules.egg text)."""
+    body = _egg_body(egg)
+    data = {**data, "source_sha256": src, "content_sha256": _content_hash(data, body)}
+    head = f";; source_sha256 {src}  content_sha256 {data['content_sha256']}\n"
+    return json.dumps(data, ensure_ascii=False, indent=1) + "\n", head + body
+
+
+def load() -> dict:
+    return json.loads(RULES_JSON.read_text())
+
+
+def egglog_text() -> str:
+    return RULES_EGG.read_text()
+
+
+def check_export(lean_dir: Path = LEAN_DIR) -> list[str]:
+    """Used by /healthz and CI: the served export is exactly what Lean generated from the deployed sources."""
+    errs = []
+    if not RULES_JSON.exists() or not RULES_EGG.exists():
+        return ["rules export missing: run python tools/rules_export.py --write"]
+    data = load()
+    egg = egglog_text()
+    if _content_hash(data, _egg_body(egg)) != data.get("content_sha256"):
+        errs.append("rules.json / rules.egg were edited by hand (content hash mismatch): regenerate from Lean")
+    if f"content_sha256 {data.get('content_sha256')}" not in egg.splitlines()[0]:
+        errs.append("rules.egg and rules.json come from different exports")
+    src = source_hash(lean_dir)
+    if src is not None and src != data.get("source_sha256"):
+        errs.append("Lean sources changed since the rules export: run python tools/rules_export.py --write")
+    if FIG318_JSON.exists() and src is not None and json.loads(FIG318_JSON.read_text()).get("source_sha256") != src:
+        errs.append("fig318.json is older than the Lean sources: run python tools/rules_export.py --write")
+    if PPA_JSON.exists() and src is not None and json.loads(PPA_JSON.read_text()).get("source_sha256") != src:
+        errs.append("ppa.json is older than the Lean sources: run python tools/rules_export.py --write")
+    ids = [r["id"] for r in data.get("rules", [])]
+    if len(set(ids)) != len(ids):
+        errs.append("duplicate rule ids in the export")
+    return errs
+
+
+def rules_view(kind: str = "", safe_only: bool = False) -> dict:
+    data = load()
+    rs = [r for r in data["rules"] if (not kind or r["kind"] == kind) and (not safe_only or r["safe"])]
+    out = {k: v for k, v in data.items() if k != "rules"}
+    out.update({"count": len(rs), "rules": rs, "global_operators": global_ops(),
+                "kinds": sorted({r["kind"] for r in data["rules"]})})
+    return out
+
+
+# ----------------------------------------------------------------------------------------------- certificates
+def _exe() -> Path | None:
+    p = Path(os.environ.get("DSPKB_RULES_EXE", LEAN_DIR / ".lake" / "build" / "bin" / "dspkb-rules"))
+    return p if p.exists() else None
+
+
+def certifier_available() -> bool:
+    return _exe() is not None
+
+
+def certify(cert: dict) -> dict:
+    """Replay a rewrite certificate with the Lean checker (DSP.Rules.replay)."""
+    exe = _exe()
+    if exe is None:
+        return {"ok": False, "equivalent": None, "unavailable": True,
+                "error": "the Lean certificate checker is not installed on this server; run "
+                         "`cd lean && lake build dspkb-rules && .lake/build/bin/dspkb-rules check cert.json` locally"}
+    r = subprocess.run([str(exe), "check", "-"], input=json.dumps(cert), capture_output=True, text=True, timeout=60)
+    try:
+        return json.loads(r.stdout)
+    except json.JSONDecodeError:
+        return {"ok": False, "equivalent": None, "error": (r.stdout + r.stderr)[:2000]}
+
+
+# ----------------------------------------------------------------------------------------------- global operators
+# Graph-level transformations for OpenEvolve mutations. Each has an `apply` op of graphs.transform and executable
+# precondition checks. status / lean / metrics come from the catalogue entry `catalogue`.
+GLOBAL_OPS = [
+    {"id": "pipeline", "catalogue": "pipeline", "apply": "pipeline", "relation": "same output delayed by k samples",
+     "params": {"edges": "list of [from, to] edges forming a feed-forward cutset", "k": "delays added per cut edge (default 1)"},
+     "function_metric": "latency"},
+    {"id": "unfold", "catalogue": "unfold", "apply": "unfold", "relation": "J-parallel structure, behaviours correspond one-to-one",
+     "params": {"J": "unfolding factor ≥ 1"}, "function_metric": "latency"},
+    {"id": "transpose", "catalogue": "transpose", "apply": "transpose", "relation": "same response (SISO linear SFG)",
+     "params": {}, "function_metric": "latency"},
+    {"id": "retime", "catalogue": "retime", "apply": "retime",
+     "relation": "same response delayed by r(output) samples (inputs keep r = 0; SFG.retime_iirResponse)",
+     "params": {"r": "node id → integer retiming value (inputs must stay 0)"}, "function_metric": "latency"},
+    {"id": "nodesplit", "catalogue": "nodesplit", "apply": None, "relation": "same behaviour (split_sol)",
+     "params": {}, "function_metric": "latency"},
+    {"id": "parallel", "catalogue": "parallel", "apply": "parallel",
+     "relation": "L-parallel block filter (plainFFA p, Fig. 3.18(b)): output j of block k is y(pk + j)",
+     "params": {"ffa": "plain2 … plain8 (p-parallel); applies to an N-tap direct-form FIR with p | N"}, "function_metric": "function"},
+    {"id": "fastfir", "catalogue": "fastfir", "apply": "fastfir",
+     "relation": "fast parallel FIR (FFA, Fig. 3.18(c)): output j of block k is y(pk + j)",
+     "params": {"ffa": "2 | 3 (2-FFA, 3-FFA); applies to an N-tap direct-form FIR with p | N"}, "function_metric": "function"},
+]
+
+
+def _catalogue() -> dict:
+    return {t["id"]: t for t in json.loads(CATALOG.read_text())["transformations"]}
+
+
+def global_ops() -> list[dict]:
+    cat = _catalogue()
+    out = []
+    for g in GLOBAL_OPS:
+        t = cat[g["catalogue"]]
+        fm = t.get("metrics", {}).get(g["function_metric"] or "", {})
+        proved = t["status"] == "proved" and fm.get("status") == "proved-general"
+        out.append({
+            "id": g["id"], "scope": "global", "name": t["name"], "status": t["status"],
+            "function_status": fm.get("status", "open"), "function_lean": fm.get("lean") or [],
+            "apply": g["apply"], "relation": g["relation"], "params": g["params"],
+            "preconditions": t.get("precondition"), "lean": t.get("lean", []),
+            "metrics": {k: {"formula": m["formula"], "status": m["status"]} for k, m in t.get("metrics", {}).items()},
+            "safe": bool(proved and g["apply"]),
+            "why_not_safe": None if proved and g["apply"] else (
+                "no graph operator on the server (use the term rules)" if not g["apply"] else
+                f"behaviour preservation is {fm.get('status', 'not proved')} in Lean (catalogue status {t['status']})"),
+        })
+    return out
+
+
+def _checks(op: str, graph: dict, params: dict) -> list[dict]:
+    kind, nodes, edges = graphs._norm(graph)
+    ins = [n["id"] for n in nodes if n.get("op") == "input"]
+    outs = [n["id"] for n in nodes if n.get("op") == "output"]
+    c = []
+    if op == "transpose":
+        c.append({"id": "sfg", "ok": kind == "sfg", "detail": f"kind is {kind}; transposition is proved for SFGs"})
+        c.append({"id": "siso", "ok": len(ins) == 1 and len(outs) == 1,
+                  "detail": f"{len(ins)} input(s), {len(outs)} output(s); SFG.transpose_response needs one of each"})
+        into_in = [f"{e['from']}→{e['to']}" for e in edges if e["to"] in ins]
+        out_of_out = [f"{e['from']}→{e['to']}" for e in edges if e["from"] in outs]
+        c.append({"id": "source", "ok": not into_in, "detail": "no branch enters the input node (hsrc)" + (f": {into_in}" if into_in else "")})
+        c.append({"id": "sink", "ok": not out_of_out, "detail": "no branch leaves the output node (hsink)" + (f": {out_of_out}" if out_of_out else "")})
+    elif op == "pipeline":
+        cut = {(str(a), str(b)) for a, b in (params.get("edges") or [])}
+        found = {(e["from"], e["to"]) for e in edges}
+        c.append({"id": "cut_given", "ok": bool(cut), "detail": f"{len(cut)} cut edge(s)"})
+        missing = sorted(cut - found)
+        c.append({"id": "edges_exist", "ok": not missing, "detail": "all cut edges are graph edges" + (f"; missing {missing}" if missing else "")})
+        S, err = graphs.cutset_side(nodes, edges, cut & found)
+        c.append({"id": "feed_forward", "ok": bool(cut) and not missing and err is None,
+                  "detail": err or "removing the cut separates a tail side S from the heads; every edge leaving S is cut, none comes back (FeedForward S)"})
+        bad_in = [v for v in ins if v not in S]
+        bad_out = [v for v in outs if v in S]
+        c.append({"id": "io_sides", "ok": not bad_in and not bad_out,
+                  "detail": "inputs on the tail side, outputs on the head side (hin, hout of SFG.pipeline_response)" +
+                            (f"; inputs not in S: {bad_in}" if bad_in else "") + (f"; outputs in S: {bad_out}" if bad_out else "")})
+        k = int(params.get("k", 1))
+        c.append({"id": "k_positive", "ok": k >= 1, "detail": f"k = {k}"})
+    elif op == "unfold":
+        J = int(params.get("J", 2))
+        c.append({"id": "J_positive", "ok": J >= 1, "detail": f"J = {J}"})
+    elif op in ("fastfir", "parallel"):
+        taps = graphs.fir_taps(graph)
+        c.append({"id": "fir_direct", "ok": taps is not None, "detail": "the graph is an N-tap FIR in direct form (DSP.firDirectSFG)"})
+        F = str(params.get("ffa", "2" if op == "fastfir" else "plain2"))
+        if op == "parallel" and not F.startswith("plain"):
+            F = f"plain{F}"
+        tab = graphs.ffa_tables().get(F)
+        c.append({"id": "ffa_valid", "ok": tab is not None, "detail": f"FFA {F}: table checked by Lean FFA.check (fig318.json)"})
+        if taps is not None and tab is not None:
+            c.append({"id": "block_divides", "ok": len(taps) % tab["p"] == 0, "detail": f"p = {tab['p']} divides N = {len(taps)}"})
+    elif op == "retime":
+        r = {str(k): int(v) for k, v in (params.get("r") or {}).items()}
+        ids = {n["id"] for n in nodes}
+        c.append({"id": "nodes_exist", "ok": set(r) <= ids, "detail": "every retimed node exists"})
+        bad = [f"{e['from']}→{e['to']}" for e in edges if e["delay"] + r.get(e["to"], 0) - r.get(e["from"], 0) < 0]
+        c.append({"id": "legal", "ok": not bad, "detail": "w_r(e) = w(e) + r(V) − r(U) ≥ 0 on every edge" + (f"; negative on {bad[:8]}" if bad else "")})
+        ins = [n["id"] for n in nodes if n.get("op") == "input"]
+        moved = [v for v in ins if r.get(v, 0) != 0]
+        c.append({"id": "inputs_fixed", "ok": not moved, "detail": "r(input) = 0 (hypothesis of SFG.retime_iirResponse; the output is then delayed by r(output))" + (f"; moved inputs: {moved}" if moved else "")})
+    return c
+
+
+def apply_global(op: str, graph: dict, params: dict | None = None, analyze: bool = True,
+                 t_mult: float = 2.0, t_add: float = 1.0) -> dict:
+    params = params or {}
+    meta = next((g for g in global_ops() if g["id"] == op), None)
+    if meta is None:
+        return {"error": f"unknown global operator {op!r}; use one of " + ", ".join(g["id"] for g in GLOBAL_OPS)}
+    if not meta["apply"]:
+        return {"op": op, "valid": False, "safe": False, "checks": [], "error": meta["why_not_safe"]}
+    try:
+        checks = _checks(op, graph, params)
+    except graphs.GraphError as e:
+        return {"op": op, "valid": False, "safe": meta["safe"], "checks": [], "error": str(e)}
+    valid = all(c["ok"] for c in checks)
+    out = {"op": op, "valid": valid, "safe": meta["safe"] and valid, "status": meta["status"],
+           "function_status": meta["function_status"], "lean": meta["function_lean"], "relation": meta["relation"],
+           "checks": checks, "metrics": meta["metrics"]}
+    if valid:
+        try:
+            g2 = graphs.transform(graph, meta["apply"], **params)
+        except graphs.GraphError as e:
+            return {**out, "valid": False, "safe": False, "error": str(e)}
+        out["graph"] = g2
+        if analyze:
+            out["before"] = graphs.analyze(graph, t_mult, t_add)["values"]
+            out["after"] = graphs.analyze(g2, t_mult, t_add)["values"]
+    return out
+
+
+def _arrivals(graph: dict, t_mult: float, t_add: float) -> dict:
+    """Latest zero-delay arrival time at every node (the quantity whose maximum is the critical path, Parhi §2.3)."""
+    d = graphs.to_dfg(graph, t_mult, t_add)
+    t = {n["id"]: float(n.get("time", 0)) for n in d["nodes"]}
+    preds: dict = {n["id"]: [] for n in d["nodes"]}
+    for e in d["edges"]:
+        if not e.get("delay"):
+            preds[e["to"]].append(e["from"])
+    arr: dict = {}
+
+    def go(v, depth=0):
+        if v in arr:
+            return arr[v]
+        if depth > 5000:
+            raise graphs.GraphError("zero-delay loop")
+        arr[v] = t[v] + max((go(u, depth + 1) for u in preds[v]), default=0.0)
+        return arr[v]
+    for v in t:
+        go(v)
+    return arr
+
+
+def neighbours(graph: dict, t_mult: float = 2.0, t_add: float = 1.0, max_nodes: int = 600) -> dict:
+    """Systematic one-step exploration: every global operator with a systematic set of parameters, applied to `graph`
+    with the same validity checks as apply_global (so each valid result carries its Lean theorems), plus its metrics.
+    Pipeline cuts are the arrival-time cutsets S = {v : arrival(v) <= tau} (one per distinct arrival time), the
+    systematic family that splits the critical path (Parhi §3.2); retiming for a minimum clock is §4.4 (not yet in the KB)."""
+    kind, nodes, edges = graphs._norm(graph)
+    before = graphs.analyze(graph, t_mult, t_add)["values"]
+    cands: list[tuple[str, dict, str]] = [("transpose", {}, "transpose")]
+    for J in (2, 3, 4):
+        cands.append(("unfold", {"J": J}, f"unfold J = {J}"))
+    if graphs.fir_taps(graph) is not None:
+        for L in (2, 3, 4):
+            cands.append(("parallel", {"ffa": f"plain{L}"}, f"{L}-parallel (plain block)"))
+        for f in ("2", "3"):
+            cands.append(("fastfir", {"ffa": f}, f"fast FIR {f}-parallel (FFA)"))
+    try:
+        arr = _arrivals(graph, t_mult, t_add)
+        sfg_ids = [n["id"] for n in nodes]
+        outs = {n["id"] for n in nodes if n.get("op") == "output"}
+        taus = sorted({arr[v] for v in sfg_ids if v not in outs and arr.get(v, 0) > 0})
+        seen = set()
+        for tau in taus:
+            S = {v for v in sfg_ids if arr.get(v, 0) <= tau}
+            cut = sorted({(e["from"], e["to"]) for e in edges if e["from"] in S and e["to"] not in S})
+            key = tuple(cut)
+            if not cut or key in seen:
+                continue
+            seen.add(key)
+            cands.append(("pipeline", {"edges": [list(c) for c in cut], "k": 1}, f"pipeline cut after t = {tau:g} u.t. ({len(cut)} edges)"))
+    except graphs.GraphError:
+        pass
+    out = []
+    for op, params, label in cands:
+        r = apply_global(op, graph, params, False, t_mult, t_add)
+        item = {"op": op, "params": params, "label": label, "valid": bool(r.get("valid")), "safe": bool(r.get("safe")),
+                "checks": r.get("checks", []), "lean": r.get("lean", []), "relation": r.get("relation"), "error": r.get("error")}
+        g2 = r.get("graph")
+        if item["valid"] and g2 is not None:
+            if len(g2["nodes"]) > max_nodes:
+                item.update(valid=False, error=f"result has {len(g2['nodes'])} nodes (limit {max_nodes})")
+            else:
+                item["graph"] = g2
+                item["after"] = graphs.analyze(g2, t_mult, t_add)["values"]
+        out.append(item)
+    return {"before": before, "candidates": out}

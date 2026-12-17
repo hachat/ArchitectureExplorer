@@ -1,0 +1,577 @@
+{
+ "library": {
+  "name": "DspKb",
+  "lean_version": "4.30.0",
+  "files": [
+   "DspKb/Signal.lean",
+   "DspKb/Primitives.lean",
+   "DspKb/Convolution.lean",
+   "DspKb/SFG.lean",
+   "DspKb/FIR.lean",
+   "DspKb/DFG.lean",
+   "DspKb/Multirate.lean",
+   "DspKb/FIRDFG.lean",
+   "DspKb/Transpose.lean",
+   "DspKb/Commute.lean",
+   "DspKb/TransposeMetrics.lean",
+   "DspKb/Timing.lean",
+   "DspKb/Cutset.lean",
+   "DspKb/FineGrain.lean",
+   "DspKb/Parallel.lean",
+   "DspKb/Block.lean",
+   "DspKb/Pipeline.lean",
+   "DspKb/Formulas.lean",
+   "DspKb/Converters.lean",
+   "DspKb/Power.lean",
+   "DspKb/PowerDFG.lean",
+   "DspKb/PowerFactor.lean",
+   "DspKb/PowerRegisters.lean",
+   "DspKb/FastFIR.lean",
+   "DspKb/Rewrite.lean",
+   "DspKb/Rules.lean",
+   "DspKb/RulesMain.lean",
+   "DspKb/Area.lean",
+   "DspKb/IIR.lean",
+   "DspKb/Retiming.lean",
+   "DspKb/CatalogCheck.lean",
+   "DspKb/PPA.lean"
+  ]
+ },
+ "roots": [
+  {
+   "id": "dsp",
+   "title": "DSP Algorithms",
+   "type": "root",
+   "note": "Algorithms in the order of Parhi §1.2. Convolution (§1.2.1) is the general LTI description; FIR and IIR filters are its finite and infinite impulse-response special cases.",
+   "children": [
+    {
+     "id": "conv",
+     "num": "1",
+     "title": "Convolution (LTI systems)",
+     "status": "done",
+     "type": "conv",
+     "book": {
+      "section": "1.2.1",
+      "pdf_page": 20
+     },
+     "file": "DspKb/Convolution.lean",
+     "onto": "conv",
+     "children": [
+      {
+       "id": "fir",
+       "num": "1.1",
+       "title": "FIR filter (M-tap)",
+       "status": "done",
+       "type": "fir",
+       "book": {
+        "section": "1.2.3",
+        "pdf_page": 22
+       },
+       "file": "DspKb/FIR.lean",
+       "onto": "fir",
+       "children": [
+        {
+         "id": "fir-direct",
+         "num": "1.1.1",
+         "title": "Direct form (Fig. 1.20, 1.22a)",
+         "status": "done",
+         "type": "form",
+         "form": "direct",
+         "book": {
+          "section": "1.4.2",
+          "pdf_page": 53
+         },
+         "file": "DspKb/FIR.lean",
+         "onto": "direct",
+         "techniques": [
+          "T001",
+          "T003"
+         ]
+        },
+        {
+         "id": "fir-transposed",
+         "num": "1.1.2",
+         "title": "Transposed / data-broadcast (Fig. 1.21, 1.22b)",
+         "status": "done",
+         "type": "form",
+         "form": "transposed",
+         "book": {
+          "section": "1.4.2",
+          "pdf_page": 53
+         },
+         "file": "DspKb/FIR.lean",
+         "onto": "transposed",
+         "techniques": [
+          "T002",
+          "T012",
+          "T162"
+         ]
+        },
+        {
+         "id": "fir-dfg",
+         "num": "1.1.3",
+         "title": "DFG of the direct form (Fig. 1.24a)",
+         "status": "done",
+         "type": "firdfg",
+         "book": {
+          "section": "1.4.3",
+          "pdf_page": 55
+         },
+         "file": "DspKb/FIRDFG.lean",
+         "onto": "fig124a"
+        }
+       ]
+      },
+      {
+       "id": "iir",
+       "num": "1.2",
+       "title": "IIR filter: recursive SFGs, and which transformations stay valid",
+       "status": "done",
+       "book": {
+        "section": "1.2.3, 3.5",
+        "pdf_page": 22
+       },
+       "type": "iir",
+       "file": "DspKb/IIR.lean",
+       "onto": "iir"
+      }
+     ]
+    },
+    {
+     "id": "correlation",
+     "num": "2",
+     "title": "Correlation",
+     "status": "planned",
+     "book": {
+      "section": "1.2.2",
+      "pdf_page": 21
+     }
+    },
+    {
+     "id": "adaptive",
+     "num": "3",
+     "title": "Adaptive filters (LMS)",
+     "status": "planned",
+     "book": {
+      "section": "1.2.4",
+      "pdf_page": 23
+     }
+    },
+    {
+     "id": "motion",
+     "num": "4",
+     "title": "Motion estimation",
+     "status": "planned",
+     "book": {
+      "section": "1.2.5",
+      "pdf_page": 28
+     }
+    },
+    {
+     "id": "dct",
+     "num": "5",
+     "title": "Discrete cosine transform",
+     "status": "planned",
+     "book": {
+      "section": "1.2.6",
+      "pdf_page": 30
+     }
+    },
+    {
+     "id": "vq",
+     "num": "6",
+     "title": "Vector quantization",
+     "status": "planned",
+     "book": {
+      "section": "1.2.7",
+      "pdf_page": 34
+     }
+    },
+    {
+     "id": "viterbi",
+     "num": "7",
+     "title": "Viterbi algorithm and dynamic programming",
+     "status": "planned",
+     "book": {
+      "section": "1.2.8",
+      "pdf_page": 36
+     }
+    },
+    {
+     "id": "multirate",
+     "num": "8",
+     "title": "Decimator and expander",
+     "status": "done",
+     "book": {
+      "section": "1.2.9",
+      "pdf_page": 39
+     },
+     "type": "classes",
+     "file": "DspKb/Multirate.lean",
+     "onto": "decim"
+    },
+    {
+     "id": "wavelets",
+     "num": "9",
+     "title": "Wavelets and filter banks",
+     "status": "planned",
+     "book": {
+      "section": "1.2.10",
+      "pdf_page": 41
+     }
+    }
+   ]
+  },
+  {
+   "id": "found",
+   "title": "Foundations",
+   "type": "root",
+   "note": "Building blocks shared by every algorithm: signals, the SFG/DFG primitives and representations, the ontology, metrics, timing and power models.",
+   "children": [
+    {
+     "id": "alg-rep",
+     "num": "F0",
+     "title": "Algorithm vs. representation",
+     "status": "done",
+     "type": "algrep",
+     "book": {
+      "section": "1.4",
+      "pdf_page": 50
+     },
+     "file": "DspKb/FIRDFG.lean",
+     "onto": "algorithm"
+    },
+    {
+     "id": "primitives",
+     "num": "F1",
+     "title": "Unit delay, multiplier, adder",
+     "status": "done",
+     "type": "primitives",
+     "book": {
+      "section": "1.4.1",
+      "pdf_page": 50
+     },
+     "file": "DspKb/Primitives.lean",
+     "onto": "delay"
+    },
+    {
+     "id": "sfg",
+     "num": "F2",
+     "title": "Signal-flow graph",
+     "status": "done",
+     "type": "sfg",
+     "book": {
+      "section": "1.4.2",
+      "pdf_page": 51
+     },
+     "file": "DspKb/SFG.lean",
+     "onto": "transpose"
+    },
+    {
+     "id": "ontology",
+     "num": "F3",
+     "title": "Ontology graph",
+     "type": "ontology"
+    },
+    {
+     "id": "graph-metrics",
+     "num": "F4",
+     "title": "Graph metrics & transformations",
+     "status": "partial",
+     "type": "metrics",
+     "book": {
+      "section": "1.4, 2.3, 3.3, 4.2, 5.2",
+      "pdf_page": 49
+     },
+     "note": "Critical path, iteration bound, operation and delay counts, parallelism, data rate; transposition, retiming, unfolding, pipelining. Python/JS implementations, Lean formalization planned."
+    },
+    {
+     "id": "dfg-prec",
+     "num": "F5",
+     "title": "Data-flow graph: data-driven firing, precedence",
+     "status": "done",
+     "type": "dfgprec",
+     "book": {
+      "section": "1.4.3",
+      "pdf_page": 54
+     },
+     "file": "DspKb/DFG.lean",
+     "onto": "dfg"
+    },
+    {
+     "id": "classes",
+     "num": "F6",
+     "title": "Linear / nonlinear × single-rate / multirate",
+     "status": "done",
+     "type": "classes",
+     "book": {
+      "section": "1.2.9, 1.4.3",
+      "pdf_page": 54
+     },
+     "file": "DspKb/Multirate.lean",
+     "onto": "c_lmr"
+    },
+    {
+     "id": "timing",
+     "num": "F7",
+     "title": "Timing: critical path, T_sample, f_sample, effective critical path",
+     "status": "done",
+     "type": "timing",
+     "book": {
+      "section": "1.4, 3.1",
+      "pdf_page": 81
+     },
+     "file": "DspKb/Timing.lean",
+     "onto": "m_effcp"
+    },
+    {
+     "id": "power",
+     "num": "F8",
+     "title": "Power and propagation delay (CMOS, §3.4)",
+     "status": "done",
+     "type": "power",
+     "book": {
+      "section": "3.4",
+      "pdf_page": 91
+     },
+     "file": "DspKb/Power.lean",
+     "onto": "m_power"
+    }
+   ]
+  },
+  {
+   "id": "xf",
+   "title": "Structure-to-structure transformations",
+   "type": "root",
+   "note": "Transformations that change a structure while keeping its function: transposition, pipelining, fine-grain pipelining, parallel processing, unfolding, look-ahead, and their use for speed and low power. X0 is the machine-readable catalogue (MCP list_transformations).",
+   "children": [
+    {
+     "id": "xforms",
+     "num": "X0",
+     "title": "Transformation catalogue (formulas for DSE)",
+     "status": "done",
+     "type": "xforms",
+     "book": {
+      "section": "3",
+      "pdf_page": 80
+     },
+     "onto": "transpose"
+    },
+    {
+     "id": "transpose-thm",
+     "num": "X1",
+     "title": "General transposition theorem (SFG, linear DFG)",
+     "status": "done",
+     "type": "transposethm",
+     "book": {
+      "section": "1.4.2",
+      "pdf_page": 52
+     },
+     "file": "DspKb/Transpose.lean",
+     "onto": "transpose"
+    },
+    {
+     "id": "transpose-commute",
+     "num": "X2",
+     "title": "Transposition commutes: symmetry, cascades",
+     "status": "done",
+     "type": "commute",
+     "book": {
+      "section": "1.2.1, 1.4.2",
+      "pdf_page": 52
+     },
+     "file": "DspKb/Commute.lean",
+     "onto": "cascade"
+    },
+    {
+     "id": "transpose-metrics",
+     "num": "X3",
+     "title": "What transposition does to the metrics",
+     "status": "done",
+     "type": "tmetrics",
+     "book": {
+      "section": "1.4.2, 3.2, 4.4.3",
+      "pdf_page": 52
+     },
+     "file": "DspKb/TransposeMetrics.lean",
+     "onto": "transpose"
+    },
+    {
+     "id": "cutset",
+     "num": "X4",
+     "title": "Cutsets, feed-forward cutsets, pipelining",
+     "status": "done",
+     "type": "cutset",
+     "book": {
+      "section": "3.2, 4.4.1",
+      "pdf_page": 83
+     },
+     "file": "DspKb/Cutset.lean",
+     "onto": "ffcutset"
+    },
+    {
+     "id": "finegrain",
+     "num": "X5",
+     "title": "Fine-grain pipelining (Fig. 3.8)",
+     "status": "done",
+     "type": "finegrain",
+     "book": {
+      "section": "3.2.2",
+      "pdf_page": 86
+     },
+     "file": "DspKb/FineGrain.lean",
+     "onto": "finegrain"
+    },
+    {
+     "id": "parallel",
+     "num": "X6",
+     "title": "Parallel processing: SISO → L-parallel MIMO (Fig. 3.10)",
+     "status": "done",
+     "type": "parallel",
+     "book": {
+      "section": "3.3.1",
+      "pdf_page": 87
+     },
+     "file": "DspKb/Parallel.lean",
+     "onto": "parallel"
+    },
+    {
+     "id": "block",
+     "num": "X7",
+     "title": "Beyond FIR: which systems can be parallelized (nonlinear, IIR, any DFG / unfolding)",
+     "status": "done",
+     "type": "block",
+     "book": {
+      "section": "3.3, 5.2, 10.5",
+      "pdf_page": 86
+     },
+     "file": "DspKb/Block.lean",
+     "onto": "parallel"
+    },
+    {
+     "id": "converters",
+     "num": "X8",
+     "title": "Serial/parallel converters, switches and switch groups (Fig. 3.11–3.13)",
+     "status": "done",
+     "type": "converters",
+     "book": {
+      "section": "3.3",
+      "pdf_page": 89
+     },
+     "file": "DspKb/Converters.lean",
+     "onto": "s2p"
+    },
+    {
+     "id": "iobound",
+     "num": "X9",
+     "title": "Communication (I/O) bound: where pipelining stops and parallel helps",
+     "status": "done",
+     "type": "iobound",
+     "book": {
+      "section": "3.3",
+      "pdf_page": 88
+     },
+     "file": "DspKb/Converters.lean",
+     "onto": "iobound"
+    },
+    {
+     "id": "lowpower",
+     "num": "X10",
+     "title": "Pipelining and parallel processing for low power (on DFGs; Examples 3.4.1–3.4.2)",
+     "status": "done",
+     "type": "lowpower",
+     "book": {
+      "section": "3.4",
+      "pdf_page": 92
+     },
+     "file": "DspKb/PowerDFG.lean",
+     "onto": "lowpower"
+    },
+    {
+     "id": "fastfir",
+     "num": "X11",
+     "title": "Fast parallel FIR: area-efficient L-parallel filters (Fig. 3.18(c), §9.2.2)",
+     "status": "done",
+     "type": "fastfir",
+     "book": {
+      "section": "3.4, 9.2.2",
+      "pdf_page": 95
+     },
+     "file": "DspKb/FastFIR.lean",
+     "onto": "fastfir"
+    },
+    {
+     "id": "rules",
+     "num": "X12",
+     "title": "Rewrite rules for DSE: Lean-proved e-graph rules, certificates (Rules.lean)",
+     "status": "done",
+     "type": "rules",
+     "book": {
+      "section": "1.2, 1.4, 3.2, 3.4, 9.2.2",
+      "pdf_page": 52
+     },
+     "file": "DspKb/Rules.lean",
+     "onto": "rewrite_rule"
+    },
+    {
+     "id": "retiming",
+     "num": "X13",
+     "title": "Retiming: definitions and properties (Ch. 4, Fig. 4.1/4.2)",
+     "status": "done",
+     "type": "retiming",
+     "book": {
+      "section": "4.1–4.2",
+      "pdf_page": 107
+     },
+     "file": "DspKb/Retiming.lean",
+     "onto": "retime"
+    },
+    {
+     "id": "ppa",
+     "num": "X14",
+     "title": "PPA cost model and Pareto optimality (power, performance, area)",
+     "status": "done",
+     "type": "ppa",
+     "book": {
+      "section": "3.4",
+      "pdf_page": 91
+     },
+     "file": "DspKb/PPA.lean",
+     "onto": "ppa"
+    },
+    {
+     "id": "runs",
+     "num": "X15",
+     "title": "DSE run viewer: replay a search (generations, Pareto front, lineage, Lean evidence)",
+     "status": "done",
+     "type": "runs",
+     "book": {
+      "section": "3.4",
+      "pdf_page": 91
+     },
+     "file": "DspKb/PPA.lean",
+     "onto": "pareto"
+    }
+   ]
+  },
+  {
+   "id": "errata-root",
+   "title": "Errata and open concerns",
+   "type": "root",
+   "note": "Where the book and the formalization disagree, or where the text needs clarification: errata, rounding, hidden assumptions, ambiguities, pending claims and scan defects. Machine-readable in errata.json (MCP list_errata / get_erratum, /api/errata).",
+   "children": [
+    {
+     "id": "errata",
+     "num": "E0",
+     "title": "Errata and open concerns (book vs. formalization)",
+     "status": "done",
+     "type": "errata",
+     "book": {
+      "section": "1–3",
+      "pdf_page": 40
+     }
+    }
+   ]
+  }
+ ]
+}

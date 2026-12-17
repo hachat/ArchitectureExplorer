@@ -1,0 +1,269 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "schemas/run.schema.json",
+ "title": "DSE run (format dspkb-run): replayed by the run viewer, written by a DSE tool",
+ "type": "object",
+ "required": [
+  "format",
+  "format_version",
+  "kb",
+  "problem",
+  "objective",
+  "generations",
+  "candidates",
+  "winner"
+ ],
+ "properties": {
+  "format": {
+   "const": "dspkb-run"
+  },
+  "format_version": {
+   "type": "string",
+   "pattern": "^1\\.[0-9]+$",
+   "description": "1.x: readers ignore unknown fields (forward compatible)"
+  },
+  "created": {
+   "type": "string"
+  },
+  "generator": {
+   "type": "string"
+  },
+  "kb": {
+   "type": "object",
+   "required": [
+    "api_version"
+   ],
+   "properties": {
+    "api_version": {
+     "type": "string"
+    },
+    "rules_source_sha256": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "operators": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "problem": {
+   "type": "object",
+   "required": [
+    "name"
+   ],
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "function": {
+     "type": "string"
+    },
+    "start": {
+     "type": "string"
+    }
+   }
+  },
+  "objective": {
+   "type": "object",
+   "required": [
+    "mode"
+   ],
+   "properties": {
+    "mode": {
+     "enum": [
+      "intrinsic",
+      "relative",
+      "target"
+     ]
+    },
+    "keys": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "weights": {
+     "type": [
+      "object",
+      "null"
+     ]
+    },
+    "reference": {},
+    "lean": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "generations": {
+   "type": "array",
+   "minItems": 1,
+   "items": {
+    "type": "object",
+    "required": [
+     "gen",
+     "front",
+     "best"
+    ],
+    "properties": {
+     "gen": {
+      "type": "integer"
+     },
+     "evaluated": {
+      "type": "integer"
+     },
+     "front": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "best": {
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    }
+   }
+  },
+  "candidates": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "id",
+     "gen",
+     "parent",
+     "op",
+     "intrinsics",
+     "objectives",
+     "pareto_at"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "gen": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "generation that created it"
+     },
+     "parent": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "op": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "operator id (catalogue / global operator / rule id); null for the start"
+     },
+     "params": {
+      "type": "object"
+     },
+     "rules": {
+      "type": "array",
+      "description": "optional rewrite steps (certificate steps) when the DSE works on the rule IR"
+     },
+     "lean": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Lean theorems covering this step"
+     },
+     "relation": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "behaviour relation to the parent, e.g. 'same output delayed by k samples'"
+     },
+     "safe": {
+      "type": [
+       "boolean",
+       "null"
+      ]
+     },
+     "intrinsics": {
+      "type": "object",
+      "required": [
+       "mults",
+       "adds",
+       "regs",
+       "par",
+       "io",
+       "cpM",
+       "cpA"
+      ]
+     },
+     "objectives": {
+      "type": "object",
+      "additionalProperties": {
+       "type": [
+        "number",
+        "null"
+       ]
+      }
+     },
+     "pareto_at": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "boolean"
+      },
+      "description": "generation -> on the front of the archive then"
+     },
+     "cost_at": {
+      "type": "object",
+      "additionalProperties": {
+       "type": [
+        "number",
+        "null"
+       ]
+      }
+     },
+     "graph": {
+      "description": "optional SFG/DFG (kept at least for the final front and the best lineage)"
+     },
+     "certificate": {
+      "description": "optional rewrite certificate (certify_rewrites) and its result"
+     }
+    }
+   }
+  },
+  "winner": {
+   "type": "object",
+   "required": [
+    "id"
+   ],
+   "properties": {
+    "id": {
+     "type": "string"
+    },
+    "lineage": {
+     "type": "array"
+    },
+    "certified": {
+     "type": [
+      "boolean",
+      "null"
+     ]
+    },
+    "note": {
+     "type": "string"
+    }
+   }
+  }
+ }
+}

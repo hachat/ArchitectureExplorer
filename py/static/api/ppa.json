@@ -1,0 +1,365 @@
+{
+ "weights": {
+  "wT": "1000",
+  "wP": "1",
+  "wA": "1"
+ },
+ "tech_name": "Tech.word 16",
+ "tech": {
+  "Vt": "3/5",
+  "V0": "5",
+  "TM": "2",
+  "TA": "1",
+  "CR": "16",
+  "CM": "256",
+  "CIO": "0",
+  "CA": "16",
+  "AR": "16",
+  "AM": "256",
+  "AIO": "0",
+  "AA": "16"
+ },
+ "note": "intrinsic = target-independent objectives DSP.PPA.absObj with Pareto flags by DSP.PPA.IntrDominates within each group (the default of /api/ppa). fastest/at_rate = the optional target stage with Tech.word 16: fastest = DSP.PPA.objFastest (each design at its own maximum rate, supply V0); at_rate = DSP.PPA.powerAt / dataRate / Feasible at the sample period given, supply V0. Pareto flags are DSP.PPA.Dominates evaluated in Lean within each group (designs of the same function).",
+ "lean": [
+  "DSP.PPA.power_eq_energy_rate",
+  "DSP.PPA.dataRate_eq",
+  "DSP.PPA.dataRate_block",
+  "DSP.PPA.area_mono",
+  "DSP.PPA.cap_mono",
+  "DSP.PPA.feasible_iff",
+  "DSP.PPA.replicate_area",
+  "DSP.PPA.replicate_power",
+  "DSP.PPA.replicate_slack",
+  "DSP.PPA.pipeline_area",
+  "DSP.PPA.pipeline_power",
+  "DSP.PPA.scaled_power",
+  "DSP.PPA.beta_meets_rate",
+  "DSP.PPA.absObj",
+  "DSP.PPA.IntrLe",
+  "DSP.PPA.IntrDominates",
+  "DSP.PPA.intrLe_sound",
+  "DSP.PPA.dominates_cost_lt",
+  "DSP.PPA.weighted_min_pareto",
+  "DSP.PPA.pareto_exists",
+  "DSP.PPA.costNorm_eq"
+ ],
+ "generated_by": "lake exe dspkb-rules ppa (DSP.PPA, lean/DspKb/PPA.lean)",
+ "examples": [
+  {
+   "name": "direct",
+   "intrinsics": {
+    "regs": 2,
+    "par": 1,
+    "mults": 3,
+    "io": 2,
+    "cpM": 1,
+    "cpA": 2,
+    "adds": 2
+   },
+   "intrinsic": {
+    "pareto": false,
+    "objectives": {
+     "regs_per_sample": "2",
+     "regs": "2",
+     "mults_per_sample": "3",
+     "mults": "3",
+     "io_per_sample": "2",
+     "io": "2",
+     "cp_mults_per_sample": "1",
+     "cp_adds_per_sample": "2",
+     "adds_per_sample": "2",
+     "adds": "2"
+    }
+   },
+   "group": "3-tap FIR",
+   "fastest": {
+    "pareto": true,
+    "cost": "10032",
+    "T": "4",
+    "P": "5200",
+    "A": "832"
+   },
+   "energy_per_sample": "20800",
+   "cp0": "4",
+   "cap_iter": "832",
+   "at_rate": {
+    "sample_period": "6",
+    "power": "10400/3",
+    "feasible": true,
+    "data_rate": "1/3"
+   },
+   "area": "832"
+  },
+  {
+   "name": "transposed",
+   "intrinsics": {
+    "regs": 2,
+    "par": 1,
+    "mults": 3,
+    "io": 2,
+    "cpM": 1,
+    "cpA": 1,
+    "adds": 2
+   },
+   "intrinsic": {
+    "pareto": true,
+    "objectives": {
+     "regs_per_sample": "2",
+     "regs": "2",
+     "mults_per_sample": "3",
+     "mults": "3",
+     "io_per_sample": "2",
+     "io": "2",
+     "cp_mults_per_sample": "1",
+     "cp_adds_per_sample": "1",
+     "adds_per_sample": "2",
+     "adds": "2"
+    }
+   },
+   "group": "3-tap FIR",
+   "fastest": {
+    "pareto": true,
+    "cost": "32296/3",
+    "T": "3",
+    "P": "20800/3",
+    "A": "832"
+   },
+   "energy_per_sample": "20800",
+   "cp0": "3",
+   "cap_iter": "832",
+   "at_rate": {
+    "sample_period": "6",
+    "power": "10400/3",
+    "feasible": true,
+    "data_rate": "1/3"
+   },
+   "area": "832"
+  },
+  {
+   "name": "3-parallel",
+   "intrinsics": {
+    "regs": 2,
+    "par": 3,
+    "mults": 9,
+    "io": 6,
+    "cpM": 1,
+    "cpA": 2,
+    "adds": 6
+   },
+   "intrinsic": {
+    "pareto": true,
+    "objectives": {
+     "regs_per_sample": "2/3",
+     "regs": "2",
+     "mults_per_sample": "3",
+     "mults": "9",
+     "io_per_sample": "2",
+     "io": "6",
+     "cp_mults_per_sample": "1/3",
+     "cp_adds_per_sample": "2/3",
+     "adds_per_sample": "2",
+     "adds": "6"
+    }
+   },
+   "group": "3-tap FIR",
+   "fastest": {
+    "pareto": true,
+    "cost": "56896/3",
+    "T": "4/3",
+    "P": "15200",
+    "A": "2432"
+   },
+   "energy_per_sample": "60800/3",
+   "cp0": "4",
+   "cap_iter": "2432",
+   "at_rate": {
+    "sample_period": "6",
+    "power": "30400/9",
+    "feasible": true,
+    "data_rate": "1/3"
+   },
+   "area": "2432"
+  },
+  {
+   "name": "×3 replicated",
+   "intrinsics": {
+    "regs": 6,
+    "par": 3,
+    "mults": 9,
+    "io": 6,
+    "cpM": 1,
+    "cpA": 2,
+    "adds": 6
+   },
+   "intrinsic": {
+    "pareto": false,
+    "objectives": {
+     "regs_per_sample": "2",
+     "regs": "6",
+     "mults_per_sample": "3",
+     "mults": "9",
+     "io_per_sample": "2",
+     "io": "6",
+     "cp_mults_per_sample": "1/3",
+     "cp_adds_per_sample": "2/3",
+     "adds_per_sample": "2",
+     "adds": "6"
+    }
+   },
+   "group": "3-tap FIR",
+   "fastest": {
+    "pareto": false,
+    "cost": "58288/3",
+    "T": "4/3",
+    "P": "15600",
+    "A": "2496"
+   },
+   "energy_per_sample": "20800",
+   "cp0": "4",
+   "cap_iter": "2496",
+   "at_rate": {
+    "sample_period": "6",
+    "power": "10400/3",
+    "feasible": true,
+    "data_rate": "1/3"
+   },
+   "area": "2496"
+  },
+  {
+   "name": "direct",
+   "intrinsics": {
+    "regs": 3,
+    "par": 1,
+    "mults": 4,
+    "io": 2,
+    "cpM": 1,
+    "cpA": 3,
+    "adds": 3
+   },
+   "intrinsic": {
+    "pareto": true,
+    "objectives": {
+     "regs_per_sample": "3",
+     "regs": "3",
+     "mults_per_sample": "4",
+     "mults": "4",
+     "io_per_sample": "2",
+     "io": "2",
+     "cp_mults_per_sample": "1",
+     "cp_adds_per_sample": "3",
+     "adds_per_sample": "3",
+     "adds": "3"
+    }
+   },
+   "group": "4-tap FIR",
+   "fastest": {
+    "pareto": true,
+    "cost": "11720",
+    "T": "5",
+    "P": "5600",
+    "A": "1120"
+   },
+   "energy_per_sample": "28000",
+   "cp0": "5",
+   "cap_iter": "1120",
+   "at_rate": {
+    "sample_period": "6",
+    "power": "14000/3",
+    "feasible": true,
+    "data_rate": "1/3"
+   },
+   "area": "1120"
+  },
+  {
+   "name": "Fig. 3.18(b) 2-parallel",
+   "intrinsics": {
+    "regs": 5,
+    "par": 2,
+    "mults": 8,
+    "io": 4,
+    "cpM": 1,
+    "cpA": 3,
+    "adds": 6
+   },
+   "intrinsic": {
+    "pareto": true,
+    "objectives": {
+     "regs_per_sample": "5/2",
+     "regs": "5",
+     "mults_per_sample": "4",
+     "mults": "8",
+     "io_per_sample": "2",
+     "io": "4",
+     "cp_mults_per_sample": "1/2",
+     "cp_adds_per_sample": "3/2",
+     "adds_per_sample": "3",
+     "adds": "6"
+    }
+   },
+   "group": "4-tap FIR",
+   "fastest": {
+    "pareto": true,
+    "cost": "15844",
+    "T": "5/2",
+    "P": "11120",
+    "A": "2224"
+   },
+   "energy_per_sample": "27800",
+   "cp0": "5",
+   "cap_iter": "2224",
+   "at_rate": {
+    "sample_period": "6",
+    "power": "13900/3",
+    "feasible": true,
+    "data_rate": "1/3"
+   },
+   "area": "2224"
+  },
+  {
+   "name": "Fig. 3.18(c) 2-FFA",
+   "intrinsics": {
+    "regs": 4,
+    "par": 2,
+    "mults": 6,
+    "io": 4,
+    "cpM": 1,
+    "cpA": 4,
+    "adds": 7
+   },
+   "intrinsic": {
+    "pareto": true,
+    "objectives": {
+     "regs_per_sample": "2",
+     "regs": "4",
+     "mults_per_sample": "3",
+     "mults": "6",
+     "io_per_sample": "2",
+     "io": "4",
+     "cp_mults_per_sample": "1/2",
+     "cp_adds_per_sample": "2",
+     "adds_per_sample": "7/2",
+     "adds": "7"
+    }
+   },
+   "group": "4-tap FIR",
+   "fastest": {
+    "pareto": true,
+    "cost": "35536/3",
+    "T": "3",
+    "P": "21400/3",
+    "A": "1712"
+   },
+   "energy_per_sample": "21400",
+   "cp0": "6",
+   "cap_iter": "1712",
+   "at_rate": {
+    "sample_period": "6",
+    "power": "10700/3",
+    "feasible": true,
+    "data_rate": "1/3"
+   },
+   "area": "1712"
+  }
+ ],
+ "source_sha256": "fa192993aacdc2319f010d9490379b46a7ce2ab747ba7379ea85887d18730fe3"
+}

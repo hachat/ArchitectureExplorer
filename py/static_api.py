@@ -1,0 +1,111 @@
+"""The /api routes of the public static site, run in the browser by Pyodide.
+
+The public site (GitHub Pages, built by tools/build_static.py) has no server: static/pyshim.js routes every /api call
+to `handle` below. It uses the same pure-Python modules as the server (graphs, rules, ppa, dse_demo, api_contract),
+so the checks and metrics are identical. Book text, slides, publications and MCP are not part of the public site.
+tests/test_static_api.py checks that these handlers answer like the server's.
+"""
+from __future__ import annotations
+
+import json
+from urllib.parse import parse_qs
+
+import api_contract
+import dse_demo
+import graphs as G
+import ppa as PPA
+import rules as RULES
+
+OFFLINE = ("This page is not part of the public version: the book text, slides, publications and the MCP endpoint "
+           "are only on the internal server.")
+
+
+def _evidence(r: dict) -> dict:
+    r["evidence"] = {k: api_contract.METRIC_EVIDENCE.get(k, {"status": "derived", "lean": []}) for k in r["values"]}
+    return r
+
+
+def analyze(b: dict):
+    graph = b.get("graph", b)
+    p = b.get("params", {}) if "graph" in b else {}
+    fa = lambda k: float(p[k]) if p.get(k) is not None else None  # noqa: E731
+    try:
+        r = G.analyze(graph, float(p.get("t_mult", 2)), float(p.get("t_add", 1)), float(p.get("unit_ns", 1)),
+                      int(p.get("word_bits", 16)), p.get("parallelism") or None, fa("area_mult"), fa("area_add"), fa("area_reg"))
+    except (G.GraphError, KeyError, TypeError) as e:
+        return 400, {"error": str(e)}
+    return 200, _evidence(r)
+
+
+def transform(b: dict):
+    graph, op = b.get("graph", {}), b.get("op", "")
+    try:
+        g2 = G.transform(graph, op, **(b.get("params") or {}))
+        before = G.analyze(graph)["values"]
+        after = G.analyze(g2)
+    except (G.GraphError, KeyError, TypeError) as e:
+        return 400, {"error": str(e)}
+    xid = api_contract.TRANSFORM_CATALOG.get(op)
+    cat = next((t for t in RULES._catalogue().values() if t["id"] == xid), None)
+    return 200, {"graph": g2, "metrics_before": before, "metrics_after": after["values"], "notes": after["notes"],
+                 "evidence": {k: api_contract.METRIC_EVIDENCE.get(k, {"status": "derived", "lean": []}) for k in after["values"]},
+                 "transformation": next(t for t in G.TRANSFORM_DEFS if t["id"] == op), "catalogue": cat}
+
+
+def route(method: str, path: str, query: dict, body):
+    q = lambda k, d="": (query.get(k) or [d])[0]  # noqa: E731
+    if path == "/api/graph/analyze":
+        return analyze(body if isinstance(body, dict) else {})
+    if path == "/api/graph/transform":
+        return transform(body if isinstance(body, dict) else {})
+    if path == "/api/graph/definitions":
+        return 200, {"metrics": G.METRIC_DEFS, "transformations": G.TRANSFORM_DEFS, "examples": G.EXAMPLES, "book_pdf": None}
+    if path == "/api/rules/global":
+        try:
+            out = RULES.apply_global(body["op"], body["graph"], body.get("params"), True,
+                                     float(body.get("t_mult", 2.0)), float(body.get("t_add", 1.0)))
+        except (KeyError, TypeError, ValueError) as e:
+            return 400, {"error": f"need {{op, graph, params?}}: {e}"}
+        return (400 if "error" in out and not out.get("checks") else 200), out
+    if path == "/api/rules/neighbours":
+        try:
+            return 200, RULES.neighbours(body["graph"], float(body.get("t_mult", 2.0)), float(body.get("t_add", 1.0)))
+        except (KeyError, TypeError, ValueError, G.GraphError) as e:
+            return 400, {"error": f"need {{graph}}: {e}"}
+    if path == "/api/rules":
+        return 200, RULES.rules_view(q("kind"), q("safe_only") in ("1", "true"))
+    if path == "/api/rules/certify":
+        return 503, {"ok": False, "unavailable": True, "error": "the Lean certifier runs only on the server"}
+    if path == "/api/ppa":
+        try:
+            return 200, PPA.run(body)
+        except (PPA.PPAError, G.GraphError, KeyError, TypeError) as e:
+            return 400, {"error": str(e)}
+    if path == "/api/ppa/model":
+        return 200, PPA.model()
+    if path == "/api/runs/demo":
+        try:
+            return 200, dse_demo.demo(body)
+        except (ValueError, TypeError, KeyError, G.GraphError) as e:
+            return 400, {"error": str(e)}
+    if path == "/api/transformations":
+        X = RULES._catalogue()
+        items = [t for t in X.values() if not q("status") or t["status"] == q("status")]
+        return 200, {"count": len(items), "transformations": items}
+    if path == "/api/version":
+        R = RULES.load()
+        return 200, {"api_version": api_contract.API_VERSION, "deployed_rev": "public static site", "lean_version": None,
+                     "changelog": api_contract.CHANGELOG, "deprecations": api_contract.DEPRECATIONS,
+                     "rules": {"source_sha256": R.get("source_sha256"), "content_sha256": R.get("content_sha256"),
+                               "count": R.get("count"), "certifier": False}}
+    return 404, {"error": OFFLINE, "offline": True}
+
+
+def handle(method: str, path: str, search: str, body: str):
+    """Called from JavaScript: returns [status, json text]."""
+    try:
+        b = json.loads(body) if body else {}
+    except ValueError:
+        return [400, json.dumps({"error": "body must be JSON"})]
+    status, out = route(method, path, parse_qs(search.lstrip("?")), b)
+    return [status, json.dumps(out)]

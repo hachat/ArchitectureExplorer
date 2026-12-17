@@ -1,0 +1,1258 @@
+{
+ "soundness": "Each rule is a Lean value of type DSP.Rules.Rule; its field `sound` proves (lhs.inst σ).eval = (rhs.inst σ).eval for every substitution σ satisfying the guards. Both directions are sound. All rules here are proved-general and safe for automatic e-graph saturation; the global graph operators are listed separately with their own status.",
+ "rules": [
+  {
+   "vars": [
+    {
+     "sort": "Sys",
+     "name": "a"
+    },
+    {
+     "sort": "Sys",
+     "name": "b"
+    },
+    {
+     "sort": "Sys",
+     "name": "c"
+    }
+   ],
+   "status": "proved-general",
+   "scope": "local",
+   "safe": true,
+   "rhs": "(Seq a (Seq b c))",
+   "proof": "field `sound` of the Rule with id \"seq-assoc\" in DSP.Rules.allRules",
+   "note": "",
+   "name": "cascade associativity",
+   "lhs": "(Seq (Seq a b) c)",
+   "lean": [
+    "DSP.Rewrite.seq_assoc"
+   ],
+   "kind": "structural",
+   "id": "seq-assoc",
+   "guards": [],
+   "egglog": [
+    {
+     "rule": "(rewrite (Seq (Seq a b) c) (Seq a (Seq b c)))",
+     "direction": "lhs→rhs"
+    },
+    {
+     "rule": "(rewrite (Seq a (Seq b c)) (Seq (Seq a b) c))",
+     "direction": "rhs→lhs"
+    }
+   ],
+   "cost_delta": {
+    "mults": "0",
+    "delays": "0",
+    "adds": "0"
+   },
+   "area_delta": "0"
+  },
+  {
+   "vars": [
+    {
+     "sort": "Sys",
+     "name": "a"
+    }
+   ],
+   "status": "proved-general",
+   "scope": "local",
+   "safe": true,
+   "rhs": "a",
+   "proof": "field `sound` of the Rule with id \"seq-id-left\" in DSP.Rules.allRules",
+   "note": "",
+   "name": "identity before a block",
+   "lhs": "(Seq (Id) a)",
+   "lean": [
+    "DSP.Rewrite.seq_id_left"
+   ],
+   "kind": "structural",
+   "id": "seq-id-left",
+   "guards": [],
+   "egglog": [
+    {
+     "rule": "(rewrite (Seq (Id) a) a)",
+     "direction": "lhs→rhs"
+    }
+   ],
+   "cost_delta": {
+    "mults": "0",
+    "delays": "0",
+    "adds": "0"
+   },
+   "area_delta": "0"
+  },
+  {
+   "vars": [
+    {
+     "sort": "Sys",
+     "name": "a"
+    }
+   ],
+   "status": "proved-general",
+   "scope": "local",
+   "safe": true,
+   "rhs": "a",
+   "proof": "field `sound` of the Rule with id \"seq-id-right\" in DSP.Rules.allRules",
+   "note": "",
+   "name": "identity after a block",
+   "lhs": "(Seq a (Id))",
+   "lean": [
+    "DSP.Rewrite.seq_id_right"
+   ],
+   "kind": "structural",
+   "id": "seq-id-right",
+   "guards": [],
+   "egglog": [
+    {
+     "rule": "(rewrite (Seq a (Id)) a)",
+     "direction": "lhs→rhs"
+    }
+   ],
+   "cost_delta": {
+    "mults": "0",
+    "delays": "0",
+    "adds": "0"
+   },
+   "area_delta": "0"
+  },
+  {
+   "vars": [
+    {
+     "sort": "Sys",
+     "name": "a"
+    },
+    {
+     "sort": "Sys",
+     "name": "b"
+    }
+   ],
+   "status": "proved-general",
+   "scope": "local",
+   "safe": true,
+   "rhs": "(Par b a)",
+   "proof": "field `sound` of the Rule with id \"par-comm\" in DSP.Rules.allRules",
+   "note": "",
+   "name": "parallel branches commute",
+   "lhs": "(Par a b)",
+   "lean": [
+    "DSP.Rewrite.par_comm"
+   ],
+   "kind": "structural",
+   "id": "par-comm",
+   "guards": [],
+   "egglog": [
+    {
+     "rule": "(rewrite (Par a b) (Par b a))",
+     "direction": "lhs→rhs"
+    },
+    {
+     "rule": "(rewrite (Par b a) (Par a b))",
+     "direction": "rhs→lhs"
+    }
+   ],
+   "cost_delta": {
+    "mults": "0",
+    "delays": "0",
+    "adds": "0"
+   },
+   "area_delta": "0"
+  },
+  {
+   "vars": [
+    {
+     "sort": "Sys",
+     "name": "a"
+    },
+    {
+     "sort": "Sys",
+     "name": "b"
+    },
+    {
+     "sort": "Sys",
+     "name": "c"
+    }
+   ],
+   "status": "proved-general",
+   "scope": "local",
+   "safe": true,
+   "rhs": "(Par a (Par b c))",
+   "proof": "field `sound` of the Rule with id \"par-assoc\" in DSP.Rules.allRules",
+   "note": "re-associating an adder chain into a tree changes the critical path, not the counts",
+   "name": "parallel associativity (adder tree reshaping)",
+   "lhs": "(Par (Par a b) c)",
+   "lean": [
+    "DSP.Rewrite.par_assoc"
+   ],
+   "kind": "structural",
+   "id": "par-assoc",
+   "guards": [],
+   "egglog": [
+    {
+     "rule": "(rewrite (Par (Par a b) c) (Par a (Par b c)))",
+     "direction": "lhs→rhs"
+    },
+    {
+     "rule": "(rewrite (Par a (Par b c)) (Par (Par a b) c))",
+     "direction": "rhs→lhs"
+    }
+   ],
+   "cost_delta": {
+    "mults": "0",
+    "delays": "0",
+    "adds": "0"
+   },
+   "area_delta": "0"
+  },
+  {
+   "vars": [
+    {
+     "sort": "Sys",
+     "name": "a"
+    },
+    {
+     "sort": "Sys",
+     "name": "b"
+    },
+    {
+     "sort": "Sys",
+     "name": "c"
+    }
+   ],
+   "status": "proved-general",
+   "scope": "local",
+   "safe": true,
+   "rhs": "(Par (Seq a b) (Seq a c))",
+   "proof": "field `sound` of the Rule with id \"fanout\" in DSP.Rules.allRules",
+   "note": "left to right duplicates a; right to left shares it (no guard needed)",
+   "name": "share / duplicate a block before a fork",
+   "lhs": "(Seq a (Par b c))",
+   "lean": [
+    "DSP.Rewrite.seq_par_left"
+   ],
+   "kind": "structural",
+   "id": "fanout",
+   "guards": [],
+   "egglog": [
+    {
+     "rule": "(rewrite (Seq a (Par b c)) (Par (Seq a b) (Seq a c)))",
+     "direction": "lhs→rhs"
+    },
+    {
+     "rule": "(rewrite (Par (Seq a b) (Seq a c)) (Seq a (Par b c)))",
+     "direction": "rhs→lhs"
+    }
+   ],
+   "cost_delta": {
+    "mults": "mults(a)",
+    "delays": "delays(a)",
+    "adds": "adds(a)"
+   },
+   "area_delta": "A_M·(mults(a)) + A_A·(adds(a)) + A_R·(delays(a))"
+  },
+  {
+   "vars": [
+    {
+     "sort": "Sys",
+     "name": "a"
+    }
+   ],
+   "status": "proved-general",
+   "scope": "local",
+   "safe": true,
+   "rhs": "(Seq a (Gain 2))",
+   "proof": "field `sound` of the Rule with id \"par-self\" in DSP.Rules.allRules",
+   "note": "",
+   "name": "a branch added to itself is a doubling",
+   "lhs": "(Par a a)",
+   "lean": [
+    "DSP.Rewrite.par_self"
+   ],
+   "kind": "algebraic",
+   "id": "par-self",
+   "guards": [],
+   "egglog": [
+    {
+     "rule": "(rewrite (Par a a) (Seq a (Gain 2)))",
+     "direction": "lhs→rhs"
+    },
+    {
+     "rule": "(rewrite (Seq a (Gain 2)) (Par a a))",
+     "direction": "rhs→lhs"
+    }
+   ],
+   "cost_delta": {
+    "mults": "−mults(a) + 1",
+    "delays": "−delays(a)",
+    "adds": "−adds(a) − 1"
+   },
+   "area_delta": "A_M·(−mults(a) + 1) + A_A·(−adds(a) − 1) + A_R·(−delays(a))"
+  },
+  {
+   "vars": [],
+   "status": "proved-general",
+   "scope": "local",
+   "safe": true,
+   "rhs": "(Id)",
+   "proof": "field `sound` of the Rule with id \"delay-zero\" in DSP.Rules.allRules",
+   "note": "",
+   "name": "zero delay is a wire",
+   "lhs": "(Delay 0)",
+   "lean": [
+    "DSP.Rewrite.delay_zero"
+   ],
+   "kind": "structural",
+   "id": "delay-zero",
+   "guards": [],
+   "egglog": [
+    {
+     "rule": "(rewrite (Delay 0) (Id))",
+     "direction": "lhs→rhs"
+    },
+    {
+     "rule": "(rewrite (Id) (Delay 0))",
+     "direction": "rhs→lhs"
+    }
+   ],
+   "cost_delta": {
+    "mults": "0",
+    "delays": "0",
+    "adds": "0"
+   },
+   "area_delta": "0"
+  },
+  {
+   "vars": [
+    {
+     "sort": "Nat (i64 ≥ 0)",
+     "name": "k"
+    },
+    {
+     "sort": "Nat (i64 ≥ 0)",
+     "name": "m"
+    }
+   ],
+   "status": "proved-general",
+   "scope": "local",
+   "safe": true,
+   "rhs": "(Delay (+ k m))",
+   "proof": "field `sound` of the Rule with id \"delay-merge\" in DSP.Rules.allRules",
+   "note": "",
+   "name": "delays in cascade add",
+   "lhs": "(Seq (Delay k) (Delay m))",
+   "lean": [
+    "DSP.Rewrite.delay_delay",
+    "DSP.delay_delay"
+   ],
+   "kind": "retiming",
+   "id": "delay-merge",
+   "guards": [],
+   "egglog": [
+    {
+     "rule": "(rewrite (Seq (Delay k) (Delay m)) (Delay (+ k m)))",
+     "direction": "lhs→rhs"
+    }
+   ],
+   "cost_delta": {
+    "mults": "0",
+    "delays": "0",
+    "adds": "0"
+   },
+   "area_delta": "0"
+  },
+  {
+   "vars": [],
+   "status": "proved-general",
+   "scope": "local",
+   "safe": true,
+   "rhs": "(Id)",
+   "proof": "field `sound` of the Rule with id \"gain-one\" in DSP.Rules.allRules",
+   "note": "",
+   "name": "unit gain is a wire",
+   "lhs": "(Gain 1)",
+   "lean": [
+    "DSP.Rewrite.gain_one"
+   ],
+   "kind": "algebraic",
+   "id": "gain-one",
+   "guards": [],
+   "egglog": [
+    {
+     "rule": "(rewrite (Gain 1) (Id))",
+     "direction": "lhs→rhs"
+    },
+    {
+     "rule": "(rewrite (Id) (Gain 1))",
+     "direction": "rhs→lhs"
+    }
+   ],
+   "cost_delta": {
+    "mults": "0",
+    "delays": "0",
+    "adds": "0"
+   },
+   "area_delta": "0"
+  },
+  {
+   "vars": [
+    {
+     "sort": "Int (i64)",
+     "name": "u"
+    },
+    {
+     "sort": "Int (i64)",
+     "name": "v"
+    }
+   ],
+   "status": "proved-general",
+   "scope": "local",
+   "safe": true,
+   "rhs": "(Gain (* v u))",
+   "proof": "field `sound` of the Rule with id \"gain-merge\" in DSP.Rules.allRules",
+   "note": "",
+   "name": "multipliers in cascade multiply",
+   "lhs": "(Seq (Gain u) (Gain v))",
+   "lean": [
+    "DSP.Rewrite.gain_gain",
+    "DSP.gain_gain"
+   ],
+   "kind": "algebraic",
+   "id": "gain-merge",
+   "guards": [],
+   "egglog": [
+    {
+     "rule": "(rewrite (Seq (Gain u) (Gain v)) (Gain (* v u)))",
+     "direction": "lhs→rhs"
+    }
+   ],
+   "cost_delta": {
+    "mults": "[(* v u) ≠ 1] − [u ≠ 1] − [v ≠ 1]",
+    "delays": "0",
+    "adds": "0"
+   },
+   "area_delta": "A_M·([(* v u) ≠ 1] − [u ≠ 1] − [v ≠ 1])"
+  },
+  {
+   "vars": [
+    {
+     "sort": "Int (i64)",
+     "name": "u"
+    },
+    {
+     "sort": "Int (i64)",
+     "name": "v"
+    }
+   ],
+   "status": "proved-general",
+   "scope": "local",
+   "safe": true,
+   "rhs": "(Gain (+ u v))",
+   "proof": "field `sound` of the Rule with id \"gain-par\" in DSP.Rules.allRules",
+   "note": "",
+   "name": "parallel gains add (coefficient sharing)",
+   "lhs": "(Par (Gain u) (Gain v))",
+   "lean": [
+    "DSP.Rewrite.gain_par"
+   ],
+   "kind": "algebraic",
+   "id": "gain-par",
+   "guards": [],
+   "egglog": [
+    {
+     "rule": "(rewrite (Par (Gain u) (Gain v)) (Gain (+ u v)))",
+     "direction": "lhs→rhs"
+    }
+   ],
+   "cost_delta": {
+    "mults": "[(+ u v) ≠ 1] − [u ≠ 1] − [v ≠ 1]",
+    "delays": "0",
+    "adds": "−1"
+   },
+   "area_delta": "A_M·([(+ u v) ≠ 1] − [u ≠ 1] − [v ≠ 1]) + A_A·(−1)"
+  },
+  {
+   "vars": [
+    {
+     "sort": "Int (i64)",
+     "name": "u"
+    },
+    {
+     "sort": "Nat (i64 ≥ 0)",
+     "name": "k"
+    }
+   ],
+   "status": "proved-general",
+   "scope": "local",
+   "safe": true,
+   "rhs": "(Seq (Delay k) (Gain u))",
+   "proof": "field `sound` of the Rule with id \"gain-delay\" in DSP.Rules.allRules",
+   "note": "",
+   "name": "move a register across a multiplier",
+   "lhs": "(Seq (Gain u) (Delay k))",
+   "lean": [
+    "DSP.Rewrite.gain_delay",
+    "DSP.gain_delay_comm"
+   ],
+   "kind": "retiming",
+   "id": "gain-delay",
+   "guards": [],
+   "egglog": [
+    {
+     "rule": "(rewrite (Seq (Gain u) (Delay k)) (Seq (Delay k) (Gain u)))",
+     "direction": "lhs→rhs"
+    },
+    {
+     "rule": "(rewrite (Seq (Delay k) (Gain u)) (Seq (Gain u) (Delay k)))",
+     "direction": "rhs→lhs"
+    }
+   ],
+   "cost_delta": {
+    "mults": "0",
+    "delays": "0",
+    "adds": "0"
+   },
+   "area_delta": "0"
+  },
+  {
+   "vars": [
+    {
+     "sort": "Nat (i64 ≥ 0)",
+     "name": "k"
+    },
+    {
+     "sort": "Sys",
+     "name": "a"
+    }
+   ],
+   "status": "proved-general",
+   "scope": "local",
+   "safe": true,
+   "rhs": "(Seq a (Delay k))",
+   "proof": "field `sound` of the Rule with id \"ti-delay\" in DSP.Rules.allRules",
+   "note": "the guard fails for Down/Up and for anything containing them: use noble-down / noble-up there",
+   "name": "move a delay through a time-invariant block (retiming)",
+   "lhs": "(Seq (Delay k) a)",
+   "lean": [
+    "DSP.Rewrite.ti_delay",
+    "DSP.Rules.Term.isTI_sound"
+   ],
+   "kind": "retiming",
+   "id": "ti-delay",
+   "guards": [
+    {
+     "text": "a is time invariant (Term.isTI: no Down/Up inside)",
+     "egglog": "(IsTI a)"
+    }
+   ],
+   "egglog": [
+    {
+     "rule": "(rewrite (Seq (Delay k) a) (Seq a (Delay k)) :when ((IsTI a)))",
+     "direction": "lhs→rhs"
+    },
+    {
+     "rule": "(rewrite (Seq a (Delay k)) (Seq (Delay k) a) :when ((IsTI a)))",
+     "direction": "rhs→lhs"
+    }
+   ],
+   "cost_delta": {
+    "mults": "0",
+    "delays": "0",
+    "adds": "0"
+   },
+   "area_delta": "0"
+  },
+  {
+   "vars": [
+    {
+     "sort": "Int (i64)",
+     "name": "u"
+    },
+    {
+     "sort": "Sys",
+     "name": "a"
+    }
+   ],
+   "status": "proved-general",
+   "scope": "local",
+   "safe": true,
+   "rhs": "(Seq a (Gain u))",
+   "proof": "field `sound` of the Rule with id \"linear-gain\" in DSP.Rules.allRules",
+   "note": "fails for nonlinear blocks such as Sq",
+   "name": "move a gain through a linear block",
+   "lhs": "(Seq (Gain u) a)",
+   "lean": [
+    "DSP.Rewrite.linear_gain",
+    "DSP.Rules.Term.isLinear_sound"
+   ],
+   "kind": "algebraic",
+   "id": "linear-gain",
+   "guards": [
+    {
+     "text": "a is linear (Term.isLinear: no Sq inside; FFA terms well-formed)",
+     "egglog": "(IsLinear a)"
+    }
+   ],
+   "egglog": [
+    {
+     "rule": "(rewrite (Seq (Gain u) a) (Seq a (Gain u)) :when ((IsLinear a)))",
+     "direction": "lhs→rhs"
+    },
+    {
+     "rule": "(rewrite (Seq a (Gain u)) (Seq (Gain u) a) :when ((IsLinear a)))",
+     "direction": "rhs→lhs"
+    }
+   ],
+   "cost_delta": {
+    "mults": "0",
+    "delays": "0",
+    "adds": "0"
+   },
+   "area_delta": "0"
+  },
+  {
+   "vars": [
+    {
+     "sort": "Sys",
+     "name": "a"
+    },
+    {
+     "sort": "Sys",
+     "name": "b"
+    },
+    {
+     "sort": "Sys",
+     "name": "c"
+    }
+   ],
+   "status": "proved-general",
+   "scope": "local",
+   "safe": true,
+   "rhs": "(Par (Seq a c) (Seq b c))",
+   "proof": "field `sound` of the Rule with id \"distrib\" in DSP.Rules.allRules",
+   "note": "",
+   "name": "factor a linear block out of an adder (or duplicate it into the branches)",
+   "lhs": "(Seq (Par a b) c)",
+   "lean": [
+    "DSP.Rewrite.par_seq_right",
+    "DSP.Rules.Term.isLinear_sound"
+   ],
+   "kind": "algebraic",
+   "id": "distrib",
+   "guards": [
+    {
+     "text": "c is linear (Term.isLinear: no Sq inside; FFA terms well-formed)",
+     "egglog": "(IsLinear c)"
+    }
+   ],
+   "egglog": [
+    {
+     "rule": "(rewrite (Seq (Par a b) c) (Par (Seq a c) (Seq b c)) :when ((IsLinear c)))",
+     "direction": "lhs→rhs"
+    },
+    {
+     "rule": "(rewrite (Par (Seq a c) (Seq b c)) (Seq (Par a b) c) :when ((IsLinear c)))",
+     "direction": "rhs→lhs"
+    }
+   ],
+   "cost_delta": {
+    "mults": "mults(c)",
+    "delays": "delays(c)",
+    "adds": "adds(c)"
+   },
+   "area_delta": "A_M·(mults(c)) + A_A·(adds(c)) + A_R·(delays(c))"
+  },
+  {
+   "vars": [
+    {
+     "sort": "Taps (Vec i64)",
+     "name": "h"
+    },
+    {
+     "sort": "Taps (Vec i64)",
+     "name": "g"
+    }
+   ],
+   "status": "proved-general",
+   "scope": "local",
+   "safe": true,
+   "rhs": "(Seq (Conv g) (Conv h))",
+   "proof": "field `sound` of the Rule with id \"conv-comm\" in DSP.Rules.allRules",
+   "note": "",
+   "name": "LTI filters (convolutions) in cascade commute",
+   "lhs": "(Seq (Conv h) (Conv g))",
+   "lean": [
+    "DSP.Rewrite.conv_seq_comm",
+    "DSP.conv_cascade_comm"
+   ],
+   "kind": "algebraic",
+   "id": "conv-comm",
+   "guards": [],
+   "egglog": [
+    {
+     "rule": "(rewrite (Seq (Conv h) (Conv g)) (Seq (Conv g) (Conv h)))",
+     "direction": "lhs→rhs"
+    },
+    {
+     "rule": "(rewrite (Seq (Conv g) (Conv h)) (Seq (Conv h) (Conv g)))",
+     "direction": "rhs→lhs"
+    }
+   ],
+   "cost_delta": {
+    "mults": "0",
+    "delays": "0",
+    "adds": "0"
+   },
+   "area_delta": "0"
+  },
+  {
+   "vars": [
+    {
+     "sort": "Taps (Vec i64)",
+     "name": "h"
+    }
+   ],
+   "status": "proved-general",
+   "scope": "local",
+   "safe": true,
+   "rhs": "(Id)",
+   "proof": "field `sound` of the Rule with id \"conv-impulse\" in DSP.Rules.allRules",
+   "note": "",
+   "name": "the filter with taps [1] is a wire",
+   "lhs": "(Conv h)",
+   "lean": [
+    "DSP.Rewrite.conv_impulse",
+    "DSP.conv_delta_left"
+   ],
+   "kind": "algebraic",
+   "id": "conv-impulse",
+   "guards": [
+    {
+     "text": "h = [1]",
+     "egglog": "(= h (vec-of 1))"
+    }
+   ],
+   "egglog": [
+    {
+     "rule": "(rewrite (Conv h) (Id) :when ((= h (vec-of 1))))",
+     "direction": "lhs→rhs"
+    }
+   ],
+   "cost_delta": {
+    "mults": "−mults(Conv h)",
+    "delays": "−delays(Conv h)",
+    "adds": "−adds(Conv h)"
+   },
+   "area_delta": "A_M·(−mults(Conv h)) + A_A·(−adds(Conv h)) + A_R·(−delays(Conv h))"
+  },
+  {
+   "vars": [
+    {
+     "sort": "Nat (i64 ≥ 0)",
+     "name": "k"
+    },
+    {
+     "sort": "Nat (i64 ≥ 0)",
+     "name": "m"
+    }
+   ],
+   "status": "proved-general",
+   "scope": "local",
+   "safe": true,
+   "rhs": "(Seq (Down m) (Delay (/ k m)))",
+   "proof": "field `sound` of the Rule with id \"noble-down\" in DSP.Rules.allRules",
+   "note": "k = M·d delays at the high rate become d delays at the low rate",
+   "name": "noble identity: delay before a decimator",
+   "lhs": "(Seq (Delay k) (Down m))",
+   "lean": [
+    "DSP.Rewrite.noble_down",
+    "DSP.decimate_delay"
+   ],
+   "kind": "multirate",
+   "id": "noble-down",
+   "guards": [
+    {
+     "text": "m > 0",
+     "egglog": "(> m 0)"
+    },
+    {
+     "text": "m divides k",
+     "egglog": "(= (% k m) 0)"
+    }
+   ],
+   "egglog": [
+    {
+     "rule": "(rewrite (Seq (Delay k) (Down m)) (Seq (Down m) (Delay (/ k m))) :when ((> m 0) (= (% k m) 0)))",
+     "direction": "lhs→rhs"
+    }
+   ],
+   "cost_delta": {
+    "mults": "0",
+    "delays": "(/ k m) − k",
+    "adds": "0"
+   },
+   "area_delta": "A_R·((/ k m) − k)"
+  },
+  {
+   "vars": [
+    {
+     "sort": "Nat (i64 ≥ 0)",
+     "name": "m"
+    },
+    {
+     "sort": "Nat (i64 ≥ 0)",
+     "name": "k"
+    }
+   ],
+   "status": "proved-general",
+   "scope": "local",
+   "safe": true,
+   "rhs": "(Seq (Delay k) (Up m))",
+   "proof": "field `sound` of the Rule with id \"noble-up\" in DSP.Rules.allRules",
+   "note": "L·d delays after the expander are d delays before it (at the low rate)",
+   "name": "noble identity: delay after an expander",
+   "lhs": "(Seq (Up m) (Delay (* m k)))",
+   "lean": [
+    "DSP.Rewrite.noble_up"
+   ],
+   "kind": "multirate",
+   "id": "noble-up",
+   "guards": [
+    {
+     "text": "m > 0",
+     "egglog": "(> m 0)"
+    }
+   ],
+   "egglog": [
+    {
+     "rule": "(rewrite (Seq (Delay k) (Up m)) (Seq (Up m) (Delay (* m k))) :when ((> m 0)))",
+     "direction": "rhs→lhs"
+    }
+   ],
+   "cost_delta": {
+    "mults": "0",
+    "delays": "k − (* m k)",
+    "adds": "0"
+   },
+   "area_delta": "A_R·(k − (* m k))"
+  },
+  {
+   "vars": [
+    {
+     "sort": "Nat (i64 ≥ 0)",
+     "name": "k"
+    },
+    {
+     "sort": "Nat (i64 ≥ 0)",
+     "name": "m"
+    }
+   ],
+   "status": "proved-general",
+   "scope": "local",
+   "safe": true,
+   "rhs": "(Down (* k m))",
+   "proof": "field `sound` of the Rule with id \"down-down\" in DSP.Rules.allRules",
+   "note": "",
+   "name": "decimators in cascade multiply",
+   "lhs": "(Seq (Down k) (Down m))",
+   "lean": [
+    "DSP.Rewrite.down_down"
+   ],
+   "kind": "multirate",
+   "id": "down-down",
+   "guards": [],
+   "egglog": [
+    {
+     "rule": "(rewrite (Seq (Down k) (Down m)) (Down (* k m)))",
+     "direction": "lhs→rhs"
+    }
+   ],
+   "cost_delta": {
+    "mults": "0",
+    "delays": "0",
+    "adds": "0"
+   },
+   "area_delta": "0"
+  },
+  {
+   "vars": [
+    {
+     "sort": "Nat (i64 ≥ 0)",
+     "name": "k"
+    },
+    {
+     "sort": "Nat (i64 ≥ 0)",
+     "name": "m"
+    }
+   ],
+   "status": "proved-general",
+   "scope": "local",
+   "safe": true,
+   "rhs": "(Up (* k m))",
+   "proof": "field `sound` of the Rule with id \"up-up\" in DSP.Rules.allRules",
+   "note": "",
+   "name": "expanders in cascade multiply",
+   "lhs": "(Seq (Up k) (Up m))",
+   "lean": [
+    "DSP.Rewrite.up_up"
+   ],
+   "kind": "multirate",
+   "id": "up-up",
+   "guards": [
+    {
+     "text": "k > 0",
+     "egglog": "(> k 0)"
+    },
+    {
+     "text": "m > 0",
+     "egglog": "(> m 0)"
+    }
+   ],
+   "egglog": [
+    {
+     "rule": "(rewrite (Seq (Up k) (Up m)) (Up (* k m)) :when ((> k 0) (> m 0)))",
+     "direction": "lhs→rhs"
+    }
+   ],
+   "cost_delta": {
+    "mults": "0",
+    "delays": "0",
+    "adds": "0"
+   },
+   "area_delta": "0"
+  },
+  {
+   "vars": [
+    {
+     "sort": "Nat (i64 ≥ 0)",
+     "name": "k"
+    }
+   ],
+   "status": "proved-general",
+   "scope": "local",
+   "safe": true,
+   "rhs": "(Id)",
+   "proof": "field `sound` of the Rule with id \"up-down\" in DSP.Rules.allRules",
+   "note": "",
+   "name": "expander then decimator by the same factor cancel",
+   "lhs": "(Seq (Up k) (Down k))",
+   "lean": [
+    "DSP.Rewrite.up_down"
+   ],
+   "kind": "multirate",
+   "id": "up-down",
+   "guards": [
+    {
+     "text": "k > 0",
+     "egglog": "(> k 0)"
+    }
+   ],
+   "egglog": [
+    {
+     "rule": "(rewrite (Seq (Up k) (Down k)) (Id) :when ((> k 0)))",
+     "direction": "lhs→rhs"
+    }
+   ],
+   "cost_delta": {
+    "mults": "0",
+    "delays": "0",
+    "adds": "0"
+   },
+   "area_delta": "0"
+  },
+  {
+   "vars": [
+    {
+     "sort": "Taps (Vec i64)",
+     "name": "h"
+    }
+   ],
+   "status": "proved-general",
+   "scope": "local",
+   "safe": true,
+   "rhs": "(Ffa (FNil) h)",
+   "proof": "field `sound` of the Rule with id \"ffa-intro\" in DSP.Rules.allRules",
+   "note": "block size 1: the filter itself; nest FFAs with ffa-2, ffa-3, ffa-plain",
+   "name": "start a block (fast-FIR) implementation of a filter",
+   "lhs": "(Conv h)",
+   "lean": [
+    "DSP.FastFIR.nested_correct",
+    "DSP.firSpec_eq_conv"
+   ],
+   "kind": "fast-fir",
+   "id": "ffa-intro",
+   "guards": [],
+   "egglog": [
+    {
+     "rule": "(rewrite (Conv h) (Ffa (FNil) h))",
+     "direction": "lhs→rhs"
+    },
+    {
+     "rule": "(rewrite (Ffa (FNil) h) (Conv h))",
+     "direction": "rhs→lhs"
+    }
+   ],
+   "cost_delta": {
+    "mults": "mults(Ffa (FNil) h) − mults(Conv h)",
+    "delays": "delays(Ffa (FNil) h) − delays(Conv h)",
+    "adds": "adds(Ffa (FNil) h) − adds(Conv h)"
+   },
+   "area_delta": "A_M·(mults(Ffa (FNil) h) − mults(Conv h)) + A_A·(adds(Ffa (FNil) h) − adds(Conv h)) + A_R·(delays(Ffa (FNil) h) − delays(Conv h))"
+  },
+  {
+   "vars": [
+    {
+     "sort": "FfaList",
+     "name": "fs"
+    },
+    {
+     "sort": "Taps (Vec i64)",
+     "name": "h"
+    }
+   ],
+   "status": "proved-general",
+   "scope": "local",
+   "safe": true,
+   "rhs": "(Ffa (FCons (F2) fs) h)",
+   "proof": "field `sound` of the Rule with id \"ffa-2\" in DSP.Rules.allRules",
+   "note": "guard: the new block size divides the number of taps",
+   "name": "add a 2-parallel fast FIR stage (Fig. 3.18(c), 3 sub-filters)",
+   "lhs": "(Ffa fs h)",
+   "lean": [
+    "DSP.FastFIR.nested_correct",
+    "DSP.FastFIR.ffa_correct",
+    "DSP.FastFIR.ffa2_valid",
+    "DSP.FastFIR.ffa3_valid",
+    "DSP.FastFIR.plainFFA_valid"
+   ],
+   "kind": "fast-fir",
+   "id": "ffa-2",
+   "guards": [
+    {
+     "text": "block size of fs divides the number of taps of h (and every FFA block size > 0)",
+     "egglog": "(= (% (vec-length h) (BlockSize fs)) 0)"
+    },
+    {
+     "text": "block size of (FCons (F2) fs) divides the number of taps of h (and every FFA block size > 0)",
+     "egglog": "(= (% (vec-length h) (* 2 (BlockSize fs))) 0)"
+    }
+   ],
+   "egglog": [
+    {
+     "rule": "(rewrite (Ffa fs h) (Ffa (FCons (F2) fs) h) :when ((= (% (vec-length h) (BlockSize fs)) 0) (= (% (vec-length h) (* 2 (BlockSize fs))) 0)))",
+     "direction": "lhs→rhs"
+    },
+    {
+     "rule": "(rewrite (Ffa (FCons (F2) fs) h) (Ffa fs h) :when ((= (% (vec-length h) (BlockSize fs)) 0) (= (% (vec-length h) (* 2 (BlockSize fs))) 0)))",
+     "direction": "rhs→lhs"
+    }
+   ],
+   "cost_delta": {
+    "mults": "mults(Ffa (FCons (F2) fs) h) − mults(Ffa fs h)",
+    "delays": "delays(Ffa (FCons (F2) fs) h) − delays(Ffa fs h)",
+    "adds": "adds(Ffa (FCons (F2) fs) h) − adds(Ffa fs h)"
+   },
+   "area_delta": "A_M·(mults(Ffa (FCons (F2) fs) h) − mults(Ffa fs h)) + A_A·(adds(Ffa (FCons (F2) fs) h) − adds(Ffa fs h)) + A_R·(delays(Ffa (FCons (F2) fs) h) − delays(Ffa fs h))"
+  },
+  {
+   "vars": [
+    {
+     "sort": "FfaList",
+     "name": "fs"
+    },
+    {
+     "sort": "Taps (Vec i64)",
+     "name": "h"
+    }
+   ],
+   "status": "proved-general",
+   "scope": "local",
+   "safe": true,
+   "rhs": "(Ffa (FCons (F3) fs) h)",
+   "proof": "field `sound` of the Rule with id \"ffa-3\" in DSP.Rules.allRules",
+   "note": "guard: the new block size divides the number of taps",
+   "name": "add a 3-parallel fast FIR stage (eq. 9.25, 6 sub-filters)",
+   "lhs": "(Ffa fs h)",
+   "lean": [
+    "DSP.FastFIR.nested_correct",
+    "DSP.FastFIR.ffa_correct",
+    "DSP.FastFIR.ffa2_valid",
+    "DSP.FastFIR.ffa3_valid",
+    "DSP.FastFIR.plainFFA_valid"
+   ],
+   "kind": "fast-fir",
+   "id": "ffa-3",
+   "guards": [
+    {
+     "text": "block size of fs divides the number of taps of h (and every FFA block size > 0)",
+     "egglog": "(= (% (vec-length h) (BlockSize fs)) 0)"
+    },
+    {
+     "text": "block size of (FCons (F3) fs) divides the number of taps of h (and every FFA block size > 0)",
+     "egglog": "(= (% (vec-length h) (* 3 (BlockSize fs))) 0)"
+    }
+   ],
+   "egglog": [
+    {
+     "rule": "(rewrite (Ffa fs h) (Ffa (FCons (F3) fs) h) :when ((= (% (vec-length h) (BlockSize fs)) 0) (= (% (vec-length h) (* 3 (BlockSize fs))) 0)))",
+     "direction": "lhs→rhs"
+    },
+    {
+     "rule": "(rewrite (Ffa (FCons (F3) fs) h) (Ffa fs h) :when ((= (% (vec-length h) (BlockSize fs)) 0) (= (% (vec-length h) (* 3 (BlockSize fs))) 0)))",
+     "direction": "rhs→lhs"
+    }
+   ],
+   "cost_delta": {
+    "mults": "mults(Ffa (FCons (F3) fs) h) − mults(Ffa fs h)",
+    "delays": "delays(Ffa (FCons (F3) fs) h) − delays(Ffa fs h)",
+    "adds": "adds(Ffa (FCons (F3) fs) h) − adds(Ffa fs h)"
+   },
+   "area_delta": "A_M·(mults(Ffa (FCons (F3) fs) h) − mults(Ffa fs h)) + A_A·(adds(Ffa (FCons (F3) fs) h) − adds(Ffa fs h)) + A_R·(delays(Ffa (FCons (F3) fs) h) − delays(Ffa fs h))"
+  },
+  {
+   "vars": [
+    {
+     "sort": "FfaList",
+     "name": "fs"
+    },
+    {
+     "sort": "Taps (Vec i64)",
+     "name": "h"
+    }
+   ],
+   "status": "proved-general",
+   "scope": "local",
+   "safe": true,
+   "rhs": "(Ffa (FCons (FPlain 2) fs) h)",
+   "proof": "field `sound` of the Rule with id \"ffa-plain-2\" in DSP.Rules.allRules",
+   "note": "guard: the new block size divides the number of taps",
+   "name": "add a plain 2-parallel stage (4 sub-filters; Fig. 3.18(b) is p = 2)",
+   "lhs": "(Ffa fs h)",
+   "lean": [
+    "DSP.FastFIR.nested_correct",
+    "DSP.FastFIR.ffa_correct",
+    "DSP.FastFIR.ffa2_valid",
+    "DSP.FastFIR.ffa3_valid",
+    "DSP.FastFIR.plainFFA_valid"
+   ],
+   "kind": "fast-fir",
+   "id": "ffa-plain-2",
+   "guards": [
+    {
+     "text": "block size of fs divides the number of taps of h (and every FFA block size > 0)",
+     "egglog": "(= (% (vec-length h) (BlockSize fs)) 0)"
+    },
+    {
+     "text": "block size of (FCons (FPlain 2) fs) divides the number of taps of h (and every FFA block size > 0)",
+     "egglog": "(= (% (vec-length h) (* 2 (BlockSize fs))) 0)"
+    }
+   ],
+   "egglog": [
+    {
+     "rule": "(rewrite (Ffa fs h) (Ffa (FCons (FPlain 2) fs) h) :when ((= (% (vec-length h) (BlockSize fs)) 0) (= (% (vec-length h) (* 2 (BlockSize fs))) 0)))",
+     "direction": "lhs→rhs"
+    },
+    {
+     "rule": "(rewrite (Ffa (FCons (FPlain 2) fs) h) (Ffa fs h) :when ((= (% (vec-length h) (BlockSize fs)) 0) (= (% (vec-length h) (* 2 (BlockSize fs))) 0)))",
+     "direction": "rhs→lhs"
+    }
+   ],
+   "cost_delta": {
+    "mults": "mults(Ffa (FCons (FPlain 2) fs) h) − mults(Ffa fs h)",
+    "delays": "delays(Ffa (FCons (FPlain 2) fs) h) − delays(Ffa fs h)",
+    "adds": "adds(Ffa (FCons (FPlain 2) fs) h) − adds(Ffa fs h)"
+   },
+   "area_delta": "A_M·(mults(Ffa (FCons (FPlain 2) fs) h) − mults(Ffa fs h)) + A_A·(adds(Ffa (FCons (FPlain 2) fs) h) − adds(Ffa fs h)) + A_R·(delays(Ffa (FCons (FPlain 2) fs) h) − delays(Ffa fs h))"
+  },
+  {
+   "vars": [
+    {
+     "sort": "FfaList",
+     "name": "fs"
+    },
+    {
+     "sort": "Taps (Vec i64)",
+     "name": "h"
+    }
+   ],
+   "status": "proved-general",
+   "scope": "local",
+   "safe": true,
+   "rhs": "(Ffa (FCons (FPlain 3) fs) h)",
+   "proof": "field `sound` of the Rule with id \"ffa-plain-3\" in DSP.Rules.allRules",
+   "note": "guard: the new block size divides the number of taps",
+   "name": "add a plain 3-parallel stage (9 sub-filters; Fig. 3.18(b) is p = 2)",
+   "lhs": "(Ffa fs h)",
+   "lean": [
+    "DSP.FastFIR.nested_correct",
+    "DSP.FastFIR.ffa_correct",
+    "DSP.FastFIR.ffa2_valid",
+    "DSP.FastFIR.ffa3_valid",
+    "DSP.FastFIR.plainFFA_valid"
+   ],
+   "kind": "fast-fir",
+   "id": "ffa-plain-3",
+   "guards": [
+    {
+     "text": "block size of fs divides the number of taps of h (and every FFA block size > 0)",
+     "egglog": "(= (% (vec-length h) (BlockSize fs)) 0)"
+    },
+    {
+     "text": "block size of (FCons (FPlain 3) fs) divides the number of taps of h (and every FFA block size > 0)",
+     "egglog": "(= (% (vec-length h) (* 3 (BlockSize fs))) 0)"
+    }
+   ],
+   "egglog": [
+    {
+     "rule": "(rewrite (Ffa fs h) (Ffa (FCons (FPlain 3) fs) h) :when ((= (% (vec-length h) (BlockSize fs)) 0) (= (% (vec-length h) (* 3 (BlockSize fs))) 0)))",
+     "direction": "lhs→rhs"
+    },
+    {
+     "rule": "(rewrite (Ffa (FCons (FPlain 3) fs) h) (Ffa fs h) :when ((= (% (vec-length h) (BlockSize fs)) 0) (= (% (vec-length h) (* 3 (BlockSize fs))) 0)))",
+     "direction": "rhs→lhs"
+    }
+   ],
+   "cost_delta": {
+    "mults": "mults(Ffa (FCons (FPlain 3) fs) h) − mults(Ffa fs h)",
+    "delays": "delays(Ffa (FCons (FPlain 3) fs) h) − delays(Ffa fs h)",
+    "adds": "adds(Ffa (FCons (FPlain 3) fs) h) − adds(Ffa fs h)"
+   },
+   "area_delta": "A_M·(mults(Ffa (FCons (FPlain 3) fs) h) − mults(Ffa fs h)) + A_A·(adds(Ffa (FCons (FPlain 3) fs) h) − adds(Ffa fs h)) + A_R·(delays(Ffa (FCons (FPlain 3) fs) h) − delays(Ffa fs h))"
+  }
+ ],
+ "lean_version": "4.30.0",
+ "ir": {
+  "sorts": {
+   "Taps": "finite tap list h₀…h_{N−1}",
+   "Sys": "a system Signal Int → Signal Int (Term.eval)",
+   "FfaList": "nested fast-FIR stages, outermost first: F2 (2-parallel, 3 sub-filters), F3 (3-parallel, 6), FPlain p (p-parallel, p²)"
+  },
+  "cost_model": {
+   "source": "DSP.Rules.Term.cost; cost_delta = Rules.Rule.delta, checked against Term.cost by `dspkb-rules selftest`",
+   "area": "DSP.Area.area m c = A_M·mults + A_A·adds + A_R·delays (linear, so area_delta = A_M·Δmults + A_A·Δadds + A_R·Δdelays); word model A_M = W², A_A = A_R = W; book model A_M = 1, A_A = A_R = 0",
+   "Sq": "1 multiplier",
+   "Seq": "sum",
+   "Par": "sum + 1 adder",
+   "Gain c": "1 multiplier unless c = 1",
+   "Ffa fs h": "n = |h|/B: multipliers ΠMᵢ·n, adders Σ Aᵢ·(ΠM before)·(ΠL after) + ΠM·(n − 1) (eq. 9.36), delays ΠM·(n − 1) (sub-filter registers only; pre/post block delays not counted)",
+   "Down/Up/Id": "0",
+   "Delay d": "d delays",
+   "Conv h": "multipliers = taps ∉ {0, 1}; adders = nonzero taps − 1; delays = |h| − 1 (direct form)"
+  },
+  "constructors": [
+   "(Id)  wire",
+   "(Gain c)  multiply by c",
+   "(Delay d)  z^-d (d registers)",
+   "(Conv h)  FIR filter / convolution with taps h",
+   "(Down M)  M-fold decimator y(n) = x(Mn)",
+   "(Up L)  L-fold expander",
+   "(Sq)  squarer x(n)² (nonlinear, time invariant)",
+   "(Ffa fs h)  filter h implemented as the nested FFA fs (FastFIR.impl); equals (Conv h) when the block size divides |h|",
+   "(Seq a b)  a then b (cascade, signal-flow order)",
+   "(Par a b)  same input to a and b, outputs added"
+  ]
+ },
+ "generated_by": "lake exe dspkb-rules export (lean/DspKb/RulesMain.lean)",
+ "count": 28,
+ "certificates": "A DSE result is a start term plus a list of steps {rule, dir, path?, subst?}. `dspkb-rules check` (or POST /api/rules/certify) replays it with DSP.Rules.replay, which returns each new term together with the proof that it is equivalent to the start (replay_sound).",
+ "source_sha256": "fa192993aacdc2319f010d9490379b46a7ce2ab747ba7379ea85887d18730fe3",
+ "content_sha256": "36b6077b427bc05eac5a3292d9a50bef8959d50b41a16f56fc5747e44208bdbe"
+}

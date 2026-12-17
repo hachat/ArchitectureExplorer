@@ -1,0 +1,11477 @@
+{
+ "taps": 4,
+ "stages": [
+  {
+   "title": "4-tap FIR, direct form (the FFA with p = 1)",
+   "term": {
+    "term": "(Conv (vec-of 5 2 3 4))",
+    "samples_per_clock": 1,
+    "cost": {
+     "mults": 4,
+     "delays": 3,
+     "adds": 3
+    }
+   },
+   "rule": null,
+   "lean": [
+    "DSP.firDirectSFG_correct",
+    "DSP.firSpec_eq_conv",
+    "DSP.FastFIR.firSpec_eq_firF",
+    "DSP.FastFIR.plainFFA_valid"
+   ],
+   "id": "original",
+   "graph": {
+    "nodes": [
+     {
+      "op": "input",
+      "id": "x0"
+     },
+     {
+      "id": "s0t0"
+     },
+     {
+      "id": "s0a0"
+     },
+     {
+      "id": "s0t1"
+     },
+     {
+      "id": "s0a1"
+     },
+     {
+      "id": "s0t2"
+     },
+     {
+      "id": "s0a2"
+     },
+     {
+      "id": "s0t3"
+     },
+     {
+      "id": "s0a3"
+     },
+     {
+      "op": "output",
+      "id": "y0"
+     }
+    ],
+    "name": "4-tap FIR y = H·x (plainFFA 1, one sub-filter of 4 taps)",
+    "kind": "sfg",
+    "edges": [
+     {
+      "to": "s0t0",
+      "multiplier": false,
+      "gain": 1,
+      "from": "x0",
+      "delay": 0
+     },
+     {
+      "to": "s0t1",
+      "multiplier": false,
+      "gain": 1,
+      "from": "s0t0",
+      "delay": 1
+     },
+     {
+      "to": "s0a0",
+      "multiplier": true,
+      "gain": "h0",
+      "from": "s0t0",
+      "delay": 0
+     },
+     {
+      "to": "s0a1",
+      "multiplier": false,
+      "gain": 1,
+      "from": "s0a0",
+      "delay": 0
+     },
+     {
+      "to": "s0t2",
+      "multiplier": false,
+      "gain": 1,
+      "from": "s0t1",
+      "delay": 1
+     },
+     {
+      "to": "s0a1",
+      "multiplier": true,
+      "gain": "h1",
+      "from": "s0t1",
+      "delay": 0
+     },
+     {
+      "to": "s0a2",
+      "multiplier": false,
+      "gain": 1,
+      "from": "s0a1",
+      "delay": 0
+     },
+     {
+      "to": "s0t3",
+      "multiplier": false,
+      "gain": 1,
+      "from": "s0t2",
+      "delay": 1
+     },
+     {
+      "to": "s0a2",
+      "multiplier": true,
+      "gain": "h2",
+      "from": "s0t2",
+      "delay": 0
+     },
+     {
+      "to": "s0a3",
+      "multiplier": false,
+      "gain": 1,
+      "from": "s0a2",
+      "delay": 0
+     },
+     {
+      "to": "s0a3",
+      "multiplier": true,
+      "gain": "h3",
+      "from": "s0t3",
+      "delay": 0
+     },
+     {
+      "to": "y0",
+      "multiplier": false,
+      "gain": 1,
+      "from": "s0a3",
+      "delay": 0
+     }
+    ]
+   }
+  },
+  {
+   "title": "Fig. 3.18(b): 2-parallel filter (plain, 4 sub-filters)",
+   "term": {
+    "term": "(Ffa (FCons (FPlain 2) (FNil)) (vec-of 5 2 3 4))",
+    "samples_per_clock": 2,
+    "cost": {
+     "mults": 8,
+     "delays": 4,
+     "adds": 6
+    }
+   },
+   "rule": "ffa-intro, then ffa-plain-2",
+   "lean": [
+    "DSP.FastFIR.fig318b",
+    "DSP.FastFIR.plainFFA_valid",
+    "DSP.FastFIR.ffa_correct",
+    "DSP.blockFIR_correct"
+   ],
+   "id": "b",
+   "graph": {
+    "nodes": [
+     {
+      "op": "input",
+      "id": "x0"
+     },
+     {
+      "op": "input",
+      "id": "x1"
+     },
+     {
+      "id": "s0t0"
+     },
+     {
+      "id": "s0a0"
+     },
+     {
+      "id": "s0t1"
+     },
+     {
+      "id": "s0a1"
+     },
+     {
+      "id": "s1t0"
+     },
+     {
+      "id": "s1a0"
+     },
+     {
+      "id": "s1t1"
+     },
+     {
+      "id": "s1a1"
+     },
+     {
+      "id": "s2t0"
+     },
+     {
+      "id": "s2a0"
+     },
+     {
+      "id": "s2t1"
+     },
+     {
+      "id": "s2a1"
+     },
+     {
+      "id": "s3t0"
+     },
+     {
+      "id": "s3a0"
+     },
+     {
+      "id": "s3t1"
+     },
+     {
+      "id": "s3a1"
+     },
+     {
+      "op": "output",
+      "id": "y0"
+     },
+     {
+      "op": "output",
+      "id": "y1"
+     }
+    ],
+    "name": "Fig. 3.18(b): plainFFA 2, sub-filters H0X0, H0X1, H1X0, H1X1",
+    "kind": "sfg",
+    "edges": [
+     {
+      "to": "s0t0",
+      "multiplier": false,
+      "gain": 1,
+      "from": "x0",
+      "delay": 0
+     },
+     {
+      "to": "s0t1",
+      "multiplier": false,
+      "gain": 1,
+      "from": "s0t0",
+      "delay": 1
+     },
+     {
+      "to": "s0a0",
+      "multiplier": true,
+      "gain": "h0",
+      "from": "s0t0",
+      "delay": 0
+     },
+     {
+      "to": "s0a1",
+      "multiplier": false,
+      "gain": 1,
+      "from": "s0a0",
+      "delay": 0
+     },
+     {
+      "to": "s0a1",
+      "multiplier": true,
+      "gain": "h2",
+      "from": "s0t1",
+      "delay": 0
+     },
+     {
+      "to": "s1t0",
+      "multiplier": false,
+      "gain": 1,
+      "from": "x1",
+      "delay": 0
+     },
+     {
+      "to": "s1t1",
+      "multiplier": false,
+      "gain": 1,
+      "from": "s1t0",
+      "delay": 1
+     },
+     {
+      "to": "s1a0",
+      "multiplier": true,
+      "gain": "h0",
+      "from": "s1t0",
+      "delay": 0
+     },
+     {
+      "to": "s1a1",
+      "multiplier": false,
+      "gain": 1,
+      "from": "s1a0",
+      "delay": 0
+     },
+     {
+      "to": "s1a1",
+      "multiplier": true,
+      "gain": "h2",
+      "from": "s1t1",
+      "delay": 0
+     },
+     {
+      "to": "s2t0",
+      "multiplier": false,
+      "gain": 1,
+      "from": "x0",
+      "delay": 0
+     },
+     {
+      "to": "s2t1",
+      "multiplier": false,
+      "gain": 1,
+      "from": "s2t0",
+      "delay": 1
+     },
+     {
+      "to": "s2a0",
+      "multiplier": true,
+      "gain": "h1",
+      "from": "s2t0",
+      "delay": 0
+     },
+     {
+      "to": "s2a1",
+      "multiplier": false,
+      "gain": 1,
+      "from": "s2a0",
+      "delay": 0
+     },
+     {
+      "to": "s2a1",
+      "multiplier": true,
+      "gain": "h3",
+      "from": "s2t1",
+      "delay": 0
+     },
+     {
+      "to": "s3t0",
+      "multiplier": false,
+      "gain": 1,
+      "from": "x1",
+      "delay": 0
+     },
+     {
+      "to": "s3t1",
+      "multiplier": false,
+      "gain": 1,
+      "from": "s3t0",
+      "delay": 1
+     },
+     {
+      "to": "s3a0",
+      "multiplier": true,
+      "gain": "h1",
+      "from": "s3t0",
+      "delay": 0
+     },
+     {
+      "to": "s3a1",
+      "multiplier": false,
+      "gain": 1,
+      "from": "s3a0",
+      "delay": 0
+     },
+     {
+      "to": "s3a1",
+      "multiplier": true,
+      "gain": "h3",
+      "from": "s3t1",
+      "delay": 0
+     },
+     {
+      "to": "y0",
+      "multiplier": false,
+      "gain": 1,
+      "from": "s0a1",
+      "delay": 0
+     },
+     {
+      "to": "y0",
+      "multiplier": false,
+      "gain": 1,
+      "from": "s3a1",
+      "delay": 1
+     },
+     {
+      "to": "y1",
+      "multiplier": false,
+      "gain": 1,
+      "from": "s1a1",
+      "delay": 0
+     },
+     {
+      "to": "y1",
+      "multiplier": false,
+      "gain": 1,
+      "from": "s2a1",
+      "delay": 0
+     }
+    ]
+   }
+  },
+  {
+   "title": "Fig. 3.18(c): area-efficient 2-parallel filter (2-FFA, 3 sub-filters)",
+   "term": {
+    "term": "(Ffa (FCons (F2) (FNil)) (vec-of 5 2 3 4))",
+    "samples_per_clock": 2,
+    "cost": {
+     "mults": 6,
+     "delays": 3,
+     "adds": 7
+    }
+   },
+   "rule": "ffa-intro, then ffa-2",
+   "lean": [
+    "DSP.FastFIR.fig318c",
+    "DSP.FastFIR.ffa2_valid",
+    "DSP.FastFIR.ffa_correct",
+    "DSP.FastFIR.fig318c_counts"
+   ],
+   "id": "c",
+   "graph": {
+    "nodes": [
+     {
+      "op": "input",
+      "id": "x0"
+     },
+     {
+      "op": "input",
+      "id": "x1"
+     },
+     {
+      "id": "s0t0"
+     },
+     {
+      "id": "s0a0"
+     },
+     {
+      "id": "s0t1"
+     },
+     {
+      "id": "s0a1"
+     },
+     {
+      "id": "s1t0"
+     },
+     {
+      "id": "s1a0"
+     },
+     {
+      "id": "s1t1"
+     },
+     {
+      "id": "s1a1"
+     },
+     {
+      "id": "s2t0"
+     },
+     {
+      "id": "s2a0"
+     },
+     {
+      "id": "s2t1"
+     },
+     {
+      "id": "s2a1"
+     },
+     {
+      "id": "u2"
+     },
+     {
+      "op": "output",
+      "id": "y0"
+     },
+     {
+      "op": "output",
+      "id": "y1"
+     }
+    ],
+    "name": "Fig. 3.18(c): ffa2, sub-filters H0X0, H1X1, (H0+H1)(X0+X1)",
+    "kind": "sfg",
+    "edges": [
+     {
+      "to": "s0t0",
+      "multiplier": false,
+      "gain": 1,
+      "from": "x0",
+      "delay": 0
+     },
+     {
+      "to": "s0t1",
+      "multiplier": false,
+      "gain": 1,
+      "from": "s0t0",
+      "delay": 1
+     },
+     {
+      "to": "s0a0",
+      "multiplier": true,
+      "gain": "h0",
+      "from": "s0t0",
+      "delay": 0
+     },
+     {
+      "to": "s0a1",
+      "multiplier": false,
+      "gain": 1,
+      "from": "s0a0",
+      "delay": 0
+     },
+     {
+      "to": "s0a1",
+      "multiplier": true,
+      "gain": "h2",
+      "from": "s0t1",
+      "delay": 0
+     },
+     {
+      "to": "s1t0",
+      "multiplier": false,
+      "gain": 1,
+      "from": "x1",
+      "delay": 0
+     },
+     {
+      "to": "s1t1",
+      "multiplier": false,
+      "gain": 1,
+      "from": "s1t0",
+      "delay": 1
+     },
+     {
+      "to": "s1a0",
+      "multiplier": true,
+      "gain": "h1",
+      "from": "s1t0",
+      "delay": 0
+     },
+     {
+      "to": "s1a1",
+      "multiplier": false,
+      "gain": 1,
+      "from": "s1a0",
+      "delay": 0
+     },
+     {
+      "to": "s1a1",
+      "multiplier": true,
+      "gain": "h3",
+      "from": "s1t1",
+      "delay": 0
+     },
+     {
+      "to": "u2",
+      "multiplier": false,
+      "gain": 1,
+      "from": "x0",
+      "delay": 0
+     },
+     {
+      "to": "u2",
+      "multiplier": false,
+      "gain": 1,
+      "from": "x1",
+      "delay": 0
+     },
+     {
+      "to": "s2t0",
+      "multiplier": false,
+      "gain": 1,
+      "from": "u2",
+      "delay": 0
+     },
+     {
+      "to": "s2t1",
+      "multiplier": false,
+      "gain": 1,
+      "from": "s2t0",
+      "delay": 1
+     },
+     {
+      "to": "s2a0",
+      "multiplier": true,
+      "gain": "(h0 + h1)",
+      "from": "s2t0",
+      "delay": 0
+     },
+     {
+      "to": "s2a1",
+      "multiplier": false,
+      "gain": 1,
+      "from": "s2a0",
+      "delay": 0
+     },
+     {
+      "to": "s2a1",
+      "multiplier": true,
+      "gain": "(h2 + h3)",
+      "from": "s2t1",
+      "delay": 0
+     },
+     {
+      "to": "y0",
+      "multiplier": false,
+      "gain": 1,
+      "from": "s0a1",
+      "delay": 0
+     },
+     {
+      "to": "y0",
+      "multiplier": false,
+      "gain": 1,
+      "from": "s1a1",
+      "delay": 1
+     },
+     {
+      "to": "y1",
+      "multiplier": false,
+      "gain": -1,
+      "from": "s0a1",
+      "delay": 0
+     },
+     {
+      "to": "y1",
+      "multiplier": false,
+      "gain": -1,
+      "from": "s1a1",
+      "delay": 0
+     },
+     {
+      "to": "y1",
+      "multiplier": false,
+      "gain": 1,
+      "from": "s2a1",
+      "delay": 0
+     }
+    ]
+   }
+  }
+ ],
+ "note": "Graphs are generated from the Lean FFA tables. Taps are symbolic h0…h3; the Lean cost model (Term.cost) counts a tap as a multiplier unless it is 0 or 1, so the term column uses taps 5, 2, 3, 4 (none 0 or 1). Delays in (b) and (c) are block delays (one clock = one block of 2 samples).",
+ "generated_by": "lake exe dspkb-rules fig318 (from FastFIR.plainFFA and FastFIR.ffa2)",
+ "configurator": {
+  "lean": [
+   "DSP.FastFIR.ffa_correct",
+   "DSP.FastFIR.nested_correct",
+   "DSP.FastFIR.nested_any",
+   "DSP.FastFIR.ffa23_correct",
+   "DSP.FastFIR.plainFFA_valid",
+   "DSP.FastFIR.ffa2_valid",
+   "DSP.FastFIR.ffa3_valid",
+   "DSP.FastFIR.ffa23_mults",
+   "DSP.FastFIR.plain_mults",
+   "DSP.Rules.ffa_eval"
+  ],
+  "graph_samples": [
+   {
+    "n": 2,
+    "graph": {
+     "nodes": [
+      {
+       "op": "input",
+       "id": "x0"
+      },
+      {
+       "op": "input",
+       "id": "x1"
+      },
+      {
+       "op": "input",
+       "id": "x2"
+      },
+      {
+       "id": "s0t0"
+      },
+      {
+       "id": "s0a0"
+      },
+      {
+       "id": "s0t1"
+      },
+      {
+       "id": "s0a1"
+      },
+      {
+       "id": "s1t0"
+      },
+      {
+       "id": "s1a0"
+      },
+      {
+       "id": "s1t1"
+      },
+      {
+       "id": "s1a1"
+      },
+      {
+       "id": "s2t0"
+      },
+      {
+       "id": "s2a0"
+      },
+      {
+       "id": "s2t1"
+      },
+      {
+       "id": "s2a1"
+      },
+      {
+       "id": "s3t0"
+      },
+      {
+       "id": "s3a0"
+      },
+      {
+       "id": "s3t1"
+      },
+      {
+       "id": "s3a1"
+      },
+      {
+       "id": "u3"
+      },
+      {
+       "id": "s4t0"
+      },
+      {
+       "id": "s4a0"
+      },
+      {
+       "id": "s4t1"
+      },
+      {
+       "id": "s4a1"
+      },
+      {
+       "id": "u4"
+      },
+      {
+       "id": "s5t0"
+      },
+      {
+       "id": "s5a0"
+      },
+      {
+       "id": "s5t1"
+      },
+      {
+       "id": "s5a1"
+      },
+      {
+       "id": "u5"
+      },
+      {
+       "op": "output",
+       "id": "y0"
+      },
+      {
+       "op": "output",
+       "id": "y1"
+      },
+      {
+       "op": "output",
+       "id": "y2"
+      }
+     ],
+     "name": "ffa3, N' = 2",
+     "kind": "sfg",
+     "edges": [
+      {
+       "to": "s0t0",
+       "multiplier": false,
+       "gain": 1,
+       "from": "x0",
+       "delay": 0
+      },
+      {
+       "to": "s0t1",
+       "multiplier": false,
+       "gain": 1,
+       "from": "s0t0",
+       "delay": 1
+      },
+      {
+       "to": "s0a0",
+       "multiplier": true,
+       "gain": "h0",
+       "from": "s0t0",
+       "delay": 0
+      },
+      {
+       "to": "s0a1",
+       "multiplier": false,
+       "gain": 1,
+       "from": "s0a0",
+       "delay": 0
+      },
+      {
+       "to": "s0a1",
+       "multiplier": true,
+       "gain": "h3",
+       "from": "s0t1",
+       "delay": 0
+      },
+      {
+       "to": "s1t0",
+       "multiplier": false,
+       "gain": 1,
+       "from": "x1",
+       "delay": 0
+      },
+      {
+       "to": "s1t1",
+       "multiplier": false,
+       "gain": 1,
+       "from": "s1t0",
+       "delay": 1
+      },
+      {
+       "to": "s1a0",
+       "multiplier": true,
+       "gain": "h1",
+       "from": "s1t0",
+       "delay": 0
+      },
+      {
+       "to": "s1a1",
+       "multiplier": false,
+       "gain": 1,
+       "from": "s1a0",
+       "delay": 0
+      },
+      {
+       "to": "s1a1",
+       "multiplier": true,
+       "gain": "h4",
+       "from": "s1t1",
+       "delay": 0
+      },
+      {
+       "to": "s2t0",
+       "multiplier": false,
+       "gain": 1,
+       "from": "x2",
+       "delay": 0
+      },
+      {
+       "to": "s2t1",
+       "multiplier": false,
+       "gain": 1,
+       "from": "s2t0",
+       "delay": 1
+      },
+      {
+       "to": "s2a0",
+       "multiplier": true,
+       "gain": "h2",
+       "from": "s2t0",
+       "delay": 0
+      },
+      {
+       "to": "s2a1",
+       "multiplier": false,
+       "gain": 1,
+       "from": "s2a0",
+       "delay": 0
+      },
+      {
+       "to": "s2a1",
+       "multiplier": true,
+       "gain": "h5",
+       "from": "s2t1",
+       "delay": 0
+      },
+      {
+       "to": "u3",
+       "multiplier": false,
+       "gain": 1,
+       "from": "x0",
+       "delay": 0
+      },
+      {
+       "to": "u3",
+       "multiplier": false,
+       "gain": 1,
+       "from": "x1",
+       "delay": 0
+      },
+      {
+       "to": "s3t0",
+       "multiplier": false,
+       "gain": 1,
+       "from": "u3",
+       "delay": 0
+      },
+      {
+       "to": "s3t1",
+       "multiplier": false,
+       "gain": 1,
+       "from": "s3t0",
+       "delay": 1
+      },
+      {
+       "to": "s3a0",
+       "multiplier": true,
+       "gain": "(h0 + h1)",
+       "from": "s3t0",
+       "delay": 0
+      },
+      {
+       "to": "s3a1",
+       "multiplier": false,
+       "gain": 1,
+       "from": "s3a0",
+       "delay": 0
+      },
+      {
+       "to": "s3a1",
+       "multiplier": true,
+       "gain": "(h3 + h4)",
+       "from": "s3t1",
+       "delay": 0
+      },
+      {
+       "to": "u4",
+       "multiplier": false,
+       "gain": 1,
+       "from": "x1",
+       "delay": 0
+      },
+      {
+       "to": "u4",
+       "multiplier": false,
+       "gain": 1,
+       "from": "x2",
+       "delay": 0
+      },
+      {
+       "to": "s4t0",
+       "multiplier": false,
+       "gain": 1,
+       "from": "u4",
+       "delay": 0
+      },
+      {
+       "to": "s4t1",
+       "multiplier": false,
+       "gain": 1,
+       "from": "s4t0",
+       "delay": 1
+      },
+      {
+       "to": "s4a0",
+       "multiplier": true,
+       "gain": "(h1 + h2)",
+       "from": "s4t0",
+       "delay": 0
+      },
+      {
+       "to": "s4a1",
+       "multiplier": false,
+       "gain": 1,
+       "from": "s4a0",
+       "delay": 0
+      },
+      {
+       "to": "s4a1",
+       "multiplier": true,
+       "gain": "(h4 + h5)",
+       "from": "s4t1",
+       "delay": 0
+      },
+      {
+       "to": "u5",
+       "multiplier": false,
+       "gain": 1,
+       "from": "x0",
+       "delay": 0
+      },
+      {
+       "to": "u5",
+       "multiplier": false,
+       "gain": 1,
+       "from": "x1",
+       "delay": 0
+      },
+      {
+       "to": "u5",
+       "multiplier": false,
+       "gain": 1,
+       "from": "x2",
+       "delay": 0
+      },
+      {
+       "to": "s5t0",
+       "multiplier": false,
+       "gain": 1,
+       "from": "u5",
+       "delay": 0
+      },
+      {
+       "to": "s5t1",
+       "multiplier": false,
+       "gain": 1,
+       "from": "s5t0",
+       "delay": 1
+      },
+      {
+       "to": "s5a0",
+       "multiplier": true,
+       "gain": "(h0 + h1 + h2)",
+       "from": "s5t0",
+       "delay": 0
+      },
+      {
+       "to": "s5a1",
+       "multiplier": false,
+       "gain": 1,
+       "from": "s5a0",
+       "delay": 0
+      },
+      {
+       "to": "s5a1",
+       "multiplier": true,
+       "gain": "(h3 + h4 + h5)",
+       "from": "s5t1",
+       "delay": 0
+      },
+      {
+       "to": "y0",
+       "multiplier": false,
+       "gain": 1,
+       "from": "s0a1",
+       "delay": 0
+      },
+      {
+       "to": "y0",
+       "multiplier": false,
+       "gain": -1,
+       "from": "s1a1",
+       "delay": 1
+      },
+      {
+       "to": "y0",
+       "multiplier": false,
+       "gain": -1,
+       "from": "s2a1",
+       "delay": 1
+      },
+      {
+       "to": "y0",
+       "multiplier": false,
+       "gain": 1,
+       "from": "s4a1",
+       "delay": 1
+      },
+      {
+       "to": "y1",
+       "multiplier": false,
+       "gain": -1,
+       "from": "s0a1",
+       "delay": 0
+      },
+      {
+       "to": "y1",
+       "multiplier": false,
+       "gain": -1,
+       "from": "s1a1",
+       "delay": 0
+      },
+      {
+       "to": "y1",
+       "multiplier": false,
+       "gain": 1,
+       "from": "s2a1",
+       "delay": 1
+      },
+      {
+       "to": "y1",
+       "multiplier": false,
+       "gain": 1,
+       "from": "s3a1",
+       "delay": 0
+      },
+      {
+       "to": "y2",
+       "multiplier": true,
+       "gain": 2,
+       "from": "s1a1",
+       "delay": 0
+      },
+      {
+       "to": "y2",
+       "multiplier": false,
+       "gain": -1,
+       "from": "s3a1",
+       "delay": 0
+      },
+      {
+       "to": "y2",
+       "multiplier": false,
+       "gain": -1,
+       "from": "s4a1",
+       "delay": 0
+      },
+      {
+       "to": "y2",
+       "multiplier": false,
+       "gain": 1,
+       "from": "s5a1",
+       "delay": 0
+      }
+     ]
+    },
+    "ffa": "3"
+   },
+   {
+    "n": 3,
+    "graph": {
+     "nodes": [
+      {
+       "op": "input",
+       "id": "x0"
+      },
+      {
+       "op": "input",
+       "id": "x1"
+      },
+      {
+       "op": "input",
+       "id": "x2"
+      },
+      {
+       "id": "s0t0"
+      },
+      {
+       "id": "s0a0"
+      },
+      {
+       "id": "s0t1"
+      },
+      {
+       "id": "s0a1"
+      },
+      {
+       "id": "s0t2"
+      },
+      {
+       "id": "s0a2"
+      },
+      {
+       "id": "s1t0"
+      },
+      {
+       "id": "s1a0"
+      },
+      {
+       "id": "s1t1"
+      },
+      {
+       "id": "s1a1"
+      },
+      {
+       "id": "s1t2"
+      },
+      {
+       "id": "s1a2"
+      },
+      {
+       "id": "s2t0"
+      },
+      {
+       "id": "s2a0"
+      },
+      {
+       "id": "s2t1"
+      },
+      {
+       "id": "s2a1"
+      },
+      {
+       "id": "s2t2"
+      },
+      {
+       "id": "s2a2"
+      },
+      {
+       "id": "s3t0"
+      },
+      {
+       "id": "s3a0"
+      },
+      {
+       "id": "s3t1"
+      },
+      {
+       "id": "s3a1"
+      },
+      {
+       "id": "s3t2"
+      },
+      {
+       "id": "s3a2"
+      },
+      {
+       "id": "s4t0"
+      },
+      {
+       "id": "s4a0"
+      },
+      {
+       "id": "s4t1"
+      },
+      {
+       "id": "s4a1"
+      },
+      {
+       "id": "s4t2"
+      },
+      {
+       "id": "s4a2"
+      },
+      {
+       "id": "s5t0"
+      },
+      {
+       "id": "s5a0"
+      },
+      {
+       "id": "s5t1"
+      },
+      {
+       "id": "s5a1"
+      },
+      {
+       "id": "s5t2"
+      },
+      {
+       "id": "s5a2"
+      },
+      {
+       "id": "s6t0"
+      },
+      {
+       "id": "s6a0"
+      },
+      {
+       "id": "s6t1"
+      },
+      {
+       "id": "s6a1"
+      },
+      {
+       "id": "s6t2"
+      },
+      {
+       "id": "s6a2"
+      },
+      {
+       "id": "s7t0"
+      },
+      {
+       "id": "s7a0"
+      },
+      {
+       "id": "s7t1"
+      },
+      {
+       "id": "s7a1"
+      },
+      {
+       "id": "s7t2"
+      },
+      {
+       "id": "s7a2"
+      },
+      {
+       "id": "s8t0"
+      },
+      {
+       "id": "s8a0"
+      },
+      {
+       "id": "s8t1"
+      },
+      {
+       "id": "s8a1"
+      },
+      {
+       "id": "s8t2"
+      },
+      {
+       "id": "s8a2"
+      },
+      {
+       "op": "output",
+       "id": "y0"
+      },
+      {
+       "op": "output",
+       "id": "y1"
+      },
+      {
+       "op": "output",
+       "id": "y2"
+      }
+     ],
+     "name": "plainFFA 3, N' = 3",
+     "kind": "sfg",
+     "edges": [
+      {
+       "to": "s0t0",
+       "multiplier": false,
+       "gain": 1,
+       "from": "x0",
+       "delay": 0
+      },
+      {
+       "to": "s0t1",
+       "multiplier": false,
+       "gain": 1,
+       "from": "s0t0",
+       "delay": 1
+      },
+      {
+       "to": "s0a0",
+       "multiplier": true,
+       "gain": "h0",
+       "from": "s0t0",
+       "delay": 0
+      },
+      {
+       "to": "s0a1",
+       "multiplier": false,
+       "gain": 1,
+       "from": "s0a0",
+       "delay": 0
+      },
+      {
+       "to": "s0t2",
+       "multiplier": false,
+       "gain": 1,
+       "from": "s0t1",
+       "delay": 1
+      },
+      {
+       "to": "s0a1",
+       "multiplier": true,
+       "gain": "h3",
+       "from": "s0t1",
+       "delay": 0
+      },
+      {
+       "to": "s0a2",
+       "multiplier": false,
+       "gain": 1,
+       "from": "s0a1",
+       "delay": 0
+      },
+      {
+       "to": "s0a2",
+       "multiplier": true,
+       "gain": "h6",
+       "from": "s0t2",
+       "delay": 0
+      },
+      {
+       "to": "s1t0",
+       "multiplier": false,
+       "gain": 1,
+       "from": "x1",
+       "delay": 0
+      },
+      {
+       "to": "s1t1",
+       "multiplier": false,
+       "gain": 1,
+       "from": "s1t0",
+       "delay": 1
+      },
+      {
+       "to": "s1a0",
+       "multiplier": true,
+       "gain": "h0",
+       "from": "s1t0",
+       "delay": 0
+      },
+      {
+       "to": "s1a1",
+       "multiplier": false,
+       "gain": 1,
+       "from": "s1a0",
+       "delay": 0
+      },
+      {
+       "to": "s1t2",
+       "multiplier": false,
+       "gain": 1,
+       "from": "s1t1",
+       "delay": 1
+      },
+      {
+       "to": "s1a1",
+       "multiplier": true,
+       "gain": "h3",
+       "from": "s1t1",
+       "delay": 0
+      },
+      {
+       "to": "s1a2",
+       "multiplier": false,
+       "gain": 1,
+       "from": "s1a1",
+       "delay": 0
+      },
+      {
+       "to": "s1a2",
+       "multiplier": true,
+       "gain": "h6",
+       "from": "s1t2",
+       "delay": 0
+      },
+      {
+       "to": "s2t0",
+       "multiplier": false,
+       "gain": 1,
+       "from": "x2",
+       "delay": 0
+      },
+      {
+       "to": "s2t1",
+       "multiplier": false,
+       "gain": 1,
+       "from": "s2t0",
+       "delay": 1
+      },
+      {
+       "to": "s2a0",
+       "multiplier": true,
+       "gain": "h0",
+       "from": "s2t0",
+       "delay": 0
+      },
+      {
+       "to": "s2a1",
+       "multiplier": false,
+       "gain": 1,
+       "from": "s2a0",
+       "delay": 0
+      },
+      {
+       "to": "s2t2",
+       "multiplier": false,
+       "gain": 1,
+       "from": "s2t1",
+       "delay": 1
+      },
+      {
+       "to": "s2a1",
+       "multiplier": true,
+       "gain": "h3",
+       "from": "s2t1",
+       "delay": 0
+      },
+      {
+       "to": "s2a2",
+       "multiplier": false,
+       "gain": 1,
+       "from": "s2a1",
+       "delay": 0
+      },
+      {
+       "to": "s2a2",
+       "multiplier": true,
+       "gain": "h6",
+       "from": "s2t2",
+       "delay": 0
+      },
+      {
+       "to": "s3t0",
+       "multiplier": false,
+       "gain": 1,
+       "from": "x0",
+       "delay": 0
+      },
+      {
+       "to": "s3t1",
+       "multiplier": false,
+       "gain": 1,
+       "from": "s3t0",
+       "delay": 1
+      },
+      {
+       "to": "s3a0",
+       "multiplier": true,
+       "gain": "h1",
+       "from": "s3t0",
+       "delay": 0
+      },
+      {
+       "to": "s3a1",
+       "multiplier": false,
+       "gain": 1,
+       "from": "s3a0",
+       "delay": 0
+      },
+      {
+       "to": "s3t2",
+       "multiplier": false,
+       "gain": 1,
+       "from": "s3t1",
+       "delay": 1
+      },
+      {
+       "to": "s3a1",
+       "multiplier": true,
+       "gain": "h4",
+       "from": "s3t1",
+       "delay": 0
+      },
+      {
+       "to": "s3a2",
+       "multiplier": false,
+       "gain": 1,
+       "from": "s3a1",
+       "delay": 0
+      },
+      {
+       "to": "s3a2",
+       "multiplier": true,
+       "gain": "h7",
+       "from": "s3t2",
+       "delay": 0
+      },
+      {
+       "to": "s4t0",
+       "multiplier": false,
+       "gain": 1,
+       "from": "x1",
+       "delay": 0
+      },
+      {
+       "to": "s4t1",
+       "multiplier": false,
+       "gain": 1,
+       "from": "s4t0",
+       "delay": 1
+      },
+      {
+       "to": "s4a0",
+       "multiplier": true,
+       "gain": "h1",
+       "from": "s4t0",
+       "delay": 0
+      },
+      {
+       "to": "s4a1",
+       "multiplier": false,
+       "gain": 1,
+       "from": "s4a0",
+       "delay": 0
+      },
+      {
+       "to": "s4t2",
+       "multiplier": false,
+       "gain": 1,
+       "from": "s4t1",
+       "delay": 1
+      },
+      {
+       "to": "s4a1",
+       "multiplier": true,
+       "gain": "h4",
+       "from": "s4t1",
+       "delay": 0
+      },
+      {
+       "to": "s4a2",
+       "multiplier": false,
+       "gain": 1,
+       "from": "s4a1",
+       "delay": 0
+      },
+      {
+       "to": "s4a2",
+       "multiplier": true,
+       "gain": "h7",
+       "from": "s4t2",
+       "delay": 0
+      },
+      {
+       "to": "s5t0",
+       "multiplier": false,
+       "gain": 1,
+       "from": "x2",
+       "delay": 0
+      },
+      {
+       "to": "s5t1",
+       "multiplier": false,
+       "gain": 1,
+       "from": "s5t0",
+       "delay": 1
+      },
+      {
+       "to": "s5a0",
+       "multiplier": true,
+       "gain": "h1",
+       "from": "s5t0",
+       "delay": 0
+      },
+      {
+       "to": "s5a1",
+       "multiplier": false,
+       "gain": 1,
+       "from": "s5a0",
+       "delay": 0
+      },
+      {
+       "to": "s5t2",
+       "multiplier": false,
+       "gain": 1,
+       "from": "s5t1",
+       "delay": 1
+      },
+      {
+       "to": "s5a1",
+       "multiplier": true,
+       "gain": "h4",
+       "from": "s5t1",
+       "delay": 0
+      },
+      {
+       "to": "s5a2",
+       "multiplier": false,
+       "gain": 1,
+       "from": "s5a1",
+       "delay": 0
+      },
+      {
+       "to": "s5a2",
+       "multiplier": true,
+       "gain": "h7",
+       "from": "s5t2",
+       "delay": 0
+      },
+      {
+       "to": "s6t0",
+       "multiplier": false,
+       "gain": 1,
+       "from": "x0",
+       "delay": 0
+      },
+      {
+       "to": "s6t1",
+       "multiplier": false,
+       "gain": 1,
+       "from": "s6t0",
+       "delay": 1
+      },
+      {
+       "to": "s6a0",
+       "multiplier": true,
+       "gain": "h2",
+       "from": "s6t0",
+       "delay": 0
+      },
+      {
+       "to": "s6a1",
+       "multiplier": false,
+       "gain": 1,
+       "from": "s6a0",
+       "delay": 0
+      },
+      {
+       "to": "s6t2",
+       "multiplier": false,
+       "gain": 1,
+       "from": "s6t1",
+       "delay": 1
+      },
+      {
+       "to": "s6a1",
+       "multiplier": true,
+       "gain": "h5",
+       "from": "s6t1",
+       "delay": 0
+      },
+      {
+       "to": "s6a2",
+       "multiplier": false,
+       "gain": 1,
+       "from": "s6a1",
+       "delay": 0
+      },
+      {
+       "to": "s6a2",
+       "multiplier": true,
+       "gain": "h8",
+       "from": "s6t2",
+       "delay": 0
+      },
+      {
+       "to": "s7t0",
+       "multiplier": false,
+       "gain": 1,
+       "from": "x1",
+       "delay": 0
+      },
+      {
+       "to": "s7t1",
+       "multiplier": false,
+       "gain": 1,
+       "from": "s7t0",
+       "delay": 1
+      },
+      {
+       "to": "s7a0",
+       "multiplier": true,
+       "gain": "h2",
+       "from": "s7t0",
+       "delay": 0
+      },
+      {
+       "to": "s7a1",
+       "multiplier": false,
+       "gain": 1,
+       "from": "s7a0",
+       "delay": 0
+      },
+      {
+       "to": "s7t2",
+       "multiplier": false,
+       "gain": 1,
+       "from": "s7t1",
+       "delay": 1
+      },
+      {
+       "to": "s7a1",
+       "multiplier": true,
+       "gain": "h5",
+       "from": "s7t1",
+       "delay": 0
+      },
+      {
+       "to": "s7a2",
+       "multiplier": false,
+       "gain": 1,
+       "from": "s7a1",
+       "delay": 0
+      },
+      {
+       "to": "s7a2",
+       "multiplier": true,
+       "gain": "h8",
+       "from": "s7t2",
+       "delay": 0
+      },
+      {
+       "to": "s8t0",
+       "multiplier": false,
+       "gain": 1,
+       "from": "x2",
+       "delay": 0
+      },
+      {
+       "to": "s8t1",
+       "multiplier": false,
+       "gain": 1,
+       "from": "s8t0",
+       "delay": 1
+      },
+      {
+       "to": "s8a0",
+       "multiplier": true,
+       "gain": "h2",
+       "from": "s8t0",
+       "delay": 0
+      },
+      {
+       "to": "s8a1",
+       "multiplier": false,
+       "gain": 1,
+       "from": "s8a0",
+       "delay": 0
+      },
+      {
+       "to": "s8t2",
+       "multiplier": false,
+       "gain": 1,
+       "from": "s8t1",
+       "delay": 1
+      },
+      {
+       "to": "s8a1",
+       "multiplier": true,
+       "gain": "h5",
+       "from": "s8t1",
+       "delay": 0
+      },
+      {
+       "to": "s8a2",
+       "multiplier": false,
+       "gain": 1,
+       "from": "s8a1",
+       "delay": 0
+      },
+      {
+       "to": "s8a2",
+       "multiplier": true,
+       "gain": "h8",
+       "from": "s8t2",
+       "delay": 0
+      },
+      {
+       "to": "y0",
+       "multiplier": false,
+       "gain": 1,
+       "from": "s0a2",
+       "delay": 0
+      },
+      {
+       "to": "y0",
+       "multiplier": false,
+       "gain": 1,
+       "from": "s5a2",
+       "delay": 1
+      },
+      {
+       "to": "y0",
+       "multiplier": false,
+       "gain": 1,
+       "from": "s7a2",
+       "delay": 1
+      },
+      {
+       "to": "y1",
+       "multiplier": false,
+       "gain": 1,
+       "from": "s1a2",
+       "delay": 0
+      },
+      {
+       "to": "y1",
+       "multiplier": false,
+       "gain": 1,
+       "from": "s3a2",
+       "delay": 0
+      },
+      {
+       "to": "y1",
+       "multiplier": false,
+       "gain": 1,
+       "from": "s8a2",
+       "delay": 1
+      },
+      {
+       "to": "y2",
+       "multiplier": false,
+       "gain": 1,
+       "from": "s2a2",
+       "delay": 0
+      },
+      {
+       "to": "y2",
+       "multiplier": false,
+       "gain": 1,
+       "from": "s4a2",
+       "delay": 0
+      },
+      {
+       "to": "y2",
+       "multiplier": false,
+       "gain": 1,
+       "from": "s6a2",
+       "delay": 0
+      }
+     ]
+    },
+    "ffa": "plain3"
+   }
+  ],
+  "ffas": [
+   {
+    "valid": true,
+    "p": 2,
+    "name": "2",
+    "m": 3,
+    "C": [
+     [
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ]
+     ],
+     [
+      [
+       -1,
+       0
+      ],
+      [
+       -1,
+       0
+      ],
+      [
+       1,
+       0
+      ]
+     ]
+    ],
+    "B": [
+     [
+      1,
+      0
+     ],
+     [
+      0,
+      1
+     ],
+     [
+      1,
+      1
+     ]
+    ],
+    "A": [
+     [
+      1,
+      0
+     ],
+     [
+      0,
+      1
+     ],
+     [
+      1,
+      1
+     ]
+    ]
+   },
+   {
+    "valid": true,
+    "p": 3,
+    "name": "3",
+    "m": 6,
+    "C": [
+     [
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       -1
+      ],
+      [
+       0,
+       -1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ]
+     ],
+     [
+      [
+       -1,
+       0
+      ],
+      [
+       -1,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ]
+     ],
+     [
+      [
+       0,
+       0
+      ],
+      [
+       2,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       -1,
+       0
+      ],
+      [
+       -1,
+       0
+      ],
+      [
+       1,
+       0
+      ]
+     ]
+    ],
+    "B": [
+     [
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      1
+     ],
+     [
+      1,
+      1,
+      0
+     ],
+     [
+      0,
+      1,
+      1
+     ],
+     [
+      1,
+      1,
+      1
+     ]
+    ],
+    "A": [
+     [
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      1
+     ],
+     [
+      1,
+      1,
+      0
+     ],
+     [
+      0,
+      1,
+      1
+     ],
+     [
+      1,
+      1,
+      1
+     ]
+    ]
+   },
+   {
+    "valid": true,
+    "p": 1,
+    "name": "plain1",
+    "m": 1,
+    "C": [
+     [
+      [
+       1,
+       0
+      ]
+     ]
+    ],
+    "B": [
+     [
+      1
+     ]
+    ],
+    "A": [
+     [
+      1
+     ]
+    ]
+   },
+   {
+    "valid": true,
+    "p": 2,
+    "name": "plain2",
+    "m": 4,
+    "C": [
+     [
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ]
+     ],
+     [
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ]
+     ]
+    ],
+    "B": [
+     [
+      1,
+      0
+     ],
+     [
+      0,
+      1
+     ],
+     [
+      1,
+      0
+     ],
+     [
+      0,
+      1
+     ]
+    ],
+    "A": [
+     [
+      1,
+      0
+     ],
+     [
+      1,
+      0
+     ],
+     [
+      0,
+      1
+     ],
+     [
+      0,
+      1
+     ]
+    ]
+   },
+   {
+    "valid": true,
+    "p": 3,
+    "name": "plain3",
+    "m": 9,
+    "C": [
+     [
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ]
+     ],
+     [
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ]
+     ],
+     [
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ]
+     ]
+    ],
+    "B": [
+     [
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      1
+     ],
+     [
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      1
+     ],
+     [
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      1
+     ]
+    ],
+    "A": [
+     [
+      1,
+      0,
+      0
+     ],
+     [
+      1,
+      0,
+      0
+     ],
+     [
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      1
+     ],
+     [
+      0,
+      0,
+      1
+     ],
+     [
+      0,
+      0,
+      1
+     ]
+    ]
+   },
+   {
+    "valid": true,
+    "p": 4,
+    "name": "plain4",
+    "m": 16,
+    "C": [
+     [
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ]
+     ],
+     [
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ]
+     ],
+     [
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ]
+     ],
+     [
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ]
+     ]
+    ],
+    "B": [
+     [
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      1
+     ]
+    ],
+    "A": [
+     [
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      0,
+      0,
+      0,
+      1
+     ]
+    ]
+   },
+   {
+    "valid": true,
+    "p": 5,
+    "name": "plain5",
+    "m": 25,
+    "C": [
+     [
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ]
+     ],
+     [
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ]
+     ],
+     [
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ]
+     ],
+     [
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ]
+     ],
+     [
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ]
+     ]
+    ],
+    "B": [
+     [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      1
+     ]
+    ],
+    "A": [
+     [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      1
+     ]
+    ]
+   },
+   {
+    "valid": true,
+    "p": 6,
+    "name": "plain6",
+    "m": 36,
+    "C": [
+     [
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ]
+     ],
+     [
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ]
+     ],
+     [
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ]
+     ],
+     [
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ]
+     ],
+     [
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ]
+     ],
+     [
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ]
+     ]
+    ],
+    "B": [
+     [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      1
+     ]
+    ],
+    "A": [
+     [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      1
+     ]
+    ]
+   },
+   {
+    "valid": true,
+    "p": 7,
+    "name": "plain7",
+    "m": 49,
+    "C": [
+     [
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ]
+     ],
+     [
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ]
+     ],
+     [
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ]
+     ],
+     [
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ]
+     ],
+     [
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ]
+     ],
+     [
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ]
+     ],
+     [
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ]
+     ]
+    ],
+    "B": [
+     [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1
+     ]
+    ],
+    "A": [
+     [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1
+     ]
+    ]
+   },
+   {
+    "valid": true,
+    "p": 8,
+    "name": "plain8",
+    "m": 64,
+    "C": [
+     [
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ]
+     ],
+     [
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ]
+     ],
+     [
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ]
+     ],
+     [
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ]
+     ],
+     [
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ]
+     ],
+     [
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ]
+     ],
+     [
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       1
+      ]
+     ],
+     [
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ]
+     ]
+    ],
+    "B": [
+     [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1
+     ]
+    ],
+    "A": [
+     [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1
+     ]
+    ]
+   }
+  ],
+  "cost_samples": [
+   {
+    "taps": 2,
+    "n": 1,
+    "fs": [
+     "2"
+    ],
+    "cost": {
+     "mults": 3,
+     "delays": 0,
+     "adds": 4
+    }
+   },
+   {
+    "taps": 4,
+    "n": 2,
+    "fs": [
+     "2"
+    ],
+    "cost": {
+     "mults": 6,
+     "delays": 3,
+     "adds": 7
+    }
+   },
+   {
+    "taps": 6,
+    "n": 3,
+    "fs": [
+     "2"
+    ],
+    "cost": {
+     "mults": 9,
+     "delays": 6,
+     "adds": 10
+    }
+   },
+   {
+    "taps": 10,
+    "n": 5,
+    "fs": [
+     "2"
+    ],
+    "cost": {
+     "mults": 15,
+     "delays": 12,
+     "adds": 16
+    }
+   },
+   {
+    "taps": 3,
+    "n": 1,
+    "fs": [
+     "3"
+    ],
+    "cost": {
+     "mults": 6,
+     "delays": 0,
+     "adds": 10
+    }
+   },
+   {
+    "taps": 6,
+    "n": 2,
+    "fs": [
+     "3"
+    ],
+    "cost": {
+     "mults": 12,
+     "delays": 6,
+     "adds": 16
+    }
+   },
+   {
+    "taps": 9,
+    "n": 3,
+    "fs": [
+     "3"
+    ],
+    "cost": {
+     "mults": 18,
+     "delays": 12,
+     "adds": 22
+    }
+   },
+   {
+    "taps": 15,
+    "n": 5,
+    "fs": [
+     "3"
+    ],
+    "cost": {
+     "mults": 30,
+     "delays": 24,
+     "adds": 34
+    }
+   },
+   {
+    "taps": 4,
+    "n": 1,
+    "fs": [
+     "2",
+     "2"
+    ],
+    "cost": {
+     "mults": 9,
+     "delays": 0,
+     "adds": 20
+    }
+   },
+   {
+    "taps": 8,
+    "n": 2,
+    "fs": [
+     "2",
+     "2"
+    ],
+    "cost": {
+     "mults": 18,
+     "delays": 9,
+     "adds": 29
+    }
+   },
+   {
+    "taps": 12,
+    "n": 3,
+    "fs": [
+     "2",
+     "2"
+    ],
+    "cost": {
+     "mults": 27,
+     "delays": 18,
+     "adds": 38
+    }
+   },
+   {
+    "taps": 20,
+    "n": 5,
+    "fs": [
+     "2",
+     "2"
+    ],
+    "cost": {
+     "mults": 45,
+     "delays": 36,
+     "adds": 56
+    }
+   },
+   {
+    "taps": 6,
+    "n": 1,
+    "fs": [
+     "2",
+     "3"
+    ],
+    "cost": {
+     "mults": 18,
+     "delays": 0,
+     "adds": 42
+    }
+   },
+   {
+    "taps": 12,
+    "n": 2,
+    "fs": [
+     "2",
+     "3"
+    ],
+    "cost": {
+     "mults": 36,
+     "delays": 18,
+     "adds": 60
+    }
+   },
+   {
+    "taps": 18,
+    "n": 3,
+    "fs": [
+     "2",
+     "3"
+    ],
+    "cost": {
+     "mults": 54,
+     "delays": 36,
+     "adds": 78
+    }
+   },
+   {
+    "taps": 30,
+    "n": 5,
+    "fs": [
+     "2",
+     "3"
+    ],
+    "cost": {
+     "mults": 90,
+     "delays": 72,
+     "adds": 114
+    }
+   },
+   {
+    "taps": 6,
+    "n": 1,
+    "fs": [
+     "3",
+     "2"
+    ],
+    "cost": {
+     "mults": 18,
+     "delays": 0,
+     "adds": 44
+    }
+   },
+   {
+    "taps": 12,
+    "n": 2,
+    "fs": [
+     "3",
+     "2"
+    ],
+    "cost": {
+     "mults": 36,
+     "delays": 18,
+     "adds": 62
+    }
+   },
+   {
+    "taps": 18,
+    "n": 3,
+    "fs": [
+     "3",
+     "2"
+    ],
+    "cost": {
+     "mults": 54,
+     "delays": 36,
+     "adds": 80
+    }
+   },
+   {
+    "taps": 30,
+    "n": 5,
+    "fs": [
+     "3",
+     "2"
+    ],
+    "cost": {
+     "mults": 90,
+     "delays": 72,
+     "adds": 116
+    }
+   },
+   {
+    "taps": 9,
+    "n": 1,
+    "fs": [
+     "3",
+     "3"
+    ],
+    "cost": {
+     "mults": 36,
+     "delays": 0,
+     "adds": 90
+    }
+   },
+   {
+    "taps": 18,
+    "n": 2,
+    "fs": [
+     "3",
+     "3"
+    ],
+    "cost": {
+     "mults": 72,
+     "delays": 36,
+     "adds": 126
+    }
+   },
+   {
+    "taps": 27,
+    "n": 3,
+    "fs": [
+     "3",
+     "3"
+    ],
+    "cost": {
+     "mults": 108,
+     "delays": 72,
+     "adds": 162
+    }
+   },
+   {
+    "taps": 45,
+    "n": 5,
+    "fs": [
+     "3",
+     "3"
+    ],
+    "cost": {
+     "mults": 180,
+     "delays": 144,
+     "adds": 234
+    }
+   },
+   {
+    "taps": 8,
+    "n": 1,
+    "fs": [
+     "2",
+     "2",
+     "2"
+    ],
+    "cost": {
+     "mults": 27,
+     "delays": 0,
+     "adds": 76
+    }
+   },
+   {
+    "taps": 16,
+    "n": 2,
+    "fs": [
+     "2",
+     "2",
+     "2"
+    ],
+    "cost": {
+     "mults": 54,
+     "delays": 27,
+     "adds": 103
+    }
+   },
+   {
+    "taps": 24,
+    "n": 3,
+    "fs": [
+     "2",
+     "2",
+     "2"
+    ],
+    "cost": {
+     "mults": 81,
+     "delays": 54,
+     "adds": 130
+    }
+   },
+   {
+    "taps": 40,
+    "n": 5,
+    "fs": [
+     "2",
+     "2",
+     "2"
+    ],
+    "cost": {
+     "mults": 135,
+     "delays": 108,
+     "adds": 184
+    }
+   },
+   {
+    "taps": 2,
+    "n": 1,
+    "fs": [
+     "plain2"
+    ],
+    "cost": {
+     "mults": 4,
+     "delays": 0,
+     "adds": 2
+    }
+   },
+   {
+    "taps": 4,
+    "n": 2,
+    "fs": [
+     "plain2"
+    ],
+    "cost": {
+     "mults": 8,
+     "delays": 4,
+     "adds": 6
+    }
+   },
+   {
+    "taps": 6,
+    "n": 3,
+    "fs": [
+     "plain2"
+    ],
+    "cost": {
+     "mults": 12,
+     "delays": 8,
+     "adds": 10
+    }
+   },
+   {
+    "taps": 10,
+    "n": 5,
+    "fs": [
+     "plain2"
+    ],
+    "cost": {
+     "mults": 20,
+     "delays": 16,
+     "adds": 18
+    }
+   },
+   {
+    "taps": 3,
+    "n": 1,
+    "fs": [
+     "plain3"
+    ],
+    "cost": {
+     "mults": 9,
+     "delays": 0,
+     "adds": 6
+    }
+   },
+   {
+    "taps": 6,
+    "n": 2,
+    "fs": [
+     "plain3"
+    ],
+    "cost": {
+     "mults": 18,
+     "delays": 9,
+     "adds": 15
+    }
+   },
+   {
+    "taps": 9,
+    "n": 3,
+    "fs": [
+     "plain3"
+    ],
+    "cost": {
+     "mults": 27,
+     "delays": 18,
+     "adds": 24
+    }
+   },
+   {
+    "taps": 15,
+    "n": 5,
+    "fs": [
+     "plain3"
+    ],
+    "cost": {
+     "mults": 45,
+     "delays": 36,
+     "adds": 42
+    }
+   },
+   {
+    "taps": 4,
+    "n": 1,
+    "fs": [
+     "plain4"
+    ],
+    "cost": {
+     "mults": 16,
+     "delays": 0,
+     "adds": 12
+    }
+   },
+   {
+    "taps": 8,
+    "n": 2,
+    "fs": [
+     "plain4"
+    ],
+    "cost": {
+     "mults": 32,
+     "delays": 16,
+     "adds": 28
+    }
+   },
+   {
+    "taps": 12,
+    "n": 3,
+    "fs": [
+     "plain4"
+    ],
+    "cost": {
+     "mults": 48,
+     "delays": 32,
+     "adds": 44
+    }
+   },
+   {
+    "taps": 20,
+    "n": 5,
+    "fs": [
+     "plain4"
+    ],
+    "cost": {
+     "mults": 80,
+     "delays": 64,
+     "adds": 76
+    }
+   },
+   {
+    "taps": 4,
+    "n": 1,
+    "fs": [
+     "plain2",
+     "2"
+    ],
+    "cost": {
+     "mults": 12,
+     "delays": 0,
+     "adds": 20
+    }
+   },
+   {
+    "taps": 8,
+    "n": 2,
+    "fs": [
+     "plain2",
+     "2"
+    ],
+    "cost": {
+     "mults": 24,
+     "delays": 12,
+     "adds": 32
+    }
+   },
+   {
+    "taps": 12,
+    "n": 3,
+    "fs": [
+     "plain2",
+     "2"
+    ],
+    "cost": {
+     "mults": 36,
+     "delays": 24,
+     "adds": 44
+    }
+   },
+   {
+    "taps": 20,
+    "n": 5,
+    "fs": [
+     "plain2",
+     "2"
+    ],
+    "cost": {
+     "mults": 60,
+     "delays": 48,
+     "adds": 68
+    }
+   },
+   {
+    "taps": 6,
+    "n": 1,
+    "fs": [
+     "2",
+     "plain3"
+    ],
+    "cost": {
+     "mults": 27,
+     "delays": 0,
+     "adds": 30
+    }
+   },
+   {
+    "taps": 12,
+    "n": 2,
+    "fs": [
+     "2",
+     "plain3"
+    ],
+    "cost": {
+     "mults": 54,
+     "delays": 27,
+     "adds": 57
+    }
+   },
+   {
+    "taps": 18,
+    "n": 3,
+    "fs": [
+     "2",
+     "plain3"
+    ],
+    "cost": {
+     "mults": 81,
+     "delays": 54,
+     "adds": 84
+    }
+   },
+   {
+    "taps": 30,
+    "n": 5,
+    "fs": [
+     "2",
+     "plain3"
+    ],
+    "cost": {
+     "mults": 135,
+     "delays": 108,
+     "adds": 138
+    }
+   }
+  ]
+ },
+ "book": "Fig. 3.18, printed p. 79–80 [pdf 96–97]; eq. 9.18 (p. 261 [275])",
+ "source_sha256": "fa192993aacdc2319f010d9490379b46a7ce2ab747ba7379ea85887d18730fe3"
+}

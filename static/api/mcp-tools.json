@@ -1,0 +1,1678 @@
+{
+ "api_version": "2.3.0",
+ "endpoint": "/mcp (streamable HTTP, stateless, JSON responses)",
+ "auth": "Authorization: Bearer <ACCESS_TOKEN>",
+ "tools": [
+  {
+   "name": "search_techniques",
+   "description": "Search the index of 162 FIR filter architecture transformation techniques. Free-text query (porter-stemmed, prefix match on last word) plus optional filters. Call list_facets for valid filter values.",
+   "inputSchema": {
+    "properties": {
+     "query": {
+      "default": "",
+      "description": "Free text, e.g. 'fast parallel FIR', 'retiming', 'T061'. Empty = all",
+      "title": "Query",
+      "type": "string"
+     },
+     "level": {
+      "default": "",
+      "description": "algorithm | block-diagram | SFG | DFG | DG/space-time | architecture | arithmetic | circuit | analysis",
+      "title": "Level",
+      "type": "string"
+     },
+     "group_id": {
+      "default": "",
+      "description": "Group id G1–G21",
+      "title": "Group Id",
+      "type": "string"
+     },
+     "relevance": {
+      "default": "",
+      "description": "core-FIR | adaptive-FIR | arithmetic/impl | enabler/analysis | IIR-only",
+      "title": "Relevance",
+      "type": "string"
+     },
+     "tag": {
+      "default": "",
+      "description": "Characteristic tag, e.g. throughput-up, power-down, multiplierless",
+      "title": "Tag",
+      "type": "string"
+     },
+     "special_case": {
+      "default": "",
+      "description": "e.g. low-power, high-speed, constant-coefficient, linear-phase-symmetric",
+      "title": "Special Case",
+      "type": "string"
+     },
+     "fir_only": {
+      "default": false,
+      "description": "Exclude IIR-only entries",
+      "title": "Fir Only",
+      "type": "boolean"
+     },
+     "limit": {
+      "default": 20,
+      "maximum": 162,
+      "minimum": 1,
+      "title": "Limit",
+      "type": "integer"
+     }
+    },
+    "title": "search_techniquesArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "type": "object",
+    "properties": {
+     "count": {
+      "type": "integer"
+     },
+     "results": {
+      "type": "array"
+     }
+    }
+   }
+  },
+  {
+   "name": "get_technique",
+   "description": "Full record of one technique: description, parameters, effect, constraints, level, tags, the techniques it uses / is used by, and source references (book pdf/printed page, section, slide pages, papers).",
+   "inputSchema": {
+    "properties": {
+     "technique_id": {
+      "description": "e.g. T061",
+      "title": "Technique Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "technique_id"
+    ],
+    "title": "get_techniqueArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "oneOf": [
+     {
+      "type": "object"
+     },
+     {
+      "type": "object",
+      "required": [
+       "error"
+      ],
+      "properties": {
+       "error": {
+        "type": "string"
+       }
+      }
+     }
+    ],
+    "description": "technique record (id T001–T162) with sources and dependencies"
+   }
+  },
+  {
+   "name": "get_outline",
+   "description": "The technique index as a tree in book order: chapter -> section -> techniques, each with its book-order number (seq), id and the exact section it is described in. Techniques not in the book come last.",
+   "inputSchema": {
+    "properties": {
+     "include_iir": {
+      "default": true,
+      "title": "Include Iir",
+      "type": "boolean"
+     }
+    },
+    "title": "get_outlineArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "type": "object",
+    "description": "book-order chapter → section → technique tree"
+   }
+  },
+  {
+   "name": "get_ontology",
+   "description": "Ontology of the Lean 4 formalization: concepts (primitives, system properties, systems such as convolution and FIR, representations, structures such as direct and transposed FIR SFGs, transformations) with their Lean names, proof status (proved / checked / defined / planned), book references, and typed relations (is-a, special-case-of, realizes, transpose-of, built-from, ...).",
+   "inputSchema": {
+    "properties": {},
+    "title": "get_ontologyArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "$ref": "schemas/ontology.schema.json"
+   }
+  },
+  {
+   "name": "search_concepts",
+   "description": "Search the ontology concepts (DSP systems, representations such as SFG/DFG, properties such as linear, multirate, precedence constraints, metrics, transformations) by name, alias or definition text. Returns id, label, kind, status and definition; use get_concept for the full record with Lean proofs.",
+   "inputSchema": {
+    "properties": {
+     "query": {
+      "default": "",
+      "title": "Query",
+      "type": "string"
+     },
+     "kind": {
+      "default": "",
+      "title": "Kind",
+      "type": "string"
+     }
+    },
+    "title": "search_conceptsArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "type": "object",
+    "properties": {
+     "count": {
+      "type": "integer"
+     },
+     "concepts": {
+      "type": "array"
+     }
+    }
+   }
+  },
+  {
+   "name": "get_concept",
+   "description": "Full record of one ontology concept by id, label or alias (e.g. 'decim', 'decimator', 'multirate', 'dfg'): definition with book references (printed and pdf pages), aliases, facts, relations to other concepts, and the Lean 4 source of its definitions and theorems (with proofs).",
+   "inputSchema": {
+    "properties": {
+     "concept": {
+      "title": "Concept",
+      "type": "string"
+     }
+    },
+    "required": [
+     "concept"
+    ],
+    "title": "get_conceptArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "oneOf": [
+     {
+      "type": "object",
+      "description": "concept node + relations + lean_sources"
+     },
+     {
+      "type": "object",
+      "required": [
+       "error"
+      ],
+      "properties": {
+       "error": {
+        "type": "string"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "get_lean_source",
+   "description": "Get a file of the Lean 4 formalization library DspKb (e.g. 'DspKb/FIR.lean'); with no argument, list the files and the formalization tree.",
+   "inputSchema": {
+    "properties": {
+     "file": {
+      "default": "",
+      "title": "File",
+      "type": "string"
+     }
+    },
+    "title": "get_lean_sourceArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "type": "object",
+    "properties": {
+     "file": {
+      "type": "string"
+     },
+     "source": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  {
+   "name": "list_transformations",
+   "description": "List the structure-to-structure transformations of the catalogue (the input for design-space exploration): transposition, cutset pipelining, fine-grain pipelining, node split, L-parallel (block) processing, cascade reordering, retiming and unfolding (planned). Each entry gives level (SFG/DFG), parameters, precondition, what is preserved (function, latency), metric effects and bounds (multipliers, adders, delays, critical path, sample period, throughput), Lean theorem names, book pages (printed and pdf) and technique ids. Filter by status: proved | partial | planned.",
+   "inputSchema": {
+    "properties": {
+     "status": {
+      "default": "",
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "title": "list_transformationsArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "type": "object",
+    "required": [
+     "about",
+     "count",
+     "transformations"
+    ],
+    "properties": {
+     "about": {
+      "type": "string"
+     },
+     "count": {
+      "type": "integer"
+     },
+     "transformations": {
+      "type": "array",
+      "items": {
+       "$ref": "schemas/transformations.schema.json#/properties/transformations/items"
+      }
+     }
+    }
+   }
+  },
+  {
+   "name": "get_transformation",
+   "description": "Get one transformation of the catalogue by id (transpose, pipeline, nodesplit, finegrain, parallel, cascade, retime, unfold) with its full record and the Lean 4 source (statement and proof) of each listed theorem.",
+   "inputSchema": {
+    "properties": {
+     "transformation": {
+      "title": "Transformation",
+      "type": "string"
+     }
+    },
+    "required": [
+     "transformation"
+    ],
+    "title": "get_transformationArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "oneOf": [
+     {
+      "type": "object",
+      "description": "one transformations.json entry + lean_sources [{name, file, code}]"
+     },
+     {
+      "type": "object",
+      "required": [
+       "error"
+      ],
+      "properties": {
+       "error": {
+        "type": "string"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "list_errata",
+   "description": "List the errata and open concerns of the knowledge base: places where the Parhi book and the Lean formalization disagree or the text needs clarification (erratum, rounding, assumption, ambiguity, pending, source-defect). Each entry has the book quote with printed and pdf page, the claim, the concern, how the KB resolves it, Lean evidence and linked concepts. Filter by kind and/or status (resolved-in-kb | open).",
+   "inputSchema": {
+    "properties": {
+     "kind": {
+      "default": "",
+      "title": "Kind",
+      "type": "string"
+     },
+     "status": {
+      "default": "",
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "title": "list_errataArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "type": "object",
+    "required": [
+     "count",
+     "errata"
+    ],
+    "properties": {
+     "about": {
+      "type": "string"
+     },
+     "kinds": {
+      "type": "object"
+     },
+     "statuses": {
+      "type": "object"
+     },
+     "count": {
+      "type": "integer"
+     },
+     "errata": {
+      "type": "array",
+      "items": {
+       "$ref": "schemas/errata.schema.json#/properties/errata/items"
+      }
+     }
+    }
+   }
+  },
+  {
+   "name": "get_erratum",
+   "description": "Get one erratum / open concern by id (E01, E02, ...) with the Lean 4 source of its evidence theorems.",
+   "inputSchema": {
+    "properties": {
+     "erratum": {
+      "title": "Erratum",
+      "type": "string"
+     }
+    },
+    "required": [
+     "erratum"
+    ],
+    "title": "get_erratumArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "oneOf": [
+     {
+      "type": "object",
+      "description": "one errata.json entry + lean_sources"
+     },
+     {
+      "type": "object",
+      "required": [
+       "error"
+      ],
+      "properties": {
+       "error": {
+        "type": "string"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "list_facets",
+   "description": "List valid filter values (groups, levels with meanings, relevance classes, special cases, tags) and corpus totals.",
+   "inputSchema": {
+    "properties": {},
+    "title": "list_facetsArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "type": "object"
+   }
+  },
+  {
+   "name": "search_book",
+   "description": "Full-text search over the OCR'd book pages, the lecture slides and the 2025 equivalence paper. Returns ranked page hits with snippets ([matched] terms) and page numbers.",
+   "inputSchema": {
+    "properties": {
+     "query": {
+      "description": "Free text; use \"quotes\" for phrases and OR for alternatives",
+      "title": "Query",
+      "type": "string"
+     },
+     "source": {
+      "default": "book",
+      "description": "'' for all, or book | slides | paper",
+      "title": "Source",
+      "type": "string"
+     },
+     "chapter": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Restrict to a book/slide chapter number",
+      "title": "Chapter"
+     },
+     "limit": {
+      "default": 10,
+      "maximum": 50,
+      "minimum": 1,
+      "title": "Limit",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "query"
+    ],
+    "title": "search_bookArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "type": "object",
+    "properties": {
+     "count": {
+      "type": "integer"
+     },
+     "results": {
+      "type": "array"
+     }
+    }
+   }
+  },
+  {
+   "name": "search_slides",
+   "description": "Search Parhi's lecture slides (chapters 2–11, 13–15, 17, 18). Same as search_book with source='slides'.",
+   "inputSchema": {
+    "properties": {
+     "query": {
+      "title": "Query",
+      "type": "string"
+     },
+     "chapter": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Chapter"
+     },
+     "limit": {
+      "default": 10,
+      "maximum": 50,
+      "minimum": 1,
+      "title": "Limit",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "query"
+    ],
+    "title": "search_slidesArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "type": "object",
+    "properties": {
+     "count": {
+      "type": "integer"
+     },
+     "results": {
+      "type": "array"
+     }
+    }
+   }
+  },
+  {
+   "name": "get_book_page",
+   "description": "Get the OCR text of one book page. numbering='pdf' (scanned PDF page, 1–791, what technique sources cite as pdf_page) or 'printed' (page number printed in the book).",
+   "inputSchema": {
+    "properties": {
+     "page": {
+      "title": "Page",
+      "type": "integer"
+     },
+     "numbering": {
+      "default": "pdf",
+      "description": "pdf | printed",
+      "title": "Numbering",
+      "type": "string"
+     }
+    },
+    "required": [
+     "page"
+    ],
+    "title": "get_book_pageArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "oneOf": [
+     {
+      "type": "object",
+      "properties": {
+       "pdf_page": {
+        "type": "integer"
+       },
+       "printed_page": {},
+       "text": {
+        "type": "string"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "required": [
+       "error"
+      ],
+      "properties": {
+       "error": {
+        "type": "string"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "get_book_section",
+   "description": "Get the OCR text of a book section by number (e.g. '9.2' or '3.2.1'), up to max_pages pages.",
+   "inputSchema": {
+    "properties": {
+     "section": {
+      "title": "Section",
+      "type": "string"
+     },
+     "max_pages": {
+      "default": 8,
+      "maximum": 30,
+      "minimum": 1,
+      "title": "Max Pages",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "section"
+    ],
+    "title": "get_book_sectionArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "type": "object"
+   }
+  },
+  {
+   "name": "list_book_sections",
+   "description": "Table of contents of the book as detected from OCR: section number, title, pdf_page, printed_page.",
+   "inputSchema": {
+    "properties": {
+     "chapter": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Chapter"
+     }
+    },
+    "title": "list_book_sectionsArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "type": "object"
+   }
+  },
+  {
+   "name": "get_slide",
+   "description": "Get the text of one slide page. deck is e.g. 'chap9'.",
+   "inputSchema": {
+    "properties": {
+     "deck": {
+      "title": "Deck",
+      "type": "string"
+     },
+     "page": {
+      "title": "Page",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "deck",
+     "page"
+    ],
+    "title": "get_slideArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "oneOf": [
+     {
+      "type": "object"
+     },
+     {
+      "type": "object",
+      "required": [
+       "error"
+      ],
+      "properties": {
+       "error": {
+        "type": "string"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "search_publications",
+   "description": "Search Parhi's 2015 publication list (journals, conferences, books, chapters, patents).",
+   "inputSchema": {
+    "properties": {
+     "query": {
+      "default": "",
+      "title": "Query",
+      "type": "string"
+     },
+     "section": {
+      "default": "",
+      "description": "Journal Publications | Conference Publications | Books | Book Chapters | US Patents (Issued)",
+      "title": "Section",
+      "type": "string"
+     },
+     "year_from": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Year From"
+     },
+     "year_to": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Year To"
+     },
+     "limit": {
+      "default": 25,
+      "maximum": 200,
+      "minimum": 1,
+      "title": "Limit",
+      "type": "integer"
+     }
+    },
+    "title": "search_publicationsArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "type": "object",
+    "properties": {
+     "count": {
+      "type": "integer"
+     },
+     "results": {
+      "type": "array"
+     }
+    }
+   }
+  },
+  {
+   "name": "analyze_graph",
+   "description": "Analyze a signal-flow graph (SFG) or data-flow graph (DFG): multipliers, adders/accumulators, MACs per sample, delay elements, registers with fan-out sharing, critical path, iteration bound, degree of parallelism L, clock and sample period, throughput and data transfer rate. Each metric comes with its definition and the Parhi book page that defines it. Graph JSON: {\"kind\": \"sfg\"|\"dfg\", \"nodes\": [{\"id\", \"op\": input|output|add|mult|node, \"time\"}], \"edges\": [{\"from\", \"to\", \"delay\": int, \"gain\"}]}. SFG: branches carry gain and delays, a node sums its inputs, gain != 1 is a multiplier. DFG: nodes are operations with execution time 'time' (u.t.), edges carry delays. T_M/T_A are multiplier/adder times in u.t. (used for SFG), unit_ns converts u.t. to ns, word_bits is the word length W, parallelism overrides L (default: number of input nodes). area = area_mult·multipliers + area_add·adders + area_reg·delays (defaults W², W, W; Lean DSP.Area.area). 'evidence' gives each value's status: tested (Lean-defined metric, implementation checked against Lean-proved and book values), book (book formula, not in Lean), derived; min_status='tested' returns only tested values.",
+   "inputSchema": {
+    "properties": {
+     "graph": {
+      "additionalProperties": true,
+      "title": "Graph",
+      "type": "object"
+     },
+     "t_mult": {
+      "default": 2.0,
+      "title": "T Mult",
+      "type": "number"
+     },
+     "t_add": {
+      "default": 1.0,
+      "title": "T Add",
+      "type": "number"
+     },
+     "unit_ns": {
+      "default": 1.0,
+      "title": "Unit Ns",
+      "type": "number"
+     },
+     "word_bits": {
+      "default": 16,
+      "title": "Word Bits",
+      "type": "integer"
+     },
+     "parallelism": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Parallelism"
+     },
+     "include_definitions": {
+      "default": true,
+      "title": "Include Definitions",
+      "type": "boolean"
+     },
+     "min_status": {
+      "default": "",
+      "description": "'' = all values; 'tested' = only values whose metric is Lean-defined and test-checked; 'book' = also book formulas",
+      "title": "Min Status",
+      "type": "string"
+     },
+     "area_mult": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "A_M, area per multiplier (default W²)",
+      "title": "Area Mult"
+     },
+     "area_add": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "A_A, area per adder (default W)",
+      "title": "Area Add"
+     },
+     "area_reg": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "A_R, area per delay element (default W)",
+      "title": "Area Reg"
+     }
+    },
+    "required": [
+     "graph"
+    ],
+    "title": "analyze_graphArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "oneOf": [
+     {
+      "type": "object",
+      "required": [
+       "values",
+       "evidence"
+      ],
+      "properties": {
+       "kind": {
+        "type": "string"
+       },
+       "parameters": {
+        "type": "object"
+       },
+       "values": {
+        "type": "object",
+        "additionalProperties": {
+         "type": [
+          "number",
+          "null"
+         ]
+        }
+       },
+       "evidence": {
+        "type": "object",
+        "additionalProperties": {
+         "type": "object",
+         "required": [
+          "status",
+          "lean"
+         ],
+         "properties": {
+          "status": {
+           "enum": [
+            "tested",
+            "book",
+            "derived"
+           ]
+          },
+          "lean": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "note": {
+           "type": "string"
+          }
+         }
+        }
+       },
+       "details": {
+        "type": "object"
+       },
+       "notes": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       },
+       "definitions": {
+        "type": "object"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "required": [
+       "error"
+      ],
+      "properties": {
+       "error": {
+        "type": "string"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "transform_graph",
+   "description": "Apply an architecture transformation to an SFG/DFG and return the new graph plus its metrics. op: 'transpose' (SFG flow-graph reversal, Fig. 1.22), 'retime' (params {'r': {node: int}}, w_r(e)=w(e)+r(V)-r(U), eq. 4.1), 'unfold' (params {'J': int}, §5.2), 'pipeline' (params {'edges': [[from,to],...], 'k': int}, a feed-forward cutset). Illegal transformations return an error. The result includes 'catalogue': the matching entry of the Lean-backed transformation catalogue (precondition, metric formulas with proof status, theorem names), and 'evidence' per metric. Graph JSON: {\"kind\": \"sfg\"|\"dfg\", \"nodes\": [{\"id\", \"op\": input|output|add|mult|node, \"time\"}], \"edges\": [{\"from\", \"to\", \"delay\": int, \"gain\"}]}. SFG: branches carry gain and delays, a node sums its inputs, gain != 1 is a multiplier. DFG: nodes are operations with execution time 'time' (u.t.), edges carry delays.",
+   "inputSchema": {
+    "properties": {
+     "graph": {
+      "additionalProperties": true,
+      "title": "Graph",
+      "type": "object"
+     },
+     "op": {
+      "title": "Op",
+      "type": "string"
+     },
+     "params": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Params"
+     },
+     "t_mult": {
+      "default": 2.0,
+      "title": "T Mult",
+      "type": "number"
+     },
+     "t_add": {
+      "default": 1.0,
+      "title": "T Add",
+      "type": "number"
+     },
+     "unit_ns": {
+      "default": 1.0,
+      "title": "Unit Ns",
+      "type": "number"
+     },
+     "word_bits": {
+      "default": 16,
+      "title": "Word Bits",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "graph",
+     "op"
+    ],
+    "title": "transform_graphArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "oneOf": [
+     {
+      "type": "object",
+      "required": [
+       "graph",
+       "metrics_before",
+       "metrics_after",
+       "evidence"
+      ],
+      "properties": {
+       "graph": {
+        "$ref": "schemas/graph.schema.json"
+       },
+       "metrics_before": {
+        "type": "object"
+       },
+       "metrics_after": {
+        "type": "object"
+       },
+       "evidence": {
+        "type": "object"
+       },
+       "notes": {
+        "type": "array"
+       },
+       "transformation": {
+        "type": "object",
+        "description": "analyzer definition of the op"
+       },
+       "catalogue": {
+        "description": "the matching transformations.json entry: precondition, metric formulas with proof status, Lean names",
+        "$ref": "schemas/transformations.schema.json#/properties/transformations/items"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "required": [
+       "error"
+      ],
+      "properties": {
+       "error": {
+        "type": "string"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "ppa_evaluate",
+   "description": "Power-performance-area (PPA) evaluation of candidate architectures with the Pareto front and a weighted-cost ranking (an OpenEvolve / DSE fitness). Model = Lean DSP.PPA (lean/DspKb/PPA.lean). Each candidate is {name, graph} (SFG/DFG; intrinsics come from analyze_graph) or {name, intrinsics} with intrinsics {mults, adds, regs (memory), par (degree of parallelism L), io (words in+out per iteration), cpM, cpA (multipliers/adders on the critical path)}. mode 'intrinsic' (DEFAULT, target-independent, no technology assumed): objectives are the graph's intrinsics mults, adds, regs, io (resources ~ area), mults/adds/regs/io_per_sample (work per sample ~ power), cp_mults_per_sample, cp_adds_per_sample (critical-path operations per sample ~ performance), all minimised; Pareto by componentwise dominance; Lean intrLe_sound proves a design no worse here stays no worse in area, energy, power and sample period for EVERY later technology mapping. weights {objective: w > 0} (default all 1) and budgets {objective: max} use these names. mode 'relative' (still generic): P, T, A relative to a baseline candidate (baseline = name, default the first), using only technology ratios {TM_TA, CM_CA, CR_CA, CIO_CA, AM_AA, AR_AA, AIO_AA, Vt_V0} (defaults 2, W, 1, 0, W, 1, 0, 0.12); Lean relative_invariant proves no absolute value matters; sample_period is in T_A units and voltage_scaling applies. mode 'target' (optional, for synthesis): technology {TM, TA, CM, CA, CR, CIO, AM, AA, AR, AIO, V0, Vt} maps to P, T, A; sample_period, voltage_scaling, max_data_rate apply there. Compare only designs of the same function.",
+   "inputSchema": {
+    "properties": {
+     "candidates": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Candidates",
+      "type": "array"
+     },
+     "mode": {
+      "default": "intrinsic",
+      "title": "Mode",
+      "type": "string"
+     },
+     "ratios": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Ratios"
+     },
+     "baseline": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Baseline"
+     },
+     "technology": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Technology"
+     },
+     "word_bits": {
+      "default": 16,
+      "title": "Word Bits",
+      "type": "integer"
+     },
+     "sample_period": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Sample Period"
+     },
+     "voltage_scaling": {
+      "default": false,
+      "title": "Voltage Scaling",
+      "type": "boolean"
+     },
+     "max_data_rate": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Max Data Rate"
+     },
+     "weights": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Weights"
+     },
+     "reference": {
+      "default": "first",
+      "title": "Reference"
+     },
+     "budgets": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Budgets"
+     }
+    },
+    "required": [
+     "candidates"
+    ],
+    "title": "ppa_evaluateArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "oneOf": [
+     {
+      "type": "object",
+      "required": [
+       "candidates",
+       "front",
+       "ranking",
+       "weights"
+      ],
+      "properties": {
+       "candidates": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": [
+          "name",
+          "intrinsics",
+          "objectives",
+          "feasible",
+          "pareto"
+         ],
+         "properties": {
+          "name": {
+           "type": "string"
+          },
+          "intrinsics": {
+           "type": "object"
+          },
+          "objectives": {
+           "type": "object",
+           "description": "intrinsic mode: the 10 absObj keys; relative mode: P, T, A / baseline; target mode: P, T, A"
+          },
+          "feasible": {
+           "type": "boolean"
+          },
+          "pareto": {
+           "type": "boolean"
+          },
+          "admissible": {
+           "type": "boolean"
+          },
+          "cost": {
+           "type": [
+            "number",
+            "null"
+           ]
+          },
+          "mode": {
+           "enum": [
+            "intrinsic",
+            "fastest",
+            "rate"
+           ]
+          },
+          "exact": {
+           "type": "object"
+          }
+         }
+        }
+       },
+       "mode": {
+        "enum": [
+         "intrinsic",
+         "relative",
+         "target"
+        ]
+       },
+       "baseline": {
+        "type": "string"
+       },
+       "ratios": {
+        "type": "object"
+       },
+       "units": {
+        "type": "string"
+       },
+       "objective_keys": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       },
+       "front": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       },
+       "best": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "ranking": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       },
+       "weights": {
+        "type": "object"
+       },
+       "reference": {
+        "type": [
+         "object",
+         "null"
+        ]
+       },
+       "budgets": {
+        "type": "object"
+       },
+       "technology": {
+        "type": "object"
+       },
+       "lean": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     {
+      "type": "object",
+      "required": [
+       "error"
+      ],
+      "properties": {
+       "error": {
+        "type": "string"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "ppa_model",
+   "description": "The PPA model used by ppa_evaluate: the three levels (target-independent intrinsic objectives, default; relative model with technology ratios only; optional absolute technology mapping), the algorithmic intrinsics (operations, memory, degree of parallelism, data transfer, critical-path composition), the technology parameters with defaults, every formula, and the Lean theorems relating them (DSP.PPA: power = energy/sample × rate, data rate fixed by the sample rate for block designs, monotonicity, replication and pipelining effects, β² supply scaling, Pareto scalarisation).",
+   "inputSchema": {
+    "properties": {},
+    "title": "ppa_modelArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "type": "object",
+    "required": [
+     "ratios",
+     "stages",
+     "intrinsic_objectives",
+     "intrinsics",
+     "technology",
+     "formulas",
+     "lean"
+    ]
+   }
+  },
+  {
+   "name": "list_rewrite_rules",
+   "description": "Rewrite rules for e-graph design-space exploration, generated from Lean (lean/DspKb/Rules.lean): each rule is a Lean value carrying its own soundness proof (lhs = rhs as systems for every substitution meeting the guards). Returns the term IR (Id, Gain, Delay, Conv, Down, Up, Sq, Ffa, Seq, Par), the cost model, and per rule: lhs/rhs s-expressions, guards (egglog :when facts + text), egglog rewrite lines for every usable direction, cost delta formulas (mults, adds, delays), Lean theorem names, status and safe flag; plus the global graph operators (pipeline, unfold, transpose, retime, ...) with status and safety. format='egglog' returns the full egglog program as text. kind filters (structural, algebraic, retiming, multirate, fast-fir); safe_only keeps safe rules.",
+   "inputSchema": {
+    "properties": {
+     "kind": {
+      "default": "",
+      "title": "Kind",
+      "type": "string"
+     },
+     "safe_only": {
+      "default": false,
+      "title": "Safe Only",
+      "type": "boolean"
+     },
+     "format": {
+      "default": "json",
+      "title": "Format",
+      "type": "string"
+     }
+    },
+    "title": "list_rewrite_rulesArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "oneOf": [
+     {
+      "type": "object",
+      "required": [
+       "rules",
+       "global_operators"
+      ],
+      "properties": {
+       "rules": {
+        "type": "array",
+        "items": {
+         "$ref": "schemas/rules.schema.json#/properties/rules/items"
+        }
+       },
+       "global_operators": {
+        "type": "array"
+       },
+       "ir": {
+        "type": "object"
+       },
+       "count": {
+        "type": "integer"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "required": [
+       "program"
+      ],
+      "properties": {
+       "format": {
+        "const": "egglog"
+       },
+       "program": {
+        "type": "string"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "certify_rewrites",
+   "description": "Check a DSE result with Lean: replay a rewrite certificate {start: term, steps: [{rule, dir: fwd|bwd, path?: [0|1...], subst?: {var: value}}], expect?: term} with DSP.Rules.replay, which returns every new term together with its proof of equivalence to the start. Terms are s-expressions in the rules IR, e.g. '(Seq (Gain 3) (Delay 2))'. Returns ok, equivalent, the result term with its cost (mults, adds, delays), samples per clock and the trace. Without path the first matching position is used.",
+   "inputSchema": {
+    "properties": {
+     "certificate": {
+      "additionalProperties": true,
+      "title": "Certificate",
+      "type": "object"
+     }
+    },
+    "required": [
+     "certificate"
+    ],
+    "title": "certify_rewritesArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "type": "object",
+    "required": [
+     "ok"
+    ],
+    "properties": {
+     "ok": {
+      "type": "boolean"
+     },
+     "equivalent": {
+      "type": [
+       "boolean",
+       "null"
+      ]
+     },
+     "start": {
+      "type": "object"
+     },
+     "result": {
+      "type": "object"
+     },
+     "trace": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "error": {
+      "type": "string"
+     },
+     "unavailable": {
+      "type": "boolean"
+     }
+    }
+   }
+  },
+  {
+   "name": "apply_global_rewrite",
+   "description": "Apply a global graph operator (an OpenEvolve-style mutation) to an SFG/DFG after executable validity checks: op = pipeline (params {edges: [[from,to],...], k}), unfold ({J}), transpose, retime ({r: {node: int}}). Returns valid, safe (behaviour preservation proved in Lean AND preconditions checked), each check with detail, the relation to the input (e.g. 'same output delayed by k samples'), the Lean theorem names, the catalogue metric formulas, and when valid the new graph with metrics before/after. Graph JSON: {\"kind\": \"sfg\"|\"dfg\", \"nodes\": [{\"id\", \"op\": input|output|add|mult|node, \"time\"}], \"edges\": [{\"from\", \"to\", \"delay\": int, \"gain\"}]}. SFG: branches carry gain and delays, a node sums its inputs, gain != 1 is a multiplier. DFG: nodes are operations with execution time 'time' (u.t.), edges carry delays.",
+   "inputSchema": {
+    "properties": {
+     "op": {
+      "title": "Op",
+      "type": "string"
+     },
+     "graph": {
+      "additionalProperties": true,
+      "title": "Graph",
+      "type": "object"
+     },
+     "params": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Params"
+     },
+     "t_mult": {
+      "default": 2.0,
+      "title": "T Mult",
+      "type": "number"
+     },
+     "t_add": {
+      "default": 1.0,
+      "title": "T Add",
+      "type": "number"
+     }
+    },
+    "required": [
+     "op",
+     "graph"
+    ],
+    "title": "apply_global_rewriteArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "oneOf": [
+     {
+      "type": "object",
+      "required": [
+       "op",
+       "valid",
+       "safe",
+       "checks"
+      ],
+      "properties": {
+       "op": {
+        "type": "string"
+       },
+       "valid": {
+        "type": "boolean"
+       },
+       "safe": {
+        "type": "boolean"
+       },
+       "status": {
+        "type": "string"
+       },
+       "function_status": {
+        "type": "string"
+       },
+       "lean": {
+        "type": "array"
+       },
+       "relation": {
+        "type": "string"
+       },
+       "checks": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": [
+          "id",
+          "ok",
+          "detail"
+         ]
+        }
+       },
+       "metrics": {
+        "type": "object"
+       },
+       "graph": {
+        "$ref": "schemas/graph.schema.json"
+       },
+       "before": {
+        "type": "object"
+       },
+       "after": {
+        "type": "object"
+       },
+       "error": {
+        "type": "string"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "required": [
+       "error"
+      ],
+      "properties": {
+       "error": {
+        "type": "string"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "explore_rewrites",
+   "description": "Systematic one-step exploration of a graph: applies every global operator with a systematic parameter set (transpose; unfold J = 2..4; plain 2..4-parallel and fast FIR 2/3 for a direct-form FIR; pipelining at every arrival-time cutset of the critical path) with the same validity checks as apply_global_rewrite, and returns for each the checks, Lean theorems, relation, metrics after and the new graph. Graph JSON: {\"kind\": \"sfg\"|\"dfg\", \"nodes\": [{\"id\", \"op\": input|output|add|mult|node, \"time\"}], \"edges\": [{\"from\", \"to\", \"delay\": int, \"gain\"}]}. SFG: branches carry gain and delays, a node sums its inputs, gain != 1 is a multiplier. DFG: nodes are operations with execution time 'time' (u.t.), edges carry delays.",
+   "inputSchema": {
+    "properties": {
+     "graph": {
+      "additionalProperties": true,
+      "title": "Graph",
+      "type": "object"
+     },
+     "t_mult": {
+      "default": 2.0,
+      "title": "T Mult",
+      "type": "number"
+     },
+     "t_add": {
+      "default": 1.0,
+      "title": "T Add",
+      "type": "number"
+     }
+    },
+    "required": [
+     "graph"
+    ],
+    "title": "explore_rewritesArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "type": "object",
+    "required": [
+     "before",
+     "candidates"
+    ],
+    "properties": {
+     "before": {
+      "type": "object"
+     },
+     "candidates": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "op",
+        "params",
+        "label",
+        "valid",
+        "checks"
+       ],
+       "properties": {
+        "op": {
+         "type": "string"
+        },
+        "params": {
+         "type": "object"
+        },
+        "label": {
+         "type": "string"
+        },
+        "valid": {
+         "type": "boolean"
+        },
+        "safe": {
+         "type": "boolean"
+        },
+        "checks": {
+         "type": "array"
+        },
+        "lean": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        "relation": {
+         "type": [
+          "string",
+          "null"
+         ]
+        },
+        "error": {
+         "type": [
+          "string",
+          "null"
+         ]
+        },
+        "after": {
+         "type": "object"
+        },
+        "graph": {
+         "type": "object"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "name": "fir_sfg",
+   "description": "Build the SFG of an M-tap FIR filter (Parhi Fig. 1.22): form 'direct' or 'transposed' (data-broadcast). Coefficients may be numbers or symbols like 'b0'. Same node numbering as DspKb.FIR.firDirectSFG in Lean.",
+   "inputSchema": {
+    "properties": {
+     "coefficients": {
+      "items": {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "string"
+        }
+       ]
+      },
+      "title": "Coefficients",
+      "type": "array"
+     },
+     "form": {
+      "default": "direct",
+      "title": "Form",
+      "type": "string"
+     }
+    },
+    "required": [
+     "coefficients"
+    ],
+    "title": "fir_sfgArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "type": "object",
+    "description": "graph JSON of the direct or transposed FIR SFG",
+    "properties": {
+     "graph": {
+      "$ref": "schemas/graph.schema.json"
+     }
+    }
+   }
+  },
+  {
+   "name": "graph_metric_definitions",
+   "description": "Definitions of the graph metrics and transformations with book references, plus example graphs (4-tap FIR direct and transposed, Fig. 1.23 first-order IIR DFG).",
+   "inputSchema": {
+    "properties": {},
+    "title": "graph_metric_definitionsArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "type": "object"
+   }
+  }
+ ]
+}

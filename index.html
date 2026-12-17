@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Architecture Explorer</title>
+<link rel="stylesheet" href="static/style.css">
+</head>
+<body>
+<header>
+  <nav id="tabs">
+    <button data-tab="explorer" class="active" title="Architecture explorer: pick a tool in the ribbon, set it up in its pane, Check, Apply. Every step is checked by the knowledge base and backed by a Lean theorem (MCP: apply_global_rewrite, explore_rewrites).">Explorer</button>
+    <button data-tab="lean">Lean4 Knowledge Base</button>
+    <div class="menu"><button class="menu-h" type="button">Tools ▾</button><div class="menu-items">
+      <button data-tab="lean/ontology" title="Ontology graph of the formalized concepts, representations and metrics">Ontology</button>
+      <button data-tab="lean/graph-metrics" title="Graph metrics &amp; transformations: analyze an SFG or DFG">Graph analyzer</button></div></div>
+    <span class="pub-note" title="The Parhi book text, slides, publications and the MCP endpoint are on the internal server only.">public preview</span> <a class="pub-note" href="https://github.com/hachat/ArchitectureExplorer/blob/main/LICENSE.md" title="Free for academic and other noncommercial use, no warranty; commercial use needs a license (COMMERCIAL.md)">license</a>
+  </nav>
+</header>
+
+<main>
+  <!-- Techniques -->
+  <section id="tab-tech" class="tab">
+    <div class="searchbar">
+      <input id="tq" type="search" placeholder="Search techniques: e.g. fast parallel FIR, retiming, low power, T061" autofocus>
+      <select id="f-level" data-k="level"><option value="">Any level</option></select>
+      <select id="f-relevance" data-k="relevance"><option value="">Any relevance</option></select>
+      <select id="f-special" data-k="special_case"><option value="">Any special case</option></select>
+      <select id="f-tag" data-k="tag"><option value="">Any tag</option></select>
+      <label class="chk"><input type="checkbox" id="firOnly"> Hide IIR-only</label>
+    </div>
+    <div class="layout tree-layout">
+      <aside class="treepane">
+        <div class="treebar"><span class="status" id="tstatus"></span>
+          <span><button id="expandAll">Expand all</button><button id="collapseAll">Collapse all</button></span></div>
+        <div id="tree"></div>
+      </aside>
+      <article class="detail" id="tdetail"><p class="muted">The tree lists the techniques in the order the book presents them,
+        numbered 1 to 162: chapter, then section, then technique. Techniques that appear only in the 2025 paper or in
+        publication titles come last. Pick one to see its details and sources.</p></article>
+    </div>
+  </section>
+
+  <!-- Book & slides -->
+  <section id="tab-book" class="tab">
+    <div class="searchbar">
+      <input id="bq" type="search" placeholder="Search the book text, slides and the 2025 paper: e.g. &quot;iteration bound&quot;, polyphase OR FFA">
+      <select id="bkind">
+        <option value="">All sources</option><option value="book" selected>Book</option>
+        <option value="slides">Slides</option><option value="paper">2025 paper</option>
+      </select>
+      <select id="bchap"><option value="">All chapters</option></select>
+    </div>
+    <div class="layout two">
+      <div class="results">
+        <div class="status" id="bstatus"></div>
+        <div id="blist"></div>
+        <details class="toc"><summary>Table of contents (detected)</summary><div id="toc"></div></details>
+      </div>
+      <article class="detail" id="bdetail"><p class="muted">Search, or pick a section from the table of contents. Book text is OCR, so equations may be garbled; the PDF link opens the scanned page.</p></article>
+    </div>
+  </section>
+
+  <!-- Lean 4 formalization -->
+  <section id="tab-explorer" class="tab active"><div class="detail" id="explorerpane" style="max-width:none"></div></section>
+  <section id="tab-lean" class="tab">
+    <div class="layout tree-layout lean-layout">
+      <aside class="treepane">
+        <div class="treebar"><span class="status">Lean 4 formalization</span><span class="legend">
+          <span class="badge partial">in progress</span><span class="badge planned">planned</span></span></div>
+        <div id="leantree"></div>
+      </aside>
+      <article class="detail lean-detail" id="leandetail"><p class="muted">Pick an entry.</p></article>
+    </div>
+  </section>
+
+  <!-- Publications -->
+  <section id="tab-pubs" class="tab">
+    <div class="searchbar">
+      <input id="pq" type="search" placeholder="Search Parhi's publication list: e.g. digit-serial, fast FIR, folding">
+      <select id="psec"><option value="">All types</option></select>
+      <input id="pfrom" type="number" placeholder="from year" min="1970" max="2030">
+      <input id="pto" type="number" placeholder="to year" min="1970" max="2030">
+    </div>
+    <div class="status" id="pstatus"></div>
+    <div id="plist" class="publist"></div>
+  </section>
+
+  <!-- MCP -->
+  <section id="tab-mcp" class="tab">
+    <div class="prose" id="mcpinfo"></div>
+  </section>
+</main>
+<script src="static/pyshim.js"></script>
+<script src="static/vendor/elk.bundled.js"></script>
+<script src="static/metrics.js"></script>
+<script src="static/sfg.js"></script>
+<script src="static/ffa.js"></script>
+<script src="static/lean.js"></script>
+<script src="static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,1466 @@
+{
+ "about": "Catalogue of structure-to-structure transformations formalized (or planned) in the Lean library, for design-space exploration. Each entry: what it needs (precondition), what it keeps (function, latency), how it changes the metrics, the Lean theorems, book pages (printed and pdf) and the related technique ids T001–T162.",
+ "transformations": [
+  {
+   "id": "transpose",
+   "name": "SFG transposition (flow-graph reversal)",
+   "onto": "transpose",
+   "status": "proved",
+   "level": [
+    "SFG",
+    "linear DFG (via toSFG)"
+   ],
+   "parameters": [],
+   "precondition": "single input, single output; the input node is a source and the output node is a sink; linear (nonlinear DFGs: counterexample squareThenDouble)",
+   "preserves": {
+    "function": "exactly (same response for every input)",
+    "latency_samples": 0
+   },
+   "metrics": {
+    "multipliers": {
+     "formula": "μ(Gᵀ) = μ(G)",
+     "status": "proved-general",
+     "lean": [
+      "SFG.multiplierCount_transpose"
+     ]
+    },
+    "adders": {
+     "formula": "A(Gᵀ) − A(G) = snk(G) − src(G)",
+     "status": "proved-general",
+     "lean": [
+      "SFG.adderCount_transpose_change"
+     ],
+     "fir": {
+      "formula": "ΔA = 0 (M − 1 adders both forms)",
+      "status": "proved-FIR",
+      "lean": [
+       "SFG.fir_adderCount_transpose"
+      ]
+     },
+     "note": "0 for every trimmed SISO SFG (SFG.adderCount_transpose_trim)"
+    },
+    "delays": {
+     "formula": "D(Gᵀ) = D(G)",
+     "status": "proved-general",
+     "lean": [
+      "SFG.delayCount_transpose"
+     ]
+    },
+    "shared_registers": {
+     "formula": "max_e w(e) ≤ R(Gᵀ) ≤ D(G); R can change",
+     "status": "proved-general",
+     "lean": [
+      "SFG.fanoutRegisters_transpose_bounds"
+     ],
+     "example": {
+      "value": "R: 2 → 3",
+      "lean": [
+       "SFG.fanoutRegisters_change"
+      ]
+     }
+    },
+    "critical_path": {
+     "formula": "bound: CP(Gᵀ) ≤ CP(G) + T_A·A(Gᵀ) + T_M (no closed formula; depends on the graph)",
+     "status": "tested",
+     "fir": {
+      "formula": "direct: T_M + (M − 1)·T_A; transposed: T_M + T_A; so ΔCP = −(M − 2)·T_A",
+      "status": "proved-FIR",
+      "lean": [
+       "DFG.fig31_criticalPath",
+       "DFG.bcastFIR_criticalPath"
+      ]
+     },
+     "note": "general bound: argument + 600 random SFGs, not in Lean. FIR timing models: direct form fig31 (any M), data-broadcast bcastFIR (any M)"
+    },
+    "latency": {
+     "formula": "0 (same response)",
+     "status": "proved-general",
+     "lean": [
+      "SFG.transpose_response"
+     ]
+    },
+    "area": {
+     "formula": "Area(Gᵀ) − Area(G) = A_A·(snk(G) − src(G)) (multipliers and delays unchanged)",
+     "status": "proved-general",
+     "lean": [
+      "SFG.adderCount_transpose_change",
+      "SFG.multiplierCount_transpose",
+      "SFG.delayCount_transpose",
+      "Area.area"
+     ]
+    }
+   },
+   "lean": [
+    "SFG.transpose_response",
+    "SFG.transpose_transpose",
+    "SFG.multiplierCount_transpose",
+    "SFG.delayCount_transpose",
+    "SFG.adderCount_transpose_change",
+    "SFG.fanoutRegisters_transpose_bounds",
+    "SFG.TransposePair.symm",
+    "firTransposedSFG_correct'"
+   ],
+   "book": [
+    {
+     "what": "transposition definition",
+     "printed": 35,
+     "pdf": 52
+    },
+    {
+     "what": "transposition theorem",
+     "printed": 68,
+     "pdf": 85
+    }
+   ],
+   "techniques": [
+    "T002",
+    "T012",
+    "T064",
+    "T162"
+   ],
+   "examples": [
+    "FIR direct form ↔ data-broadcast (Fig. 1.22, 3.5–3.7)"
+   ],
+   "iir": {
+    "verdict": "valid",
+    "note": "Valid for every causal SFG, loops included: the transposed graph is causal and has the same response.",
+    "lean": [
+     "SFG.transpose_iirResponse",
+     "SFG.Causal.transpose"
+    ]
+   }
+  },
+  {
+   "id": "pipeline",
+   "name": "Cutset pipelining (feed-forward cutset, k levels)",
+   "onto": "pipeline",
+   "status": "proved",
+   "level": [
+    "SFG",
+    "DFG"
+   ],
+   "parameters": [
+    {
+     "name": "S",
+     "meaning": "node set on the input side of the cut (G1)"
+    },
+    {
+     "name": "k",
+     "meaning": "latches added to every cutset edge (pipelining levels)"
+    }
+   ],
+   "precondition": "S is a feed-forward cut (no edge enters S from outside), input in S, output outside S; in a DFG every node outside S maps 0 to 0 (registers start at 0)",
+   "preserves": {
+    "function": "yes, delayed by k samples",
+    "latency_samples": "+k"
+   },
+   "metrics": {
+    "multipliers": {
+     "formula": "μ(G′) = μ(G)",
+     "status": "proved-general",
+     "lean": [
+      "SFG.pipeline_multiplierCount"
+     ]
+    },
+    "adders": {
+     "formula": "A(G′) = A(G)",
+     "status": "proved-general",
+     "lean": [
+      "SFG.pipeline_adderCount"
+     ]
+    },
+    "delays": {
+     "formula": "D(G′) = D(G) + k·|C|",
+     "status": "proved-general",
+     "lean": [
+      "SFG.pipeline_delayCount",
+      "SFG.latchCut_delayCount",
+      "DFG.latchCut_delayCount",
+      "FnDFG.latchCut_delayCount"
+     ],
+     "example": {
+      "value": "Fig. 3.4(c): |C| = 4, D + 4",
+      "lean": [
+       "SFG.fig34_delayCount"
+      ]
+     }
+    },
+    "latency": {
+     "formula": "+k samples",
+     "status": "proved-general",
+     "lean": [
+      "SFG.pipeline_response",
+      "FnDFG.latchCut_response"
+     ]
+    },
+    "critical_path": {
+     "formula": "bound: CP(G′) ≤ CP(G); exactly the longest delay-free path that does not cross C",
+     "status": "proved-general",
+     "lean": [
+      "DFG.latchCut_criticalPath_le",
+      "DFG.latchCut_clockFeasible"
+     ],
+     "example": {
+      "value": "Fig. 3.4: 4 → 2 u.t.; Fig. 3.3: T_M + 2T_A → T_M + T_A; cut at the input: no change",
+      "lean": [
+       "DFG.fig34c_criticalPath",
+       "DFG.fig33_book_cp",
+       "DFG.whichSide_cp"
+      ]
+     },
+     "note": "the second clause is the definition of CP applied to G′ (latched edges are not delay-free)"
+    },
+    "sample_period": {
+     "formula": "T_s ≥ CP(G′) (L = 1)",
+     "status": "proved-general",
+     "lean": [
+      "DFG.supportsSamplePeriod_iff"
+     ]
+    },
+    "power": {
+     "formula": "same sample rate at supply βV₀: P′ = β²·P (C_total unchanged), with β from C_charge(G′)·β(V₀ − V_t)² = C_charge(G)·(βV₀ − V_t)²; when C_charge(G′) = C_charge(G)/M this is M(βV₀ − V_t)² = β(V₀ − V_t)² (3.15); with register capacitance C_R per delay unit (book: C_R = 0): P′ = β²·(1 + C_R·k|C|/C_total)·P, saving power iff C_R(β²(D + k|C|) − D) < C_nodes(1 − β²)",
+     "status": "proved-general",
+     "lean": [
+      "LowPower.lowPower_pipelined_M",
+      "LowPower.lowPower_same_rate",
+      "LowPower.pipelining_keeps_totalCap",
+      "LowPower.pipelining_chargeCap_le",
+      "LowPower.power_pipelined",
+      "LowPower.eq315",
+      "LowPower.pipelining_factor",
+      "LowPower.powerFactor_unique",
+      "LowPower.powerReduction_bounds",
+      "LowPower.latchCut_totalCapR",
+      "LowPower.power_with_registers",
+      "LowPower.breakEven"
+     ],
+     "example": {
+      "value": "Example 3.4.1 computed on Fig. 3.7 → Fig. 3.8: C_charge 6C_A → 3C_A, C_total 17C_A both, β ∈ (0.60333, 0.60334), V ∈ (3.01665, 3.0167) V (book 3.0165 = 5 × rounded β), P′ = 36.40–36.41 % P; with registers (D 2 → 5): saves for every C_R, ratio ≤ 91.03 %, 42.1 % at C_R = C_A",
+      "lean": [
+       "LowPower.g37_chargeCap",
+       "LowPower.g38_chargeCap",
+       "LowPower.totalCap_37_38",
+       "LowPower.ex341_graph",
+       "LowPower.ex341_exact",
+       "LowPower.ex341_tally",
+       "LowPower.ex341_registers",
+       "LowPower.ex341_CR_one"
+      ]
+     },
+     "note": "first-order CMOS model (3.9)–(3.10)"
+    },
+    "io_bound": {
+     "formula": "T_s ≥ max(CP(G′), T_io): pipelining cannot go below T_io",
+     "status": "proved-general",
+     "lean": [
+      "DFG.pipelining_io_limit",
+      "DFG.supportsIO_iff"
+     ],
+     "example": {
+      "value": "T_io = 8: Fig. 3.8 (CP 6) reaches only T_s = 8",
+      "lean": [
+       "DFG.io_example"
+      ]
+     }
+    },
+    "area": {
+     "formula": "Area(G′) = Area(G) + A_R·k·|C| (multipliers and adders unchanged)",
+     "status": "proved-general",
+     "lean": [
+      "SFG.pipeline_delayCount",
+      "SFG.pipeline_multiplierCount",
+      "SFG.pipeline_adderCount",
+      "Area.area"
+     ]
+    }
+   },
+   "lean": [
+    "DFG.latchCut_criticalPath_le",
+    "FnDFG.fig33_upstream_invalid",
+    "FnDFG.latchCut_response",
+    "SFG.cutset_removed_disjoint",
+    "SFG.feedForward_iff",
+    "SFG.fig34b_invalid",
+    "SFG.latchCut_eq_retime",
+    "SFG.latchCut_response",
+    "SFG.pipeline_delayCount",
+    "SFG.pipeline_response"
+   ],
+   "book": [
+    {
+     "what": "cutset, feed-forward cutset",
+     "printed": 66,
+     "pdf": 83
+    },
+    {
+     "what": "Example 3.2.1, Fig. 3.4",
+     "printed": 67,
+     "pdf": 84
+    },
+    {
+     "what": "Fig. 3.3",
+     "printed": 65,
+     "pdf": 82
+    },
+    {
+     "what": "pipelining as cutset retiming",
+     "printed": 99,
+     "pdf": 115
+    },
+    {
+     "what": "pipelining for low power, eq. 3.12–3.15",
+     "printed": 75,
+     "pdf": 92
+    }
+   ],
+   "techniques": [
+    "T011",
+    "T021"
+   ],
+   "examples": [
+    "Fig. 3.3",
+    "Fig. 3.4"
+   ],
+   "iir": {
+    "verdict": "valid-restricted",
+    "note": "Valid on feed-forward cutsets (output delayed by one sample, IIR too), but no loop ever crosses a feed-forward cutset: loop delays and loop time are unchanged, so the iteration bound is a floor. A cut through a loop is not feed-forward, and latches on it change the function.",
+    "lean": [
+     "SFG.latchCut_iirResponse",
+     "SFG.ffCut_loop_uncut",
+     "SFG.latchCut_fixes_loops",
+     "SFG.loop_cut_not_feedForward",
+     "SFG.iir1Cut_invalid"
+    ]
+   }
+  },
+  {
+   "id": "nodesplit",
+   "name": "Operator (node) split",
+   "onto": "nodesplit",
+   "status": "proved",
+   "level": [
+    "DFG (general: loops, nonlinear nodes)"
+   ],
+   "parameters": [
+    {
+     "name": "v",
+     "meaning": "node to split"
+    },
+    {
+     "name": "f₁, f₂",
+     "meaning": "stages with f_v = f₂ ∘ f₁"
+    },
+    {
+     "name": "N",
+     "meaning": "the new node"
+    }
+   ],
+   "precondition": "f_v = f₂ ∘ f₁ and N is a new node (no edge reads it); for timing T₁ + T₂ = T_v",
+   "preserves": {
+    "function": "exactly (behaviours carry over)",
+    "latency_samples": 0
+   },
+   "metrics": {
+    "nodes": {
+     "formula": "V + 1 (one more operator per split)",
+     "status": "proved-general",
+     "lean": [
+      "GDFG.split_ins_new"
+     ]
+    },
+    "edges": {
+     "formula": "E + 1 (the edge v → N, no delay)",
+     "status": "proved-general",
+     "lean": [
+      "GDFG.split_ins_new",
+      "GDFG.split_ins_delays"
+     ]
+    },
+    "delays": {
+     "formula": "D(G′) = D(G)",
+     "status": "proved-general",
+     "lean": [
+      "GDFG.split_ins_delays"
+     ]
+    },
+    "multipliers": {
+     "formula": "a split multiplier counts as 2 sub-units of times T₁ + T₂ = T_M",
+     "status": "construction",
+     "lean": [
+      "GDFG.split"
+     ]
+    },
+    "latency": {
+     "formula": "0",
+     "status": "proved-general",
+     "lean": [
+      "GDFG.split_sol"
+     ]
+    },
+    "critical_path": {
+     "formula": "bound: CP(G′) ≤ CP(G) when T₁ + T₂ = T_v (every path through v keeps its time)",
+     "status": "open",
+     "example": {
+      "value": "Fig. 3.8 split without latches: 12 → 12",
+      "lean": [
+       "DFG.fig38Split_cp"
+      ]
+     },
+     "note": "argument only; not in Lean"
+    }
+   },
+   "lean": [
+    "GDFG.split",
+    "GDFG.split_sol",
+    "GDFG.split_ins_new",
+    "GDFG.split_ins_delays",
+    "FnDFG.fig38Split_response",
+    "DFG.fig38Split_cp"
+   ],
+   "book": [
+    {
+     "what": "multiplier broken into 6 + 4 u.t.",
+     "printed": 69,
+     "pdf": 86
+    }
+   ],
+   "techniques": [
+    "T013",
+    "T104",
+    "T105",
+    "T106"
+   ],
+   "examples": [
+    "Fig. 3.8 (before latches)"
+   ],
+   "pending": "internal (bit-level) structure of a split multiplier; general critical-path statement",
+   "iir": {
+    "verdict": "valid-restricted",
+    "note": "Splitting a node outside every loop is feed-forward pipelining (valid); splitting a node inside a loop adds a latch inside the loop, which is a non-feed-forward cut and changes the function.",
+    "lean": [
+     "SFG.loop_cut_not_feedForward",
+     "SFG.iir1Cut_invalid"
+    ]
+   }
+  },
+  {
+   "id": "finegrain",
+   "name": "Fine-grain pipelining",
+   "onto": "finegrain",
+   "status": "proved",
+   "level": [
+    "DFG"
+   ],
+   "parameters": [
+    {
+     "name": "split",
+     "meaning": "node split (above)"
+    },
+    {
+     "name": "S",
+     "meaning": "horizontal cutset across the split operators"
+    }
+   ],
+   "precondition": "node split preconditions for each split operator, then a feed-forward cutset C through the split edges",
+   "preserves": {
+    "function": "output delayed by one sample",
+    "latency_samples": 1
+   },
+   "metrics": {
+    "nodes": {
+     "formula": "V + s (s = operators split)",
+     "status": "proved-general",
+     "lean": [
+      "GDFG.split_ins_new"
+     ]
+    },
+    "delays": {
+     "formula": "D + k·|C| (C = the cut, often the s split edges)",
+     "status": "proved-general",
+     "lean": [
+      "SFG.pipeline_delayCount",
+      "FnDFG.latchCut_delayCount"
+     ],
+     "example": {
+      "value": "Fig. 3.8: s = 3, |C| = 3, D + 3",
+      "lean": [
+       "FnDFG.fig38_delayCount"
+      ]
+     }
+    },
+    "adders": {
+     "formula": "A unchanged",
+     "status": "proved-general",
+     "lean": [
+      "SFG.pipeline_adderCount"
+     ]
+    },
+    "latency": {
+     "formula": "+k samples",
+     "status": "proved-general",
+     "lean": [
+      "SFG.pipeline_response",
+      "FnDFG.latchCut_response"
+     ]
+    },
+    "critical_path": {
+     "formula": "bound: CP(G′) ≤ CP(G); exact value depends on where the split and cut fall",
+     "status": "proved-general",
+     "lean": [
+      "DFG.latchCut_criticalPath_le"
+     ],
+     "example": {
+      "value": "Fig. 3.8: T_M + T_A = 12 → 6 u.t.",
+      "lean": [
+       "DFG.fig38_cp"
+      ]
+     }
+    },
+    "sample_period": {
+     "formula": "T_s ≥ CP(G′)",
+     "status": "proved-general",
+     "lean": [
+      "DFG.supportsSamplePeriod_iff"
+     ],
+     "example": {
+      "value": "Fig. 3.8: T_s ≥ 6",
+      "lean": [
+       "DFG.fig38_samplePeriod"
+      ]
+     }
+    }
+   },
+   "lean": [
+    "FnDFG.fig38_response",
+    "FnDFG.fig38_delayCount",
+    "DFG.fig38_cp",
+    "GDFG.split_sol",
+    "FnDFG.latchCut_response"
+   ],
+   "book": [
+    {
+     "what": "§3.2.2 fine-grain pipelining",
+     "printed": 69,
+     "pdf": 86
+    },
+    {
+     "what": "bit-level caveat",
+     "printed": 74,
+     "pdf": 91
+    }
+   ],
+   "techniques": [
+    "T013",
+    "T086",
+    "T107"
+   ],
+   "examples": [
+    "Fig. 3.8",
+    "Fig. 3.15 (with parallel processing)"
+   ],
+   "iir": {
+    "verdict": "valid-restricted",
+    "note": "As for cutset pipelining: only outside loops; inside a loop it changes the function (use retiming of existing loop delays, or look-ahead to create them).",
+    "lean": [
+     "SFG.latchCut_iirResponse",
+     "SFG.ffCut_loop_uncut",
+     "SFG.iir1Cut_invalid"
+    ]
+   }
+  },
+  {
+   "id": "parallel",
+   "name": "Parallel (block) processing, SISO → L-parallel MIMO",
+   "onto": "parallel",
+   "status": "proved",
+   "level": [
+    "system",
+    "DFG"
+   ],
+   "parameters": [
+    {
+     "name": "L",
+     "meaning": "block size / level of parallelism, L ≥ 1"
+    }
+   ],
+   "precondition": "L ≥ 1 and the system commutes with an L-sample delay (blocked_timeInvariant_iff): every time-invariant system, linear or nonlinear; a periodically time-varying one only for multiples of its period. Finite hardware needs finite memory (FIR, nonlinear windows) or a recursion (IIR via look-ahead, any DFG via unfolding). Multirate systems: not covered yet.",
+   "preserves": {
+    "function": "exactly, with serial-to-parallel and parallel-to-serial converters",
+    "latency_samples": "converter latency not modelled yet"
+   },
+   "metrics": {
+    "function": {
+     "formula": "same system for every L, iff it commutes with an L-sample delay (block-delay realizable)",
+     "status": "proved-general",
+     "lean": [
+      "blocked_correct",
+      "blocked_timeInvariant_iff"
+     ]
+    },
+    "hardware": {
+     "formula": "L copies of each operator for a finite-memory system (any f)",
+     "status": "construction",
+     "lean": [
+      "blockFM"
+     ]
+    },
+    "multipliers": {
+     "formula": "L·M per clock = M per sample",
+     "status": "construction",
+     "lean": [
+      "blockFIR",
+      "blockMults_per_sample"
+     ],
+     "fir": {
+      "formula": "L·M",
+      "status": "construction",
+      "lean": [
+       "blockMults_per_sample"
+      ]
+     },
+     "example": {
+      "value": "Fig. 3.10: 9",
+      "lean": [
+       "fig310_counts"
+      ]
+     }
+    },
+    "adders": {
+     "formula": "L·(M − 1) per clock = M − 1 per sample",
+     "status": "construction",
+     "lean": [
+      "blockAdds_per_sample"
+     ],
+     "example": {
+      "value": "Fig. 3.10: 6",
+      "lean": [
+       "fig310_counts"
+      ]
+     }
+    },
+    "delays": {
+     "formula": "total block delays Σ_j Σ_i ⌈(j − i)/L⌉ = M(M − 1)/2 for every L; each ≤ ⌈(M − 1)/L⌉",
+     "status": "proved-FIR",
+     "lean": [
+      "blockFIR_totalDelays",
+      "blockDelay_le"
+     ],
+     "example": {
+      "value": "Fig. 3.10: 3 edge delays",
+      "lean": [
+       "fig310_counts",
+       "fig310_blockDelays"
+      ]
+     }
+    },
+    "shared_registers": {
+     "formula": "open (depends on how block delays on one input line are shared)",
+     "status": "open",
+     "example": {
+      "value": "Fig. 3.10: 2"
+     }
+    },
+    "latency": {
+     "formula": "L samples with the switched converters (one block delay: block k is complete only at sample Lk + L − 1)",
+     "status": "proved-general",
+     "lean": [
+      "complete_system",
+      "s2pSwitch_eq",
+      "p2sSwitch_eq"
+     ]
+    },
+    "critical_path": {
+     "formula": "CP unchanged: T_M + (M − 1)·T_A per output phase (eq. 3.6 for M = 3)",
+     "status": "proved-example",
+     "lean": [
+      "fig310_cp"
+     ],
+     "example": {
+      "value": "Fig. 3.10: 14 u.t. = T_M + 2T_A",
+      "lean": [
+       "fig310_cp"
+      ]
+     },
+     "note": "general-M parallel timing model not in Lean yet"
+    },
+    "sample_period": {
+     "formula": "T_s = T_clk / L (eq. 3.7): supported iff T_clk ≤ L·T_s",
+     "status": "proved-general",
+     "lean": [
+      "DFG.EffectiveCriticalPath.supports_iff"
+     ],
+     "example": {
+      "value": "Fig. 3.10: 14 ≤ 3·T_s",
+      "lean": [
+       "fig310_samplePeriod"
+      ]
+     }
+    },
+    "throughput": {
+     "formula": "×L at the same clock",
+     "status": "proved-general",
+     "lean": [
+      "DFG.EffectiveCriticalPath.supports_iff"
+     ],
+     "example": {
+      "value": "T_s = 5 works for L = 3, not L = 1",
+      "lean": [
+       "fig310_throughput"
+      ]
+     }
+    },
+    "power": {
+     "formula": "same sample rate at supply βV₀: P′ = (L·C_total)(βV₀)²(f/L) = β²·P, β from L(βV₀ − V_t)² = β(V₀ − V_t)² (equal C_charge); in general C₂β(V₀ − V_t)² = L·C₁(βV₀ − V_t)²",
+     "status": "proved-general",
+     "lean": [
+      "LowPower.power_parallel",
+      "LowPower.eq323",
+      "LowPower.voltage_equation",
+      "LowPower.parallel_factor",
+      "LowPower.general_factor"
+     ],
+     "example": {
+      "value": "Example 3.4.2 (4-tap, L = 2, C_charge 9 → 10): β ≈ 0.6589, P′ = 43.41 % P",
+      "lean": [
+       "LowPower.ex342_root",
+       "LowPower.ex342_ratio",
+       "LowPower.ex342_is_factor"
+      ]
+     },
+     "note": "first-order CMOS model (3.9)–(3.10)"
+    },
+    "io_bound": {
+     "formula": "T_s = max(CP, T_io)/L is reachable: parallelism divides the I/O bound too",
+     "status": "proved-general",
+     "lean": [
+      "DFG.parallel_io",
+      "DFG.supportsIO_iff"
+     ],
+     "example": {
+      "value": "T_io = 8: Fig. 3.10 (L = 3) reaches T_s = 5",
+      "lean": [
+       "DFG.io_example"
+      ]
+     }
+    },
+    "area": {
+     "formula": "L·A for the plain L-parallel copy of a finite-memory system (L copies of every operator); FFAs reduce it (see fastfir.area)",
+     "status": "construction",
+     "lean": [
+      "blockFM"
+     ],
+     "note": "book p. 255 [269]: 'If the area required by the original circuit is A, then the L-parallel circuit requires an area of L × A'"
+    }
+   },
+   "lean": [
+    "blocked_correct",
+    "blockFIR_correct",
+    "blockFIR_eq_blocked",
+    "fromBlocks_toBlocks",
+    "blockDelay_le",
+    "blockMults_per_sample",
+    "fig310_cp",
+    "fig310_samplePeriod",
+    "fig310_throughput",
+    "blocked_timeInvariant_iff",
+    "blockFM_correct",
+    "blockConv_correct",
+    "blockDelay_polyphase",
+    "inPhase_polyphase",
+    "blockIIR1_correct"
+   ],
+   "book": [
+    {
+     "what": "§3.3.1 SISO → MIMO, eq. 3.5",
+     "printed": 70,
+     "pdf": 87
+    },
+    {
+     "what": "eqs. 3.6–3.7, Fig. 3.10",
+     "printed": 71,
+     "pdf": 88
+    },
+    {
+     "what": "converters, Fig. 3.11–3.13",
+     "printed": 72,
+     "pdf": 89
+    },
+    {
+     "what": "duality with pipelining",
+     "printed": 69,
+     "pdf": 86
+    },
+    {
+     "what": "parallel IIR, eq. 10.51",
+     "printed": 340,
+     "pdf": 353
+    },
+    {
+     "what": "I/O bound, Fig. 3.14",
+     "printed": 71,
+     "pdf": 88
+    },
+    {
+     "what": "parallel processing for low power, eq. 3.23–3.24",
+     "printed": 77,
+     "pdf": 94
+    }
+   ],
+   "techniques": [
+    "T014",
+    "T015",
+    "T060",
+    "T016"
+   ],
+   "examples": [
+    "Fig. 3.10 (L = 3, M = 3)"
+   ],
+   "variants": [
+    {
+     "system": "FIR (finite convolution)",
+     "lean": "blockFIR_correct",
+     "hardware": "L·M multipliers, L·(M−1) adders per clock"
+    },
+    {
+     "system": "any finite-memory system, linear or nonlinear (max, median, Volterra)",
+     "lean": "blockFM_correct",
+     "hardware": "L copies of f"
+    },
+    {
+     "system": "infinite convolution",
+     "lean": "blockConv_correct",
+     "hardware": "unbounded: phase i of block k needs Lk + i + 1 taps; realize as IIR instead"
+    },
+    {
+     "system": "first-order IIR",
+     "lean": "blockIIR1_correct",
+     "hardware": "look-ahead: loop with one block delay and multiplier a^L; L² multiply-adds straightforward (p. 340)"
+    },
+    {
+     "system": "any DFG (loops, nonlinear nodes)",
+     "lean": "unfold_sol",
+     "hardware": "J copies of every node and edge, same total delays"
+    },
+    {
+     "system": "periodically time-varying, period P",
+     "lean": "modulator_block2",
+     "hardware": "only when P divides L"
+    }
+   ],
+   "iir": {
+    "verdict": "valid-restricted",
+    "note": "The FIR block structure (duplicated taps, blockConv) needs a finite impulse response and cannot realize an IIR filter; parallel IIR is obtained by unfolding the loop (valid for any DFG) or by look-ahead (Ch. 10).",
+    "lean": [
+     "SFG.iir1_not_fir",
+     "unfold_sol",
+     "blockIIR1_correct"
+    ]
+   }
+  },
+  {
+   "id": "fastfir",
+   "name": "Fast parallel FIR (FFA): area-efficient L-parallel filter",
+   "onto": "fastfir",
+   "status": "proved",
+   "level": [
+    "system",
+    "SFG"
+   ],
+   "parameters": [
+    {
+     "name": "N",
+     "meaning": "number of taps, N = L·N″"
+    },
+    {
+     "name": "L",
+     "meaning": "block size; 2, 3, any product of FFA block sizes (2ᵃ3ᵇ), or any L with the plain p-parallel step"
+    },
+    {
+     "name": "FFA",
+     "meaning": "bilinear algorithm (A, B, C): M sub-filters, A pre/post adders"
+    }
+   ],
+   "precondition": "The sub-filter operation must be bilinear: linear in the taps and in the input (any FIR/LTI sub-filter). The FFA's tensor identity Σₛ A(s,i)B(s,l)C(j,s,d) must equal the plain p-parallel coefficient (checked by decide). Fails for nonlinear sub-systems (ffa2_nonlinear_fails).",
+   "preserves": {
+    "function": "exactly: output j of block k is y(Lk + j) for every tap sequence and input (with S/P and P/S converters)",
+    "latency_samples": "converter latency not modelled yet"
+   },
+   "lean": [
+    "FastFIR.ffa_correct",
+    "FastFIR.ffa_correct_signal",
+    "FastFIR.plainFFA_valid",
+    "FastFIR.ffa2_valid",
+    "FastFIR.ffa3_valid",
+    "FastFIR.ffa2_correct",
+    "FastFIR.ffa3_correct",
+    "FastFIR.nested_correct",
+    "FastFIR.ffa23_correct",
+    "FastFIR.nested_any",
+    "FastFIR.fig318b",
+    "FastFIR.fig318c",
+    "FastFIR.ffa2_nonlinear_fails"
+   ],
+   "book": [
+    {
+     "what": "Fig. 3.18(b), (c), Example 3.4.3",
+     "printed": 78,
+     "pdf": 95
+    },
+    {
+     "what": "Example 3.4.3 solution",
+     "printed": 80,
+     "pdf": 97
+    },
+    {
+     "what": "§9.2.2 fast FIR algorithms, (2L−1) products",
+     "printed": 260,
+     "pdf": 274
+    },
+    {
+     "what": "2-parallel FFA eq. 9.18, Fig. 9.3",
+     "printed": 261,
+     "pdf": 275
+    },
+    {
+     "what": "3-parallel FFA eq. 9.25",
+     "printed": 263,
+     "pdf": 277
+    },
+    {
+     "what": "cascading FFAs eqs. 9.35–9.36, Example 9.2.1",
+     "printed": 268,
+     "pdf": 282
+    }
+   ],
+   "techniques": [],
+   "examples": [
+    "Fig. 3.18(c) (N = 4, L = 2): 6 multipliers, 7 adders",
+    "Example 9.2.1 (N = 24, L = 6): 72 multipliers, 96 or 98 adders"
+   ],
+   "variants": [
+    {
+     "system": "plain L-parallel (any L)",
+     "lean": "FastFIR.plainFFA_valid",
+     "hardware": "L² sub-filters of N/L taps = L·N multipliers"
+    },
+    {
+     "system": "2-parallel FFA (Fig. 3.18(c), eq. 9.18)",
+     "lean": "FastFIR.ffa2_correct",
+     "hardware": "3 sub-filters of N/2 taps: 1.5N multipliers, 1.5N + 1 adders"
+    },
+    {
+     "system": "3-parallel FFA (eq. 9.25)",
+     "lean": "FastFIR.ffa3_correct",
+     "hardware": "6 sub-filters of N/3 taps: 2N multipliers"
+    },
+    {
+     "system": "L = 2ᵃ3ᵇ, nested FFAs",
+     "lean": "FastFIR.ffa23_correct",
+     "hardware": "3ᵃ·6ᵇ sub-filters of N/L taps"
+    },
+    {
+     "system": "any L, nesting FFAs and plain steps",
+     "lean": "FastFIR.nested_any",
+     "hardware": "Π Mᵢ sub-filters of N/L taps"
+    }
+   ],
+   "metrics": {
+    "multipliers": {
+     "formula": "Π Mᵢ · N/L (nested FFAs); 3ᵃ·6ᵇ·N/L for L = 2ᵃ3ᵇ; L·N for the plain L-parallel filter",
+     "status": "construction",
+     "lean": [
+      "FastFIR.nestMults_append",
+      "FastFIR.ffa23_mults",
+      "FastFIR.plain_mults"
+     ],
+     "example": {
+      "value": "Fig. 3.18(c): 6 (vs 8 for Fig. 3.18(b)); Example 9.2.1: 72",
+      "lean": [
+       "FastFIR.fig318c_counts",
+       "FastFIR.example921"
+      ]
+     }
+    },
+    "adders": {
+     "formula": "Σᵢ Aᵢ·(Π_{j<i} Mⱼ)·(Π_{j>i} Lⱼ) + Π Mᵢ·(N/L − 1) (eq. 9.36); 1.5N + 1 for the 2-FFA; 20 + 9(N/4 − 1) for 2 × 2",
+     "status": "construction",
+     "lean": [
+      "FastFIR.ffa2_counts",
+      "FastFIR.ffa4_counts"
+     ],
+     "example": {
+      "value": "Fig. 3.18(c): 7; Example 9.2.1: 96 (2 × 3) or 98 (3 × 2)",
+      "lean": [
+       "FastFIR.fig318c_counts",
+       "FastFIR.example921"
+      ]
+     },
+     "note": "Aᵢ (4 for the 2-FFA, 10 for the 3-FFA) counts pre/post adders with the book's sharing; tap sums are precomputed"
+    },
+    "lower_bound": {
+     "formula": "≥ 2L − 1 products for one L-point polynomial product (Winograd); reached by Cook–Toom for L = 2 (3) but the integer 3-FFA uses 6 > 5",
+     "status": "book",
+     "lean": [],
+     "note": "literature result quoted on p. 260; not formalized"
+    },
+    "function": {
+     "formula": "y(Lk + j) = output j of block k, all N, all taps, all inputs",
+     "status": "proved-general",
+     "lean": [
+      "FastFIR.ffa_correct",
+      "FastFIR.nested_correct"
+     ]
+    },
+    "power": {
+     "formula": "same model as L-parallel with C_charge and C_total of the FFA structure: a = ρ·C₁/C₂",
+     "status": "proved-general",
+     "lean": [
+      "LowPower.general_factor"
+     ],
+     "example": {
+      "value": "Example 3.4.3 (Fig. 3.18(c), C_charge 9 → 12 C_A, C_total 35 → 55 C_A): a = 1.5, β ∈ (0.74501, 0.74502), P = 43.61 % (book 43.6 %)",
+      "lean": [
+       "FastFIR.ex343_is_factor",
+       "FastFIR.ex343_root",
+       "FastFIR.ex343_ratio"
+      ]
+     }
+    },
+    "area": {
+     "formula": "Area = A_M·mults + A_A·adds + A_R·delays. A 2-FFA stage on top of an inner structure (S sub-filters, Ad adders, block size B; n = N/(2B) taps per sub-filter) is smaller than the plain 2-parallel stage iff 2·B·A_A < S·n·A_M + S·(n − 1)·A_R + Ad·A_A; a 3-FFA stage iff 4·B·A_A < 3S·n·A_M + 3S·(n − 1)·A_R + 3Ad·A_A. Fig. 3.18: (c) < (b) iff A_A < 2·A_M + A_R. For n ≥ 3 the 2-FFA stage always wins (A_M ≥ 1); it can lose when adders cost ≥ 3 multipliers and n = 2.",
+     "status": "proved-general",
+     "lean": [
+      "Area.ffa2_vs_plain2",
+      "Area.ffa3_vs_plain3",
+      "Area.fig318_area",
+      "Area.ffa2_always_for_long_filters",
+      "Area.ffa2_can_lose"
+     ],
+     "example": {
+      "value": "Fig. 3.18, W = 16 (A_M = 256, A_A = A_R = 16): (b) 2224, (c) 1712 (−23 %); 2 × 2 FFA vs plain 4-parallel, N = 16: 10400 vs 18112 (−42.6 %; the book's 'nearly 44 %' counts multipliers only)",
+      "lean": [
+       "Area.fig318_W16",
+       "Area.ffa22_area_W16",
+       "Area.ffa22_book_44"
+      ]
+     },
+     "note": "The book calls Fig. 3.18(c) area-efficient from the multiplier count alone (erratum E14)."
+    }
+   },
+   "pending": "transposed FFA (§9.2.2.3); the negacyclic/cyclic (z = ±1) instance for polynomial modular multiplication (Parhi, Asilomar 2025); Cook–Toom tables with rational coefficients",
+   "iir": {
+    "verdict": "not-applicable",
+    "note": "FFAs implement firF of a finite tap list; a first-order IIR with a ≠ 0 equals no finite FIR (impulse response a^n never ends).",
+    "lean": [
+     "SFG.iir1_not_fir"
+    ]
+   }
+  },
+  {
+   "id": "lookahead",
+   "name": "Look-ahead (parallel / block IIR)",
+   "onto": "lookahead",
+   "status": "partial",
+   "level": [
+    "system (recursive)"
+   ],
+   "parameters": [
+    {
+     "name": "L",
+     "meaning": "block size (or pipelining levels)"
+    }
+   ],
+   "precondition": "linear recursion; proved for first order y(n+1) = a·y(n) + u(n)",
+   "preserves": {
+    "function": "exactly",
+    "latency_samples": 0
+   },
+   "metrics": {
+    "loop": {
+     "formula": "loop multiplier a^L, one block delay",
+     "status": "construction",
+     "lean": [
+      "blockIIR1State"
+     ],
+     "note": "first order only"
+    },
+    "multipliers": {
+     "formula": "straightforward block form: L² multiply-adds (p. 340); incremental block processing fewer",
+     "status": "book"
+    },
+    "latency": {
+     "formula": "0",
+     "status": "proved-general",
+     "lean": [
+      "blockIIR1_correct"
+     ]
+    },
+    "iteration_bound": {
+     "formula": "per sample (T_M + T_A)/L for the first-order loop",
+     "status": "book"
+    },
+    "throughput": {
+     "formula": "×L",
+     "status": "book"
+    }
+   },
+   "lean": [
+    "iir1_lookahead",
+    "blockIIR1_correct"
+   ],
+   "book": [
+    {
+     "what": "§10.5 Example 10.5.1, eq. 10.51",
+     "printed": 340,
+     "pdf": 353
+    }
+   ],
+   "techniques": [],
+   "examples": [
+    "first-order IIR, L = 4 (Fig. 10.14–10.15)"
+   ],
+   "pending": "higher order, scattered look-ahead pipelining, stability, incremental block processing",
+   "iir": {
+    "verdict": "valid",
+    "note": "Designed for IIR: the look-ahead L-parallel first-order IIR equals the original for every L, a and input.",
+    "lean": [
+     "blockIIR1_correct",
+     "iir1_lookahead"
+    ]
+   }
+  },
+  {
+   "id": "cascade",
+   "name": "Reorder cascaded LTI stages",
+   "onto": "cascade",
+   "status": "proved",
+   "level": [
+    "system",
+    "SFG"
+   ],
+   "parameters": [],
+   "precondition": "both stages LTI (every SFG is)",
+   "preserves": {
+    "function": "exactly",
+    "latency_samples": 0
+   },
+   "metrics": {
+    "multipliers": {
+     "formula": "μ(G₁) + μ(G₂), either order",
+     "status": "open",
+     "note": "obvious, but Lean has no combined cascade graph"
+    },
+    "adders": {
+     "formula": "A(G₁) + A(G₂) (+1 adder only if the joint node already had inputs)",
+     "status": "open"
+    },
+    "delays": {
+     "formula": "D(G₁) + D(G₂)",
+     "status": "open"
+    },
+    "latency": {
+     "formula": "0 (same response)",
+     "status": "proved-general",
+     "lean": [
+      "SFG.cascade_comm"
+     ]
+    },
+    "critical_path": {
+     "formula": "open: max(CP(G₁), CP(G₂)) ≤ CP ≤ CP(G₁) + CP(G₂)",
+     "status": "open"
+    }
+   },
+   "lean": [
+    "conv_cascade_comm",
+    "SFG.cascade_comm",
+    "SFG.transpose_cascade"
+   ],
+   "book": [],
+   "techniques": [],
+   "examples": [],
+   "iir": {
+    "verdict": "open",
+    "note": "Cascade commutation is proved for SFGs through their convolution response (FIR semantics); the IIR version (causal SFGs, iirResponse) is not proved yet.",
+    "lean": []
+   }
+  },
+  {
+   "id": "retime",
+   "name": "Retiming (incl. cutset retiming)",
+   "onto": "retime",
+   "status": "proved",
+   "level": [
+    "DFG",
+    "SFG (linear, FIR and IIR)"
+   ],
+   "parameters": [
+    {
+     "name": "r",
+     "meaning": "retiming value per node"
+    }
+   ],
+   "precondition": "feasible: w_r(e) = w(e) + r(V) − r(U) ≥ 0 on every edge (p. 94); r ≥ 0 after adding a constant (Property 4.2.4); for an unchanged I/O behaviour r(input) = r(output) = 0; the retimed graph must stay free of delay-free loops",
+   "preserves": {
+    "function": "exactly when r(input) = r(output) = 0 (SFG.retime_iirResponse_io); with r(input) = 0 the output is delayed by r(output) (SFG.retime_iirResponse)",
+    "latency_samples": "r(output) − r(input)"
+   },
+   "metrics": {
+    "delays": {
+     "formula": "D_r = D + Σ_{edges U→V} (r(V) − r(U)) = D + Σ_V r(V)·(indeg V − outdeg V); per edge w_r(e) = w(e) + r(V) − r(U)",
+     "status": "proved-general",
+     "lean": [
+      "DFG.retime_registers",
+      "rw"
+     ],
+     "example": {
+      "value": "Fig. 4.1: 4 → 5 registers",
+      "lean": [
+       "DFG.fig41_registers"
+      ]
+     }
+    },
+    "path_delays": {
+     "formula": "w_r(p) = w(p) + r(V_k) − r(V_0) (Property 4.2.1)",
+     "status": "proved-general",
+     "lean": [
+      "retime_path_weight"
+     ]
+    },
+    "loop_delays": {
+     "formula": "w_r(c) = w(c) for every cycle (Property 4.2.2)",
+     "status": "proved-general",
+     "lean": [
+      "retime_cycle_weight",
+      "DFG.retime_cycle"
+     ],
+     "example": {
+      "value": "Fig. 4.2: loops keep 2 and 3 delays",
+      "lean": [
+       "DFG.fig41_loops"
+      ]
+     }
+    },
+    "iteration_bound": {
+     "formula": "unchanged: T bounds every loop ratio of G_r iff it does for G (Property 4.2.3)",
+     "status": "proved-general",
+     "lean": [
+      "DFG.retime_loopBound"
+     ]
+    },
+    "critical_path": {
+     "formula": "not determined by r alone (depends on the graph); minimized subject to w_r(e) ≥ 0 (§4.4.2, Leiserson–Saxe)",
+     "status": "book",
+     "example": {
+      "value": "Fig. 4.1: 3 → 2 u.t. with r(2) = 1",
+      "lean": [
+       "DFG.fig41a_criticalPath",
+       "DFG.fig41b_criticalPath"
+      ]
+     }
+    },
+    "multipliers": {
+     "formula": "unchanged (nodes are not touched)",
+     "status": "proved-general",
+     "lean": [
+      "DFG.retime_cycle"
+     ]
+    },
+    "latency": {
+     "formula": "r(output) − r(input) samples (0 when r(input) = r(output) = 0)",
+     "status": "proved-general",
+     "lean": [
+      "SFG.retime_iirResponse",
+      "SFG.retime_iirResponse_io"
+     ]
+    }
+   },
+   "lean": [
+    "SFG.retime_iirResponse",
+    "SFG.retime_iirResponse_io",
+    "SFG.retime_isSol",
+    "SFG.latchCut_eq_retime",
+    "DFG.retime_loopBound",
+    "retime_path_weight",
+    "retime_cycle_weight",
+    "retime_shift"
+   ],
+   "book": [
+    {
+     "what": "definition, eq. 4.1, feasibility",
+     "printed": 93,
+     "pdf": 109
+    },
+    {
+     "what": "Properties 4.2.1–4.2.4",
+     "printed": 94,
+     "pdf": 110
+    },
+    {
+     "what": "Fig. 4.1/4.2: 3 → 2 u.t., 4 → 5 registers",
+     "printed": 92,
+     "pdf": 108
+    },
+    {
+     "what": "cutset retiming; pipelining as a special case",
+     "printed": 97,
+     "pdf": 113
+    }
+   ],
+   "techniques": [
+    "T020",
+    "T021",
+    "T024",
+    "T025"
+   ],
+   "examples": [],
+   "iir": {
+    "verdict": "valid",
+    "note": "Valid for every causal SFG, loops included: the retimed SFG has the behaviour v ↦ z^{-r(v)}·v, so with r = 0 at input and output the output is unchanged (Fig. 4.1, an IIR filter). Loop delays are only moved, never added: retiming cannot beat the iteration bound either.",
+    "lean": [
+     "SFG.retime_iirResponse_io",
+     "SFG.retime_isSol",
+     "DFG.retime_loopBound",
+     "SFG.fig41_same"
+    ]
+   }
+  },
+  {
+   "id": "unfold",
+   "name": "Unfolding (J-unfolding)",
+   "onto": "unfold",
+   "status": "proved",
+   "level": [
+    "DFG (general: loops, any delays, nonlinear nodes)"
+   ],
+   "parameters": [
+    {
+     "name": "J",
+     "meaning": "unfolding factor"
+    }
+   ],
+   "precondition": "J ≥ 1; node functions time-invariant (no time index); single-rate",
+   "preserves": {
+    "function": "exactly: behaviours correspond one-to-one (unfold_sol, fold_sol); determinate stays determinate",
+    "latency_samples": 0
+   },
+   "metrics": {
+    "nodes": {
+     "formula": "J·V",
+     "status": "construction",
+     "lean": [
+      "GDFG.unfold"
+     ]
+    },
+    "edges": {
+     "formula": "J·E",
+     "status": "proved-general",
+     "lean": [
+      "GDFG.unfold_edgeCount",
+      "unfold_ins_length"
+     ]
+    },
+    "delays": {
+     "formula": "D(G_J) = D(G) (Property 5.3.1)",
+     "status": "proved-general",
+     "lean": [
+      "GDFG.unfold_delayCount",
+      "unfold_delays"
+     ]
+    },
+    "latency": {
+     "formula": "0 (behaviours correspond one-to-one)",
+     "status": "proved-general",
+     "lean": [
+      "unfold_sol",
+      "fold_sol"
+     ]
+    },
+    "critical_path": {
+     "formula": "a path with ≥ J delays cannot be critical (Property 5.4.1); CP(G_J) ≥ CP(G)",
+     "status": "book"
+    },
+    "iteration_bound": {
+     "formula": "T∞(G_J) = J·T∞(G) (Property 5.3.3)",
+     "status": "book"
+    },
+    "throughput": {
+     "formula": "J samples per clock",
+     "status": "construction",
+     "lean": [
+      "GDFG.unfold"
+     ]
+    }
+   },
+   "lean": [
+    "GDFG.unfold",
+    "unfold_sol",
+    "fold_sol",
+    "unfold_determinate",
+    "unfold_edge_book",
+    "unfold_delays",
+    "unfold_ins_length",
+    "GDFG.unfold_edgeCount",
+    "GDFG.unfold_delayCount"
+   ],
+   "book": [
+    {
+     "what": "unfolding algorithm",
+     "printed": 121,
+     "pdf": 137
+    },
+    {
+     "what": "Property 5.3.1 delays preserved",
+     "printed": 124,
+     "pdf": 140
+    }
+   ],
+   "techniques": [
+    "T026",
+    "T029",
+    "T030"
+   ],
+   "examples": [],
+   "iir": {
+    "verdict": "valid",
+    "note": "Valid for any DFG with loops, nonlinear included: behaviours correspond one-to-one; the loops are unfolded, not removed.",
+    "lean": [
+     "unfold_sol",
+     "fold_sol",
+     "unfold_determinate"
+    ]
+   }
+  }
+ ],
+ "parameters": {
+  "V": "number of nodes",
+  "E": "number of edges / branches",
+  "D": "total delays Σ_e w(e) (registers if not shared)",
+  "R": "shared registers Σ_v max outgoing w (Fig. 4.11)",
+  "μ": "multipliers (non-unit gains)",
+  "A": "two-input adders Σ_v max(indeg − 1, 0)",
+  "src, snk": "number of source / sink nodes",
+  "C": "cutset: edges with exactly one end in S; |C| its size",
+  "k": "pipelining levels",
+  "L": "block size (parallelism)",
+  "J": "unfolding factor",
+  "M": "FIR taps",
+  "T_M, T_A": "multiplier / adder time",
+  "T_v": "time of node v",
+  "CP(G)": "critical path",
+  "T∞": "iteration bound",
+  "T_clk": "clock period",
+  "T_s": "sample period",
+  "β": "supply-voltage scaling factor (0 < β < 1, βV₀ > V_t)",
+  "T_io": "I/O time: output pad + wire + input pad (Fig. 3.14)",
+  "P": "dynamic power C_total·V₀²·f"
+ },
+ "status_levels": {
+  "proved-general": "Lean theorem for every graph meeting the precondition",
+  "proved-FIR": "Lean theorem for every M-tap FIR, not for general graphs",
+  "proved-example": "Lean theorem for one book figure only; the general formula is open",
+  "construction": "follows from how the Lean structure is defined (counted from the definition, no separate theorem)",
+  "book": "stated in the book; not in Lean",
+  "tested": "Python analyzer / random tests; not in Lean",
+  "open": "not established"
+ }
+}

@@ -1,0 +1,2998 @@
+{
+  "about": "Ontology of the formalized DSP concepts. status: proved = Lean theorem without sorry; checked = verified by native_decide on concrete instances, general proof open; defined = Lean definition only; planned = not in Lean yet.",
+  "kinds": {
+    "primitive": "SFG / block-diagram building block",
+    "property": "system property",
+    "system": "DSP algorithm / system class",
+    "representation": "Representations: block diagram, SFG, DFG (Parhi §1.4)",
+    "structure": "Concrete structures: one specific graph of one algorithm (e.g. FIR direct form)",
+    "figure": "figure in the book",
+    "transformation": "Structure-to-structure transformations (DSE catalogue: transformations.json)",
+    "metric": "performance measure (Parhi §1.4, Ch. 2–5)"
+  },
+  "nodes": [
+    {
+      "id": "signal",
+      "label": "Discrete-time signal",
+      "kind": "primitive",
+      "lean": "DSP.Signal",
+      "status": "defined",
+      "book": "§1.2",
+      "definition": "A discrete-time signal x(n), n = 0, 1, 2, …; samples before n = 0 are zero (causal signals).",
+      "aliases": [
+        "sequence",
+        "sample"
+      ]
+    },
+    {
+      "id": "delay",
+      "label": "Unit delay z⁻¹ (register)",
+      "kind": "primitive",
+      "lean": "DSP.unitDelay",
+      "status": "proved",
+      "book": "§1.4.1",
+      "facts": [
+        "delay_delay: z⁻ᵃz⁻ᵇ = z⁻⁽ᵃ⁺ᵇ⁾",
+        "unitDelay_iterate: d unit delays = z⁻ᵈ",
+        "unitDelay_LTI",
+        "delay_causal",
+        "notation: z⁻¹ or D are the same unit-delay element (§1.4.1, printed p. 33: \"denoted as z⁻¹ (or D)\")"
+      ],
+      "definition": "The unit delay z⁻¹ outputs its input one sample later: (z⁻¹x)(n) = x(n − 1). In hardware it is a register. The book writes it as z⁻¹ or D (§1.4.1, p. 33 [50]).",
+      "aliases": [
+        "z^-1",
+        "D",
+        "register",
+        "memory element"
+      ]
+    },
+    {
+      "id": "mult",
+      "label": "Constant multiplier c·",
+      "kind": "primitive",
+      "lean": "DSP.gain",
+      "status": "proved",
+      "book": "§1.4.1",
+      "facts": [
+        "gain_linear",
+        "gain_timeInvariant",
+        "gain_causal",
+        "gain_gain: a·(b·x) = (ab)·x",
+        "gain_delay_comm"
+      ],
+      "definition": "A constant multiplier scales its input by a fixed coefficient c: y(n) = c·x(n). In an SFG it is an edge, not a node: a 'constant gain multiplier (the output of the edge is a constant multiple of the input signal)', with transmittance c (§1.4.2, p. 35 [52]). In a DFG it is a node with execution time T_M (p. 36 [53]).",
+      "aliases": [
+        "gain",
+        "coefficient",
+        "multiplication"
+      ]
+    },
+    {
+      "id": "adder",
+      "label": "Adder +",
+      "kind": "primitive",
+      "lean": "DSP.adder",
+      "status": "proved",
+      "book": "§1.4.1",
+      "facts": [
+        "adder_comm",
+        "adder_assoc",
+        "adder_zero",
+        "adder_delay",
+        "gain_adder"
+      ],
+      "definition": "An adder outputs the sum of its inputs: y(n) = x₁(n) + x₂(n). In an SFG it is a node with several incoming edges, the node signal being the sum of the edge outputs (p. 35 [52]); a node with k incoming edges is k − 1 two-input adders. In a DFG it is a node with execution time T_A.",
+      "aliases": [
+        "sum",
+        "accumulator",
+        "addition"
+      ]
+    },
+    {
+      "id": "linear",
+      "label": "Linear (vs nonlinear)",
+      "kind": "property",
+      "lean": "DSP.Linear",
+      "status": "defined",
+      "facts": [
+        "independent of the rate class: four_classes (Lean, proved)",
+        "a DFG is linear when every node scales the sum of its inputs by a constant (FnDFG.IsLinearWith); only then is transposition valid"
+      ],
+      "definition": "A system S is linear if superposition holds: S(x + y) = S(x) + S(y) and S(c·x) = c·S(x). A system for which this fails is nonlinear. The book uses the term without a formal definition (§1.2.1, p. 3 [20]); this is the standard one.",
+      "aliases": [
+        "nonlinear",
+        "superposition",
+        "linearity"
+      ]
+    },
+    {
+      "id": "ti",
+      "label": "Time invariant",
+      "kind": "property",
+      "lean": "DSP.TimeInvariant",
+      "status": "defined",
+      "definition": "A system is time-invariant (shift-invariant) if delaying the input by d samples delays the output by d samples: S(z⁻ᵈx) = z⁻ᵈS(x). Decimators and expanders are not.",
+      "aliases": [
+        "shift invariant",
+        "time varying",
+        "time-varying"
+      ]
+    },
+    {
+      "id": "causal",
+      "label": "Causal",
+      "kind": "property",
+      "lean": "DSP.Causal",
+      "status": "defined",
+      "book": "§1.2.1",
+      "definition": "A system is causal if the output at time n depends only on inputs at times k ≤ n (§1.2.1, p. 4 [21]).",
+      "aliases": [
+        "causality"
+      ]
+    },
+    {
+      "id": "lti",
+      "label": "LTI system",
+      "kind": "property",
+      "lean": "DSP.LTI",
+      "status": "defined",
+      "book": "§1.2.1",
+      "facts": [
+        "Linear.comp, TimeInvariant.comp, Causal.comp: closed under cascade",
+        "Linear.parallel, …: closed under parallel connection"
+      ],
+      "definition": "A linear time-invariant (LTI) system: linear and time-invariant. LTI systems are completely characterized by their unit-sample response h(n) and are exactly the convolution systems (§1.2.1, p. 3 [20]).",
+      "aliases": [
+        "linear time-invariant",
+        "LTI"
+      ]
+    },
+    {
+      "id": "dsp",
+      "label": "DSP algorithm",
+      "kind": "system",
+      "status": "planned",
+      "book": "§1.2",
+      "definition": "A DSP algorithm: a computation on discrete-time signals, typically non-terminating, executing the same iteration for every sample (§1.2, §1.4 p. 31 [48]).",
+      "aliases": [
+        "algorithm",
+        "iteration"
+      ]
+    },
+    {
+      "id": "conv",
+      "label": "Convolution y = h ∗ x",
+      "kind": "system",
+      "lean": "DSP.conv",
+      "status": "proved",
+      "book": "§1.2.1 eq. 1.1",
+      "facts": [
+        "conv_LTI",
+        "conv_causal",
+        "conv_impulse: h ∗ δ = h",
+        "conv_realizable_by_SFG: for every finite-duration h there is an SFG with response h ∗ x (direct form, Fig. 1.22a)",
+        "conv_realizable_by_transposedSFG: likewise with the transposed / data-broadcast form (Fig. 1.22b)",
+        "conv_realizable_by_DFG: likewise with a DFG, Fig. 1.24(a) (Lean, proved)",
+        "infinite h (IIR, rational H(z)) as an SFG with feedback: open",
+        "conv_comm: h ∗ x = x ∗ h (Lean, proved)",
+        "conv_cascade_comm: convolution systems in cascade commute (Lean, proved)"
+      ],
+      "definition": "Convolution y(n) = Σₖ h(k)·x(n − k), eq. (1.1). It describes every LTI system; h is its unit-sample (impulse) response (§1.2.1, p. 3 [20]).",
+      "aliases": [
+        "convolution",
+        "impulse response",
+        "unit-sample response"
+      ]
+    },
+    {
+      "id": "fir",
+      "label": "FIR filter (M-tap)",
+      "kind": "system",
+      "lean": "DSP.firSpec",
+      "status": "proved",
+      "book": "§1.2.3 eq. 1.7",
+      "facts": [
+        "firSpec_eq_conv: FIR = convolution with b",
+        "firSpec_LTI",
+        "firSpec_causal",
+        "firSpec_impulse"
+      ],
+      "definition": "An M-tap finite impulse response filter: y(n) = Σ_{k=0}^{M−1} b(k)·x(n − k), eq. (1.7). It is a nonrecursive computation; h(k) = b(k) for 0 ≤ k < M and 0 otherwise (§1.2.3, p. 5 [22]).",
+      "aliases": [
+        "FIR filter",
+        "nonrecursive",
+        "tap"
+      ]
+    },
+    {
+      "id": "iir",
+      "label": "IIR filter",
+      "kind": "system",
+      "status": "proved",
+      "book": "§1.2.3 eq. 1.6",
+      "definition": "An infinite impulse response filter: the difference equation (1.6) with at least one feedback coefficient aₖ ≠ 0, a recursive computation with an infinite-duration h(n) (§1.2.3, p. 5 [22]).",
+      "aliases": [
+        "IIR filter",
+        "recursive",
+        "feedback"
+      ],
+      "lean": "DSP.SFG.iirSig, DSP.SFG.iirResponse, DSP.SFG.sol_unique",
+      "facts": [
+        "Causal g rank (no delay-free loop) ⇒ iirSig is the unique solution of the node equations (iirSig_isSol, sol_unique)",
+        "equals the FIR semantics on acyclic SFGs (acyclic_response)",
+        "transposition valid (transpose_iirResponse); FF-cutset pipelining valid but never cuts a loop (latchCut_iirResponse, ffCut_loop_uncut)",
+        "latches inside a loop change the function (iir1Cut_invalid); no FIR equals a first-order IIR (iir1_not_fir)"
+      ]
+    },
+    {
+      "id": "corr",
+      "label": "Correlation",
+      "kind": "system",
+      "status": "planned",
+      "book": "§1.2.2 eq. 1.2–1.3",
+      "definition": "Correlation of two sequences, y(n) = Σₖ a(k)·x(n + k), eq. (1.2); it can be written as a convolution (§1.2.2, p. 4 [21]).",
+      "aliases": [
+        "correlation"
+      ]
+    },
+    {
+      "id": "bd",
+      "label": "Block diagram",
+      "kind": "representation",
+      "status": "planned",
+      "book": "§1.4.1, printed p. 33–35",
+      "technique": "T001",
+      "pdf_page": 50,
+      "facts": [
+        "functional blocks (adders, multipliers, delays z⁻¹ or D) joined by directed edges; closest to hardware (printed p. 37)",
+        "Fig. 1.20 direct form and Fig. 1.21 data-broadcast form of the 3-tap FIR filter"
+      ],
+      "definition": "A block diagram: functional blocks (adders, multipliers, delays) connected by directed edges that carry data; the representation closest to hardware (§1.4.1, p. 33–35 [50–52]).",
+      "aliases": [
+        "block diagram"
+      ],
+      "overview": "<p>Functional blocks (adders, multipliers, delays) joined by edges that carry data; \"the block diagram description is closer to actual hardware architectures\" (printed <a href=\"#page/54\">p. 37</a>). Fig. 1.20 is the direct-form and Fig. 1.21 the data-broadcast form of the 3-tap FIR filter. Each block diagram maps to a <a href=\"#lean/c-dfg\">DFG</a> (Fig. 1.24) and, when linear, to an <a href=\"#lean/c-sfg\">SFG</a> (Fig. 1.22). Not formalized in Lean separately.</p>"
+    },
+    {
+      "id": "sfg",
+      "label": "Signal-flow graph",
+      "kind": "representation",
+      "lean": "DSP.SFG",
+      "status": "proved",
+      "book": "§1.4.2, printed p. 34–35",
+      "technique": "T001",
+      "facts": [
+        "nodes are signals; a node with several incoming edges sums them (an adder); a node with several outgoing edges is a fan-out (pick-off) point (printed p. 35)",
+        "a multiplier is not a node: it is an edge, a 'constant gain multiplier (the output of the edge is a constant multiple of the input signal)' (printed p. 35); its transmittance is the coefficient, e.g. h(k) in the FIR; a delay edge has transmittance z⁻¹",
+        "edges are linear transformations: constant gains or delays, written as transmittance c·z⁻ᵈ (printed p. 34–35)",
+        "only for linear networks; cannot describe multirate systems (printed p. 35)",
+        "conv_realizable_by_SFG: every finite-duration convolution is an SFG (Lean, proved)",
+        "transpose_response: every SISO SFG (source input, sink output) has the same response as its transpose (Lean, proved)",
+        "nodeSignal_eq_walks: a node signal is the sum over walks from the input of gain product × delayed input (Lean, proved)",
+        "response_eq_conv: every SFG computes the convolution of the input with its impulse response, so it is LTI (Lean, proved)"
+      ],
+      "pdf_page": 51,
+      "definition": "A signal-flow graph: nodes are signals, a node with several incoming edges sums them (an adder), and each edge is a linear transformation: a constant-gain multiplier or a delay, written as transmittance c·z⁻ᵈ. So multipliers and delays are edges, not nodes. Only for linear single-rate networks (§1.4.2, p. 34–35 [51–52]).",
+      "aliases": [
+        "signal flow graph",
+        "SFG"
+      ],
+      "overview": "<h4>What an SFG is (book)</h4>\n<p>Nodes are signals and edges are linear transformations, a constant gain or a delay, written as the transmittance c·z⁻ᵈ. \"Adders and multipliers can be described by a node with multiple incoming edges and one outgoing edge\"; a source node injects the input and a sink node collects the output (§1.4.2, printed <a href=\"#page/51\">p. 34</a>–<a href=\"#page/52\">35</a>). SFGs describe linear single-rate networks only. Delays are written z⁻¹ (a DFG writes D).</p>\n<p>Main results in Lean: every SFG computes a convolution (<code>response_eq_conv</code>), transposition keeps the algorithm for every SISO SFG (<a href=\"#lean/transpose-thm\">X1</a>), and what it does to the metrics (<a href=\"#lean/transpose-metrics\">F9</a>). Compare with the <a href=\"#lean/c-dfg\">data-flow graph</a>, which also allows nonlinear and multirate nodes.</p>"
+    },
+    {
+      "id": "dfg",
+      "label": "Data-flow graph",
+      "kind": "representation",
+      "status": "proved",
+      "book": "§1.4.3, printed p. 36–38",
+      "technique": "T001",
+      "pdf_page": 53,
+      "facts": [
+        "nodes are computations with execution times in u.t.; edges are data paths carrying a nonnegative number of delays (printed p. 36)",
+        "edges are intra-iteration (0 delays) or inter-iteration (≥1 delay) precedence constraints (printed p. 37)",
+        "describes linear and nonlinear, single-rate and multirate systems (printed p. 37)",
+        "DFGs of one algorithm are obtained from each other through high-level transformations (printed p. 37), such as retiming (Ch. 4) and unfolding (Ch. 5)",
+        "Fig. 1.24(a)/(b): DFGs of the direct and transposed 3-tap FIR, from Figs. 1.20/1.21 (printed p. 38)",
+        "OpDFG.eval: executable data-driven semantics, nodes = input / add / multiply, edges delay by w samples (Lean)",
+        "conv_realizable_by_DFG: every finite-duration convolution is realized by a DFG (Lean, proved)",
+        "linear vs nonlinear is a property of a DFG (FnDFG.IsLinearWith), not a separate type; a linear DFG is an SFG (toSFG_response, Lean, proved)"
+      ],
+      "definition": "A data-flow graph: nodes are computations with execution times, edges are data paths with a nonnegative number of delays; each edge is a precedence constraint. Describes linear and nonlinear, single-rate and multirate systems (§1.4.3, p. 36–37 [53–54]).",
+      "aliases": [
+        "data flow graph",
+        "DFG",
+        "SDFG"
+      ],
+      "lean": "DSP.DFG, DSP.OpDFG, DSP.FnDFG",
+      "overview": "<h4>What a DFG is (book)</h4>\n<blockquote>\"In data-flow graph (DFG) representations, the nodes represent computations (or functions or subtasks) and the directed edges represent data paths (communications between nodes) and each edge has a nonnegative number of delays associated with it. … Associated with each node is its execution time in terms of normalized time units (u.t.)\" (§1.4.3, printed <a href=\"#page/53\">p. 36</a>)</blockquote>\n<table class=\"mtab\">\n<tr><th>Part</th><th>Meaning</th><th>Notation</th></tr>\n<tr><td>Node</td><td>One computation (addition, multiplication, or any function or subtask, also nonlinear), with an execution time t(v) in u.t.</td><td>circle with its name and time, e.g. A (2)</td></tr>\n<tr><td>Edge U → V</td><td>A data path: the result of U is an input of V</td><td>arrow</td></tr>\n<tr><td>Edge delay w(e) ≥ 0</td><td>The data arrives w iterations later. These are the registers.</td><td>D, 2D, … on the edge (an SFG writes z⁻¹)</td></tr>\n</table>\n<h4>How it executes: the data-driven property</h4>\n<p>\"Any node can fire (perform its computation) whenever all the input data are available. … a node with multiple input edges can only fire after all its precedent nodes have fired\" (<a href=\"#page/54\">p. 37</a>). So every edge is a <a href=\"#lean/c-prec\">precedence constraint</a>: with w delays, iteration k of U must finish before iteration k + w of V. It is <a href=\"#lean/c-intra\">intra-iteration</a> when w = 0 and <a href=\"#lean/c-inter\">inter-iteration</a> when w ≥ 1.</p>\n<h4>Example: Fig. 1.23(b), y(n) = a·y(n−1) + x(n)</h4>\n<p>Node A = addition (2 u.t.), node B = multiplication by a (4 u.t.). Edge A → B carries one delay D (inter-iteration), edge B → A carries none (intra-iteration). The iteration period is 6 u.t. (<a href=\"#page/53\">p. 36</a>), which is also the <a href=\"#lean/c-m_tinf\">iteration bound</a>: loop time 6 over 1 delay. Try it in the <a href=\"#lean/graph-metrics\">Graph analyzer</a> (example \"Fig. 1.23\").</p>\n<h4>What it can describe, and how it relates to SFGs and block diagrams</h4>\n<ul>\n<li>\"DFGs, as well as block diagrams, can be used to describe both linear single-rate and nonlinear multirate DSP systems\" (<a href=\"#page/54\">p. 37</a>). All four combinations exist, proved in Lean: see <a href=\"#lean/classes\">F6</a>.</li>\n<li>An <a href=\"#lean/c-sfg\">SFG</a> only describes linear single-rate systems. A DFG whose nodes are all linear (adders and constant multipliers) is a <a href=\"#lean/c-lin_dfg\">linear DFG</a>, and each linear DFG is an SFG (<code>toSFG_response</code>, proved). Linear is a property of a DFG, not a separate type.</li>\n<li>A <a href=\"#lean/c-bd\">block diagram</a> is closer to hardware; \"the DFG … describes the data flow among subtasks\" (<a href=\"#page/54\">p. 37</a>). Fig. 1.24(a) is the DFG of the direct-form block diagram Fig. 1.20, and Fig. 1.24(b) that of the data-broadcast form Fig. 1.21 (<a href=\"#page/55\">p. 38</a>).</li>\n<li>A DFG is a <i>kind of representation</i>. A specific DFG, such as Fig. 1.24(a), is a <i>concrete structure</i> (see <a href=\"#lean/c-fig124a\">Fig. 1.24(a)</a>): one graph realizing one <a href=\"#lean/c-algorithm\">algorithm</a>.</li>\n</ul>\n<h4>What is measured on it and done with it</h4>\n<p>Metrics: <a href=\"#lean/c-m_ops\">operation count</a>, <a href=\"#lean/c-m_delays\">delays</a>, <a href=\"#lean/c-m_cp\">critical path</a> (needs node times), <a href=\"#lean/c-m_tinf\">iteration bound</a> (loops). Transformations: \"various DFGs derived for one algorithm can be obtained from each other through high-level transformations\" (<a href=\"#page/54\">p. 37</a>): <a href=\"#lean/c-retime\">retiming</a>, <a href=\"#lean/c-unfold\">unfolding</a>, <a href=\"#lean/c-pipeline\">pipelining</a>. Transposition works on the SFG of a linear DFG only (<a href=\"#lean/transpose-thm\">X1</a>).</p>\n<h4>In Lean</h4>\n<p><code>DSP.DFG</code>: nodes 0…n−1 with execution times, edges with delays (timing and precedence; <a href=\"#lean/dfg-prec\">F5</a>). <code>DSP.OpDFG</code>: adds what each node computes (input, add, multiply) and an executable data-driven semantics (<code>OpDFG.eval</code>; <a href=\"#lean/fir-dfg\">1.1.3</a>). <code>DSP.FnDFG</code>: any node function, including nonlinear ones, with the <code>IsLinearWith</code> property (<a href=\"#lean/transpose-thm\">X1</a>).</p>"
+    },
+    {
+      "id": "transpose",
+      "label": "SFG transposition",
+      "kind": "transformation",
+      "lean": "DSP.SFG.transpose, DSP.SFG.transpose_response",
+      "status": "proved",
+      "book": "§1.4.2, printed p. 35",
+      "technique": "T002",
+      "facts": [
+        "defined on SISO SFGs: reverse every edge, exchange input and output, keep gains and delays (printed p. 35)",
+        "transpose_response: same response for EVERY SISO SFG whose input is a source and output is a sink (Lean, proved; the book states it without proof, p. 35)",
+        "transpose_same_system: the transposed SFG realizes the same algorithm",
+        "TransposePair.symm: g, h transposes of each other is a symmetric relation (Lean, proved)",
+        "metrics: multipliers and delays kept exactly (proved); adders change by #sinks − #sources (proved, 0 for trim SFGs); shared registers, critical path, iteration bound and data rate can change (bounded)",
+        "transpose_cascade: the transpose of a cascade G1 → G2 is G2ᵀ → G1ᵀ and computes the same (Lean, proved)",
+        "firTransposedSFG_correct': the FIR transposed form is an instance",
+        "linear_transpose: a linear DFG is transposed through its SFG (Lean, proved)",
+        "transpose_not_preserved_nonlinear: fails for nonlinear DFGs (2x² vs 4x²)",
+        "transpose_transpose (involution)",
+        "delayCount_transpose",
+        "multiplierCount_transpose",
+        "MIMO transposition (symmetric transfer matrices, Ch. 9): not formalized",
+        "bcastFIR_criticalPath: the transposed (data-broadcast) FIR has critical path T_M + T_A for every M ≥ 2, the direct form T_M + (M − 1)T_A (fig31_criticalPath), so transposition shortens it by (M − 2)·T_A (Lean, proved)"
+      ],
+      "pdf_page": 52,
+      "definition": "Transposition (flow-graph reversal): reverse every edge of a single-input single-output SFG and exchange input and output, keeping gains and delays. 'The resulting SFG maintains the same system functionality' (§1.4.2, p. 35 [52]; §3.2.1, p. 68 [85]). Proved in Lean for every SISO SFG with a source input and a sink output; not valid for nonlinear DFGs.",
+      "aliases": [
+        "Mason",
+        "flow graph reversal",
+        "path sum",
+        "transpose theorem",
+        "transposed form",
+        "transposition",
+        "transposition theorem"
+      ],
+      "techniques": [
+        "T002",
+        "T012",
+        "T064",
+        "T162"
+      ]
+    },
+    {
+      "id": "direct",
+      "label": "Direct-form FIR SFG",
+      "kind": "structure",
+      "lean": "DSP.firDirectSFG",
+      "status": "proved",
+      "book": "Fig. 1.22(a)",
+      "facts": [
+        "firDirectSFG_correct: for every M ≥ 1 and input x, response = firSpec b x",
+        "firDirect_tap: tap node t_k carries x(n−k)",
+        "firDirect_acc: adder node a_k carries Σ_{i≤k} b(i)x(n−i)"
+      ],
+      "definition": "The direct-form FIR SFG of Fig. 1.22(a): a delay line feeding M multipliers whose products are summed by an adder chain.",
+      "aliases": [
+        "direct form",
+        "tapped delay line"
+      ]
+    },
+    {
+      "id": "transposed",
+      "label": "Transposed (data-broadcast) FIR SFG",
+      "kind": "structure",
+      "lean": "DSP.firTransposedSFG",
+      "status": "proved",
+      "book": "Fig. 1.22(b)",
+      "technique": "T012",
+      "facts": [
+        "firTransposedSFG_correct: for every M ≥ 1 and input x, response = firSpec b x",
+        "firTransposed_bcast: every multiplier input carries x(n) (data broadcast)",
+        "firTransposed_tail: delay-line node t_k carries Σ_i b(k+i)x(n−i)",
+        "firTransposedSFG_correct': follows from the general transposition theorem (Lean, proved)"
+      ],
+      "definition": "The transposed FIR SFG of Fig. 1.22(b), the data-broadcast structure of Fig. 1.21: the input is broadcast to all multipliers and the products are accumulated through the delay line. Its critical path is T_M + T_A (p. 69 [86]).",
+      "aliases": [
+        "data broadcast",
+        "transposed form"
+      ]
+    },
+    {
+      "id": "fig120",
+      "label": "Fig. 1.20 direct-form block diagram",
+      "kind": "figure",
+      "status": "planned",
+      "book": "Fig. 1.20",
+      "pdf_page": 51,
+      "definition": "Fig. 1.20: block diagram of the direct-form 3-tap FIR filter (p. 34 [51])."
+    },
+    {
+      "id": "fig121",
+      "label": "Fig. 1.21 data-broadcast block diagram",
+      "kind": "figure",
+      "status": "planned",
+      "book": "Fig. 1.21",
+      "pdf_page": 52,
+      "definition": "Fig. 1.21: block diagram of the 3-tap data-broadcast FIR filter (p. 35 [52])."
+    },
+    {
+      "id": "fig124a",
+      "label": "Fig. 1.24(a) DFG, direct-form FIR",
+      "kind": "figure",
+      "status": "proved",
+      "book": "Fig. 1.24(a), printed p. 38",
+      "pdf_page": 55,
+      "definition": "Fig. 1.24(a): DFG of the direct-form 3-tap FIR filter, obtained from Fig. 1.20 (p. 38 [55]).",
+      "lean": "DSP.firDFG",
+      "facts": [
+        "firDFG_correct: the DFG computes the FIR difference equation for every M ≥ 1 and input (Lean, proved)",
+        "firDFG_mul: multiplier node m_k carries b(k)·x(n − k)",
+        "firDFG_acc: adder node A_k carries Σ_{i≤k} b(i)x(n − i)",
+        "the delay line is carried by edge delays x → m_k with k delays"
+      ]
+    },
+    {
+      "id": "fig124b",
+      "label": "Fig. 1.24(b) DFG, transposed FIR",
+      "kind": "figure",
+      "status": "planned",
+      "book": "Fig. 1.24(b), printed p. 38",
+      "pdf_page": 55,
+      "definition": "Fig. 1.24(b): DFG of the transposed 3-tap FIR filter, obtained from Fig. 1.21 (p. 38 [55])."
+    },
+    {
+      "id": "retime",
+      "label": "Retiming",
+      "kind": "transformation",
+      "status": "proved",
+      "book": "§4.2 eq. 4.1, printed p. 93",
+      "pdf_page": 109,
+      "technique": "T020",
+      "facts": [
+        "eq. 4.1 w_r(e) = w(e) + r(V) − r(U) (rw); feasible iff all w_r(e) ≥ 0",
+        "Property 4.2.1 retime_path_weight, 4.2.2 retime_cycle_weight, 4.2.3 DFG.retime_loopBound, 4.2.4 retime_shift (proved)",
+        "function: SFG.retime_isSol, retime_iirResponse (output delayed by r(out) − 0), retime_iirResponse_io (identical when r(in) = r(out) = 0), for IIR SFGs",
+        "pipelining = retiming with r = 1 outside a feed-forward cut (SFG.latchCut_eq_retime, p. 99)",
+        "Fig. 4.1: critical path 3 → 2 u.t., registers 4 → 5, same output (DFG.fig41a/b_criticalPath, fig41_registers, SFG.fig41_same)",
+        "registers D_r = D + Σ_e (r(V) − r(U)) (DFG.retime_registers)"
+      ],
+      "definition": "Retiming moves delays in a DFG: with an integer r(V) per node, w_r(e) = w(e) + r(V) − r(U) for each edge U → V, eq. (4.1). It is legal if all w_r(e) ≥ 0; it keeps the delays of every loop and the iteration bound (§4.2, p. 93–95 [109–111]).",
+      "aliases": [
+        "retiming"
+      ],
+      "techniques": [
+        "T020",
+        "T021",
+        "T024",
+        "T025"
+      ],
+      "lean": "DSP.DFG.retime, DSP.SFG.retime, DSP.SFG.retime_iirResponse"
+    },
+    {
+      "id": "unfold",
+      "label": "Unfolding",
+      "kind": "transformation",
+      "status": "proved",
+      "book": "§5.2, printed p. 121",
+      "pdf_page": 137,
+      "technique": "T026",
+      "facts": [
+        "unfold_sol: every behaviour of a DFG, read in blocks of J, is a behaviour of the J-unfolded DFG, for any DFG with loops and nonlinear nodes (Lean, proved)",
+        "fold_sol: every behaviour of the unfolded DFG, read serially, is a behaviour of the original (Lean, proved)",
+        "unfold_determinate: if the DFG has one behaviour per input, so does its unfolding, and it computes the same signals (Lean, proved)",
+        "unfold_edge_book: the Lean edge rule is the book's U_i → V_{(i+w)%J} with ⌊(i+w)/J⌋ delays (Lean, proved)",
+        "unfold_delays: Property 5.3.1, unfolding preserves the number of delays: the J copies of an edge with w delays carry w delays (Lean, proved)",
+        "unfold_edgeCount, unfold_delayCount: over V nodes the unfolded DFG has J·E edges and the same total delays D (Lean, proved)",
+        "unfold_ins_length: J copies of each node and edge (Lean, proved)",
+        "pending: Property 5.3.3 iteration bound J·T∞ and Property 5.4.1 critical path (book p. 126–127)"
+      ],
+      "definition": "J-unfolding: each node U becomes J copies U₀…U_{J−1}; each edge U → V with w delays becomes edges U_i → V_{(i+w) mod J} with ⌊(i+w)/J⌋ delays (§5.2, p. 121 [137]). Copy U_i at clock k executes iteration Jk + i of U (p. 123 [139]). The result processes J iterations per clock: a J-parallel system for ANY DFG, with loops, any delays and nonlinear nodes.",
+      "aliases": [
+        "unfolding",
+        "J-unfolding",
+        "loop unrolling"
+      ],
+      "techniques": [
+        "T026",
+        "T029",
+        "T030"
+      ],
+      "lean": "DSP.GDFG.unfold, DSP.GDFG.Sol"
+    },
+    {
+      "id": "pipeline",
+      "label": "Pipelining (feed-forward cutset)",
+      "kind": "transformation",
+      "status": "proved",
+      "book": "§3.2, printed p. 66",
+      "pdf_page": 83,
+      "technique": "T011",
+      "facts": [
+        "latchCut g S: one latch on every edge of the cutset of S (Lean def, SFG and DFG)",
+        "latchCut_response: on a feed-forward cutset (input in S, output outside) the output is the old output delayed by 1, for every SFG (Lean, proved)",
+        "latchCut_nodeSignal: nodes in S keep their signal, nodes outside are delayed by 1 (Lean, proved)",
+        "FnDFG.latchCut_response: pipelining preserves the function of DFGs with nonlinear memoryless nodes too, if they map 0 to 0 (Lean, proved)",
+        "Fig. 3.4: critical path 4 → 2 u.t. (fig34_criticalPath, fig34c_criticalPath); invalid version (b) changes the function (fig34b_invalid)",
+        "Fig. 3.2(b): a 2-level pipelined datapath halves the critical path, fig32b_criticalPath (Lean, proved)",
+        "latchCut_delayCount: pipelining adds exactly one register per cutset edge, delays(G′) = delays(G) + |cutset| (Lean, proved; also DFG and FnDFG)",
+        "pipeline_response, pipeline_delayCount: k-level pipelining keeps the function k samples later and adds exactly k·|cutset| registers (Lean, proved)",
+        "pipeline_multiplierCount, pipeline_adderCount: multipliers and adders unchanged (Lean, proved)",
+        "latchCut_criticalPath_le: pipelining never lengthens the critical path (Lean, proved)",
+        "fig34_delayCount: Fig. 3.4(c) has exactly 4 more registers than Fig. 3.4(a) (Lean, proved)"
+      ],
+      "definition": "Pipelining: placing latches (delays) on every edge of a feed-forward cutset. It shortens the critical path and adds latency: 'the number of delay elements in any path from the input to the output is increased by 1' (§3.2, p. 66–68 [83–85]). In Ch. 4 it is the special case of cutset retiming with no cutset edge from G2 to G1 (§4.4.1, p. 99 [115]).",
+      "aliases": [
+        "pipelining",
+        "cutset",
+        "feed-forward cutset"
+      ],
+      "lean": "DSP.SFG.latchCut, DSP.SFG.latchCut_response, DSP.DFG.latchCut",
+      "techniques": [
+        "T011",
+        "T021"
+      ]
+    },
+    {
+      "id": "m_ops",
+      "label": "Operation count (×, +)",
+      "kind": "metric",
+      "status": "proved",
+      "book": "§1.4, printed p. 31",
+      "pdf_page": 48,
+      "lean": "DSP.SFG.multiplierCount, DSP.SFG.adderCount",
+      "facts": [
+        "book: one iteration of the 3-tap FIR does 3 multiplications and 2 additions (printed p. 31)",
+        "structural: read off a block diagram, an SFG or a DFG without any timing",
+        "multiplierCount_transpose: transposition keeps the multiplier count (Lean, proved)",
+        "3-tap FIR: 3 multipliers, 2 adders in both forms (Lean native_decide; analyzer test)",
+        "adderCount_transpose_change: for EVERY SFG, adders(Gᵀ) − adders(G) = #sinks − #sources; multipliers unchanged, so the operation count changes by the same amount (Lean, proved)",
+        "adderCount_transpose_trim / fir_adderCount_transpose: 0 change when every node lies on an input → output path (one source, one sink), e.g. FIR for every M (Lean, proved)",
+        "adders_change_untrimmed: a dangling node gives +1 (Lean, proved)"
+      ],
+      "definition": "The number of multiplications and additions in one iteration of the algorithm (§1.4, p. 31 [48]). A structural count: readable from a block diagram, SFG or DFG.",
+      "aliases": [
+        "operation count",
+        "multipliers",
+        "adders",
+        "MAC",
+        "operations"
+      ]
+    },
+    {
+      "id": "m_delays",
+      "label": "Delay / memory elements",
+      "kind": "metric",
+      "status": "proved",
+      "book": "§1.4.1 printed p. 33; §4.4.3 p. 107",
+      "pdf_page": 50,
+      "lean": "DSP.SFG.delayCount",
+      "facts": [
+        "unit delays are implemented with registers (printed p. 33); count = Σ w(e)",
+        "firDirect_delayCount, firTransposed_delayCount: M − 1 delays for every M (Lean, proved)",
+        "delayCount_transpose: transposition keeps the delay count (Lean, proved)",
+        "with fan-out sharing a node needs max w(e) registers (Fig. 4.11, printed p. 107): a DFG / retiming notion",
+        "fanoutRegisters_transpose_bounds: with fan-out sharing, G and Gᵀ both need between max branch delay and the delay count of registers (Lean, proved)",
+        "fanoutRegisters_change: shared registers can change, 2 → 3 with the same 3 delays (Lean, proved)"
+      ],
+      "definition": "The number of delay (memory) elements, Σ w(e) over all edges; each is a register (§1.4.1, p. 33 [50]). With fan-out sharing a node needs only max w(e) registers (Fig. 4.11, p. 107 [123]).",
+      "aliases": [
+        "memory elements",
+        "registers",
+        "delay count"
+      ]
+    },
+    {
+      "id": "m_cp",
+      "label": "Critical path",
+      "kind": "metric",
+      "status": "proved",
+      "book": "§1.4 printed p. 32; eq. 3.2 p. 64",
+      "pdf_page": 49,
+      "facts": [
+        "longest path between storage (delay) elements; its time is the minimum clock period (printed p. 32)",
+        "CriticalPath.min_clock, CriticalPath.unique, CriticalPath.feasible_iff: the critical path is the least feasible clock period and is unique (Lean, proved)",
+        "clockFeasible_of_arrival: an arrival-time labelling bounds every delay-free path (Lean, proved)",
+        "fig31_criticalPath: the direct-form M-tap FIR (Fig. 3.1) has critical path T_M + (M − 1)·T_A for every M ≥ 2 (Lean, proved); 3-tap: T_M + 2T_A (p. 64)",
+        "3-tap FIR: T_M + T_A data-broadcast (p. 69) (analyzer test)",
+        "transposition: CP(Gᵀ) ≤ CP(G) + T_A·A(Gᵀ) + T_M (argument + 600 random SFGs, tests/test_transpose_metrics.py); FIR: ΔCP = (M − 2)·T_A exactly"
+      ],
+      "definition": "The critical path is the longest path between storage (delay) elements, measured in computation time; its time is the minimum feasible clock period (§1.4, p. 32 [49]).",
+      "aliases": [
+        "critical path",
+        "clock period"
+      ],
+      "lean": "DSP.DFG.CriticalPath, DSP.DFG.ClockFeasible, DSP.DFG.DelayFreePath"
+    },
+    {
+      "id": "m_tinf",
+      "label": "Iteration bound T∞",
+      "kind": "metric",
+      "status": "checked",
+      "book": "§2.3 eq. 2.1, printed p. 47",
+      "pdf_page": 64,
+      "facts": [
+        "T∞ = max over loops of t_l / w_l, defined on the DFG (printed p. 47)",
+        "lower bound on the iteration period of any implementation (p. 128)",
+        "Fig. 1.23(b): T∞ = 6 u.t. (analyzer test); retiming keeps T∞ (Property 4.2.3, p. 95; Lean DFG.retime_loopBound)",
+        "transposition: T∞(Gᵀ) ≤ T∞(G) + T_A·A(Gᵀ): loops keep multipliers and delays, only adders move; it can change (IIR example 3 → 4 u.t.) (analyzer test)"
+      ],
+      "definition": "The iteration bound T∞ = max over loops l of t_l / w_l (loop computation time over loop delays), eq. (2.1): a lower bound on the iteration period of any implementation (§2.3, p. 47 [64]).",
+      "aliases": [
+        "iteration bound",
+        "loop bound",
+        "T_inf"
+      ]
+    },
+    {
+      "id": "m_rate",
+      "label": "Iteration / sample period, throughput",
+      "kind": "metric",
+      "status": "proved",
+      "book": "§1.4 printed p. 31; eqs. 3.2–3.3 p. 64; eq. 3.7 p. 71",
+      "pdf_page": 48,
+      "facts": [
+        "iteration period = time for one iteration; sampling rate = throughput, samples per second (printed p. 31)",
+        "SupportsSamplePeriod g L Ts: some feasible clock T_clk has T_clk / L ≤ T_s; SupportsRate g L s u: f_sample = s/u ≤ L/T_clk (Lean defs)",
+        "supportsSamplePeriod_iff_rate: (3.2) ⇔ (3.3), T_sample bound ⇔ f_sample bound (Lean, proved)",
+        "fig31_samplePeriod, fig31_rate: Fig. 3.1 can be used exactly when T_sample ≥ T_M + (M − 1)T_A; fig31_three_tap gives eq. (3.2) (Lean, proved)",
+        "3-parallel 3-tap FIR: T_sample = (T_M + 2T_A)/3 (analyzer test)",
+        "transposition: the sample period follows the critical path (bounds above)"
+      ],
+      "definition": "The iteration period is the time to execute one iteration; the sampling rate (throughput) is the number of samples processed per second (§1.4, p. 31 [48]). The sample period T_sample is the time between successive input samples and f_sample = 1/T_sample, 'also referred to as the throughput or the iteration rate' (p. 64 [81]). For Fig. 3.1, T_sample ≥ T_M + 2T_A (3.2) and f_sample ≤ 1/(T_M + 2T_A) (3.3). For an L-parallel system T_sample = T_clk / L, eq. (3.7) (p. 71 [88]).",
+      "aliases": [
+        "T_sample",
+        "f_sample",
+        "iteration period",
+        "iteration rate",
+        "sample period",
+        "sampling frequency",
+        "sampling rate",
+        "throughput"
+      ],
+      "lean": "DSP.DFG.SupportsSamplePeriod, DSP.DFG.SupportsRate"
+    },
+    {
+      "id": "m_par",
+      "label": "Degree of parallelism L",
+      "kind": "metric",
+      "status": "checked",
+      "book": "§3.3 printed p. 70; §5.5.2 p. 131",
+      "pdf_page": 87,
+      "facts": [
+        "block size L: number of inputs processed per clock cycle in a MIMO (parallel) system (printed p. 70)",
+        "effective sampling speed grows with the level of parallelism (printed p. 63)",
+        "a property of the parallel architecture; obtained from a serial DFG by J-unfolding, L = J (§5.5.2, printed p. 131)",
+        "transposition keeps L for SISO graphs (one input, one output); for MIMO it exchanges inputs and outputs"
+      ],
+      "definition": "The degree (level) of parallelism L, or block size: the number of inputs processed per clock cycle in a parallel (MIMO) system (§3.3, p. 70 [87]). Obtained from a serial DFG by L-unfolding (§5.5.2, p. 131 [147]).",
+      "aliases": [
+        "degree of parallelism",
+        "block size",
+        "level of parallelism",
+        "L"
+      ]
+    },
+    {
+      "id": "m_bw",
+      "label": "Data transfer rate",
+      "kind": "metric",
+      "status": "defined",
+      "book": "derived from throughput (p. 31) and L (p. 70)",
+      "pdf_page": 48,
+      "facts": [
+        "not defined in the book; derived here as throughput × word length W per port = L·W bits per clock",
+        "needs the timing of a DFG (critical path) plus the word length",
+        "transposition: data rate = L·W / CP, so it changes inversely to the critical path; for FIR it rises by (T_M + (M−1)T_A)/(T_M + T_A)"
+      ],
+      "definition": "Data transfer rate: throughput × word length W per port, i.e. L·W bits per clock. Not defined in the book; derived from the sampling rate (p. 31) and the block size (p. 70).",
+      "aliases": [
+        "data transfer rate",
+        "bandwidth",
+        "bit rate"
+      ]
+    },
+    {
+      "id": "datadriven",
+      "label": "Data-driven property",
+      "kind": "property",
+      "status": "proved",
+      "book": "§1.4.3, printed p. 37",
+      "pdf_page": 54,
+      "lean": "DSP.DFG.Ready",
+      "facts": [
+        "a node can fire whenever all its input data are available (printed p. 37)",
+        "ready_of_no_inputs: a node with no input edges can fire at any time (Lean, proved)",
+        "ready_needs_all_inputs: a node fires only after all its precedent nodes have fired (Lean, proved)",
+        "consequence: concurrency, many nodes can fire at once (p. 37)"
+      ],
+      "definition": "The data-driven property of DSP algorithms: a DFG node can fire (perform its computation) whenever all its input data are available. A node with no input edges can fire at any time; a node with several inputs fires only after all its precedent nodes have fired (§1.4.3, p. 37 [54]).",
+      "aliases": [
+        "data driven",
+        "firing",
+        "concurrency"
+      ]
+    },
+    {
+      "id": "prec",
+      "label": "Precedence constraint",
+      "kind": "property",
+      "status": "proved",
+      "book": "§1.4.3, printed p. 37",
+      "pdf_page": 54,
+      "lean": "DSP.DFG.Precedes",
+      "facts": [
+        "each DFG edge U → V is a precedence constraint: iteration i of U before iteration i + w of V (printed p. 37)",
+        "intra_xor_inter: every edge is exactly one of the two kinds (Lean, proved)"
+      ],
+      "definition": "A precedence constraint: each DFG edge U → V with w delays requires iteration k of U to complete before iteration k + w of V (§1.4.3, p. 37 [54]).",
+      "aliases": [
+        "precedence",
+        "dependency"
+      ]
+    },
+    {
+      "id": "intra",
+      "label": "Intra-iteration precedence",
+      "kind": "property",
+      "status": "proved",
+      "book": "§1.4.3, printed p. 37",
+      "pdf_page": 54,
+      "lean": "DSP.DFG.IntraIteration",
+      "facts": [
+        "edge with zero delays: k-th iteration of U before k-th iteration of V (printed p. 37; Fig. 1.23(b) B → A)",
+        "intra_same_iteration (Lean, proved)"
+      ],
+      "definition": "An intra-iteration precedence constraint: an edge with zero delays; the k-th iteration of U must execute before the k-th iteration of V (p. 37 [54]; Fig. 1.23(b), B → A).",
+      "aliases": [
+        "intra-iteration"
+      ]
+    },
+    {
+      "id": "inter",
+      "label": "Inter-iteration precedence",
+      "kind": "property",
+      "status": "proved",
+      "book": "§1.4.3, printed p. 37",
+      "pdf_page": 54,
+      "lean": "DSP.DFG.InterIteration",
+      "facts": [
+        "edge with one or more delays: k-th iteration of U before (k + w)-th of V (printed p. 37; Fig. 1.23(b) A → B)",
+        "inter_earlier_iteration: it orders an earlier iteration before a later one (Lean, proved)"
+      ],
+      "definition": "An inter-iteration precedence constraint: an edge with one or more delays; the k-th iteration of U must complete before the (k + w)-th iteration of V (p. 37 [54]; Fig. 1.23(b), A → B).",
+      "aliases": [
+        "inter-iteration"
+      ]
+    },
+    {
+      "id": "decim",
+      "label": "Decimator / expander",
+      "kind": "system",
+      "status": "proved",
+      "book": "§1.2.9 eqs. 1.52–1.53, printed p. 22–23",
+      "pdf_page": 39,
+      "lean": "DSP.decimate, DSP.expand",
+      "facts": [
+        "decimate_linear, expand_linear: linear, superposition holds (Lean, proved)",
+        "decimate_not_timeInvariant: not time-invariant, so not LTI (Lean, proved)",
+        "decimate_delay: noble identity, M·d delays before = d delays after (Fig. 1.14, p. 23) (Lean, proved)",
+        "correction: the book calls decimation/interpolation 'nonlinear operations' (p. 23); proved linear but time-varying"
+      ],
+      "definition": "Decimator (downsampler, compressor): y(n) = x(Mn), eq. (1.52), one output per M inputs. Expander (upsampler, interpolator): y(n) = x(n/L) when L divides n, else 0, eq. (1.53) (§1.2.9, p. 22–23 [39–40]). Both are linear but not time-invariant (proved); the book calls them nonlinear (p. 23).",
+      "aliases": [
+        "decimator",
+        "downsampler",
+        "compressor",
+        "expander",
+        "upsampler",
+        "interpolator",
+        "decimation",
+        "interpolation",
+        "multirate"
+      ]
+    },
+    {
+      "id": "rate",
+      "label": "Single-rate / multirate",
+      "kind": "property",
+      "status": "proved",
+      "book": "§1.2.9 printed p. 22",
+      "pdf_page": 39,
+      "facts": [
+        "multirate: the sampling rate changes inside the system by downsampling or upsampling (p. 22)",
+        "independent of linearity: four_classes (Lean, proved)"
+      ],
+      "definition": "Single-rate: all signals in the system run at one sampling rate. Multirate: the sampling rate changes inside the system by downsampling or upsampling (§1.2.9, p. 22 [39]). SFGs cannot describe multirate systems (p. 35 [52]); DFGs and block diagrams can (p. 37 [54]).",
+      "aliases": [
+        "multirate",
+        "single-rate",
+        "sampling rate change"
+      ]
+    },
+    {
+      "id": "c_lsr",
+      "label": "Linear single-rate",
+      "kind": "property",
+      "status": "proved",
+      "book": "§1.4.3 p. 37",
+      "pdf_page": 54,
+      "lean": "DSP.four_classes",
+      "facts": [
+        "examples: FIR filter (firSpec_LTI), gain (gain_linear, gain_timeInvariant)",
+        "describable by block diagram, SFG and DFG (pp. 35, 37)"
+      ],
+      "definition": "Systems that are linear and single-rate, e.g. FIR and IIR filters. The only class an SFG can describe.",
+      "aliases": [
+        "linear single-rate"
+      ]
+    },
+    {
+      "id": "c_lmr",
+      "label": "Linear multirate",
+      "kind": "property",
+      "status": "proved",
+      "book": "§1.2.9 p. 22–23",
+      "pdf_page": 39,
+      "lean": "DSP.four_classes",
+      "facts": [
+        "examples: decimator, expander (decimate_linear, expand_linear, decimate_not_timeInvariant)",
+        "not describable by an SFG (multirate, p. 35); describable by block diagram and DFG (p. 37), e.g. SDFG Fig. 1.25"
+      ],
+      "definition": "Systems that are linear but multirate, e.g. decimators, expanders, filter banks.",
+      "aliases": [
+        "linear multirate"
+      ]
+    },
+    {
+      "id": "c_nsr",
+      "label": "Nonlinear single-rate",
+      "kind": "property",
+      "status": "proved",
+      "book": "§1.2.8 p. 19 (Viterbi ACS)",
+      "pdf_page": 36,
+      "lean": "DSP.four_classes",
+      "facts": [
+        "examples: squarer x(n)², compare–select max(x(n), x(n−1)) (square_not_linear, compareSelect_not_linear; both time-invariant)",
+        "not describable by an SFG (nonlinear, p. 35); describable by block diagram and DFG (p. 37)"
+      ],
+      "definition": "Systems that are nonlinear but single-rate, e.g. a squarer or the compare–select of the Viterbi algorithm.",
+      "aliases": [
+        "nonlinear single-rate"
+      ]
+    },
+    {
+      "id": "c_nmr",
+      "label": "Nonlinear multirate",
+      "kind": "property",
+      "status": "proved",
+      "book": "§1.4.3 p. 37",
+      "pdf_page": 54,
+      "lean": "DSP.four_classes",
+      "facts": [
+        "example: squarer followed by a 2-fold decimator (squareDecimate_not_linear, squareDecimate_not_timeInvariant)",
+        "the book: DFGs and block diagrams describe nonlinear multirate systems (p. 37)"
+      ],
+      "definition": "Systems that are nonlinear and multirate, e.g. a squarer followed by a decimator. Describable by DFGs and block diagrams (p. 37 [54]).",
+      "aliases": [
+        "nonlinear multirate"
+      ]
+    },
+    {
+      "id": "sq",
+      "label": "Squarer / compare–select",
+      "kind": "system",
+      "status": "proved",
+      "book": "§1.2.8 (ACS)",
+      "pdf_page": 36,
+      "lean": "DSP.square, DSP.compareSelect",
+      "facts": [
+        "square_not_linear, square_timeInvariant, square_causal (Lean, proved)",
+        "compareSelect_not_linear, compareSelect_timeInvariant (Lean, proved)"
+      ],
+      "definition": "Squarer y(n) = x(n)², and compare–select y(n) = max(x(n), x(n − 1)), the core of the Viterbi add-compare-select (§1.2.8). Both are nonlinear, time-invariant and single-rate (proved).",
+      "aliases": [
+        "squarer",
+        "compare select",
+        "ACS",
+        "max"
+      ]
+    },
+    {
+      "id": "sqdec",
+      "label": "Squarer + decimator",
+      "kind": "system",
+      "status": "proved",
+      "book": "constructed example",
+      "lean": "DSP.squareDecimate",
+      "facts": [
+        "squareDecimate_not_linear, squareDecimate_not_timeInvariant (Lean, proved)"
+      ],
+      "definition": "A squarer followed by a 2-fold decimator: nonlinear and multirate (proved neither linear nor time-invariant). A constructed example, not from the book.",
+      "aliases": [
+        "nonlinear multirate example"
+      ]
+    },
+    {
+      "id": "algorithm",
+      "label": "Algorithm vs. representation",
+      "kind": "system",
+      "status": "proved",
+      "book": "§1.4, printed p. 32–34, 37",
+      "pdf_page": 50,
+      "lean": "DSP.Algorithm, DSP.SFG.Realizes, DSP.OpDFG.Realizes",
+      "definition": "An algorithm is what is computed: a map from input signals to output signals, e.g. convolution y = h ∗ x. A representation (block diagram, SFG, DFG) is a graph that computes it; a representation realizes an algorithm if it gives the same output for every input. One algorithm has many representations: 'various block diagrams can be derived for the same system' (p. 34 [51]), 'various DFGs derived for one algorithm' (p. 37 [54]); graphical representations 'bridge the gap between algorithmic descriptions and structural implementations' (p. 33 [50]).",
+      "aliases": [
+        "algorithm",
+        "representation",
+        "realizes",
+        "realization",
+        "implementation"
+      ],
+      "facts": [
+        "fir_sfg_dfg_same_algorithm: the direct-form SFG (Fig. 1.22a) and the DFG (Fig. 1.24a) realize the same algorithm, convolution with b (Lean, proved)",
+        "conv_realizable_by_SFG, conv_realizable_by_DFG: finite convolution has both representations (Lean, proved)"
+      ]
+    },
+    {
+      "id": "pathsum",
+      "label": "Walk (path) sum",
+      "kind": "property",
+      "status": "proved",
+      "book": "§1.4.2, printed p. 35",
+      "pdf_page": 52,
+      "lean": "DSP.SFG.walkSum, DSP.SFG.nodeSignal_eq_walks",
+      "definition": "The signal at an SFG node is the sum, over all walks from the input node to it, of the product of the branch gains times the input delayed by the sum of the branch delays: v_k(n) = Σ_p (Π gains) · x(n − Σ delays). This is the path form of Mason's gain rule; it is the reason transposition preserves the transfer function. The book does not state it; it is the standard flow-graph result.",
+      "aliases": [
+        "Mason gain",
+        "path gain",
+        "walk sum",
+        "path sum"
+      ],
+      "facts": [
+        "nodeSignal_eq_walks: node signal = sum of walk sums from the input (Lean, proved; needs no branch into the input)",
+        "walkSum_front, walkSum_eq_back: walks can be built from either end",
+        "walkSum_swap: walks of the reversed graph = original walks read backwards"
+      ]
+    },
+    {
+      "id": "lin_dfg",
+      "label": "Linear DFG",
+      "kind": "representation",
+      "status": "proved",
+      "book": "§1.4.2–1.4.3, printed p. 35–37",
+      "pdf_page": 54,
+      "lean": "DSP.FnDFG, DSP.FnDFG.IsLinearWith, DSP.FnDFG.toSFG",
+      "definition": "A DFG in which every node multiplies the sum of its (delayed) inputs by a constant: adders (constant 1) and constant multipliers. Linear DFG is a subclass of DFG defined by a property, not a separate type. A linear single-rate DFG is an SFG: edge U → V with w delays becomes the branch c_V·z^−w.",
+      "aliases": [
+        "linear data-flow graph",
+        "nonlinear DFG",
+        "IsLinear"
+      ],
+      "facts": [
+        "toSFG_response: a linear DFG and its SFG compute the same algorithm (Lean, proved)",
+        "linear_transpose: transposition through the SFG keeps the algorithm (Lean, proved)",
+        "OpDFG (input/add/multiply nodes, Fig. 1.24a) is linear by construction"
+      ]
+    },
+    {
+      "id": "sqdbl",
+      "label": "Nonlinear transposition counterexample",
+      "kind": "structure",
+      "status": "proved",
+      "book": "(not in the book)",
+      "lean": "DSP.FnDFG.squareThenDouble, DSP.FnDFG.transpose_not_preserved_nonlinear",
+      "definition": "The DFG x → [square] → [×2] → y computes y = 2·x². Reversing its edges and exchanging input and output gives x → [×2] → [square] → y, which computes 4·x². So transposition is only valid for linear graphs.",
+      "aliases": [
+        "counterexample",
+        "nonlinear transpose"
+      ],
+      "facts": [
+        "squareThenDouble_response: y(n) = 2·x(n)²",
+        "squareThenDouble_transpose_response: reversed graph gives (2x(n))²",
+        "transpose_not_preserved_nonlinear (Lean, proved)",
+        "squareThenDouble_not_linear (Lean, proved)"
+      ]
+    },
+    {
+      "id": "cascade",
+      "label": "Cascade (series connection)",
+      "kind": "transformation",
+      "status": "proved",
+      "book": "§1.2.1, printed p. 3; §1.4.2, p. 35",
+      "pdf_page": 20,
+      "lean": "DSP.conv_cascade_comm, DSP.SFG.cascade_comm, DSP.SFG.transpose_cascade",
+      "definition": "Connecting two systems in series: the output of the first is the input of the second, y = S₂(S₁(x)). For LTI systems (convolutions, hence every SFG) the order does not matter, because convolution is commutative. Transposing a cascade reverses the order of its stages and transposes each one.",
+      "aliases": [
+        "series connection",
+        "cascade",
+        "commutative",
+        "commute",
+        "order of stages"
+      ],
+      "facts": [
+        "conv_cascade_comm: h₁ ∗ (h₂ ∗ x) = h₂ ∗ (h₁ ∗ x) (Lean, proved)",
+        "cascade_comm: two SFGs in cascade commute (Lean, proved)",
+        "transpose_cascade: (G1 → G2)ᵀ = G2ᵀ → G1ᵀ computes the same as G1 → G2 (Lean, proved)",
+        "fails for nonlinear stages: square then ×2 ≠ ×2 then square"
+      ]
+    },
+    {
+      "id": "noble",
+      "label": "Noble identities",
+      "kind": "transformation",
+      "status": "planned",
+      "book": "§1.2.9, printed p. 23 (Fig. 1.14); §6.6, p. 173 (Fig. 6.23)",
+      "pdf_page": 40,
+      "definition": "Rules for moving filters and delays across rate changers. Decimation: H(z^M) followed by ↓M equals ↓M followed by H(z). Interpolation: ↑L followed by H(z^L) equals H(z) followed by ↑L. The book uses them 'to transfer delay elements from the input of a decimator/expander to its output' (p. 23 [40], Fig. 1.14) and for retiming of multirate DFGs (p. 173 [188], Fig. 6.23).",
+      "aliases": [
+        "noble identity",
+        "multirate identities",
+        "decimator identity",
+        "interpolator identity"
+      ],
+      "facts": [
+        "pending: general noble identities with a filter H(z) are not formalized yet (low priority)",
+        "decimate_delay: special case proved, M·d delays before ↓M = d delays after it (Lean, proved)",
+        "used in Ch. 6 to retime DFGs that contain decimators (p. 173)"
+      ],
+      "lean": "DSP.decimate_delay"
+    },
+    {
+      "id": "m_effcp",
+      "label": "Effective critical path",
+      "kind": "metric",
+      "status": "proved",
+      "book": "§3.1 printed p. 64; §3.3 p. 71",
+      "pdf_page": 81,
+      "definition": "The effective critical path of an architecture with critical path T_c that produces L outputs per clock is T_c / L: the smallest sample period it supports. 'The effective critical path can be reduced by using either pipelining or parallel processing' (p. 64 [81]); pipelining lowers T_c, parallel processing raises L.",
+      "aliases": [
+        "effective critical path",
+        "T_c / L",
+        "minimum sample period"
+      ],
+      "lean": "DSP.DFG.EffectiveCriticalPath",
+      "facts": [
+        "EffectiveCriticalPath g L Tc := 0 < L ∧ CriticalPath g Tc, the pair stands for Tc / L (Lean def)",
+        "EffectiveCriticalPath.supports_iff: T_sample is supported iff Tc / L ≤ T_sample (Lean, proved)",
+        "EffectiveCriticalPath.same_rate: equal fractions Tc/L = Tc'/L' support the same sample periods (Lean, proved)",
+        "fig32_pipeline_eq_parallel: Fig. 3.2(b) pipelined (T_A / 1) and 3.2(c) 2-parallel (2T_A / 2) support the same T_sample ≥ T_A (Lean, proved)"
+      ]
+    },
+    {
+      "id": "fig31",
+      "label": "Fig. 3.1 direct-form FIR, timed",
+      "kind": "figure",
+      "status": "proved",
+      "book": "Fig. 3.1, printed p. 63–64",
+      "pdf_page": 80,
+      "definition": "Fig. 3.1: the 3-tap direct-form FIR filter with multiplication time T_M and addition time T_A. Its critical path is 1 multiply and 2 add times, so 'the direct-form structure shown in Fig. 3.1 can only be used when (3.2) is satisfied' (p. 64 [81]).",
+      "lean": "DSP.DFG.fig31",
+      "facts": [
+        "fig31 M tM tA: the DFG for every M (generalizes the 3-tap figure)",
+        "fig31_criticalPath: critical path T_M + (M − 1)T_A for M ≥ 2 (Lean, proved)",
+        "fig31_three_tap: usable iff T_sample ≥ T_M + 2T_A, eq. (3.2) (Lean, proved)"
+      ]
+    },
+    {
+      "id": "fig32",
+      "label": "Fig. 3.2 pipelining vs. parallel",
+      "kind": "figure",
+      "status": "proved",
+      "book": "Fig. 3.2, printed p. 64",
+      "pdf_page": 81,
+      "definition": "Fig. 3.2: (a) a datapath of two adders, critical path 2T_A; (b) its 2-level pipelined form, a latch between the adders, critical path T_A; (c) its 2-level parallel form, two copies, two samples per clock (p. 64 [81]).",
+      "lean": "DSP.DFG.fig32a, DSP.DFG.fig32b, DSP.DFG.fig32c",
+      "facts": [
+        "fig32a_samplePeriod: T_sample ≥ 2T_A (Lean, proved)",
+        "fig32b_samplePeriod: pipelined, T_sample ≥ T_A (Lean, proved)",
+        "fig32c_samplePeriod: 2-parallel, clock 2T_A, T_sample ≥ T_A (Lean, proved)"
+      ]
+    },
+    {
+      "id": "parallel",
+      "label": "Parallel processing (L-parallel)",
+      "kind": "transformation",
+      "status": "proved",
+      "book": "§3.3, printed p. 69–71",
+      "pdf_page": 86,
+      "definition": "Parallel (block) processing: convert the SISO system into a MIMO system that takes L inputs and produces L outputs per clock (block size L), using duplicate hardware; every latch becomes a block delay (L-slow). The critical path is unchanged and T_sample = T_clk / L (§3.3, p. 70–71 [87–88], eqs. 3.5–3.7).",
+      "aliases": [
+        "parallel processing",
+        "block processing",
+        "L-parallel"
+      ],
+      "facts": [
+        "blocked_correct: serial-to-parallel, the block system, parallel-to-serial = the SISO system, for every L ≥ 1 (Lean, proved)",
+        "blockFIR_correct: the L-parallel FIR built from block delays only computes the FIR, for every L, coefficients and input (Lean, proved)",
+        "blockDelay_le: every block delay ≤ ⌈(M − 1)/L⌉ (Lean, proved)",
+        "blockMults_per_sample, blockAdds_per_sample: L·M multiplications and L·(M − 1) additions per clock, the same per sample (Lean, proved)",
+        "fig310_cp: Fig. 3.10 critical path unchanged, 14 u.t.; fig310_samplePeriod: T_sample = 14/3 (Lean, proved)",
+        "fig310_throughput: at T_sample = 5 the 3-parallel filter works, the serial one does not (Lean, proved)",
+        "Fig. 3.2(c): 2-parallel datapath (Lean, proved)",
+        "blocked_timeInvariant_iff: the L-blocked system can be built from block delays (is block time-invariant) iff the SISO system commutes with an L-sample delay (Lean, proved)",
+        "blocked_timeInvariant: so every time-invariant system, linear or nonlinear, can be L-parallelized for every L (Lean, proved)",
+        "blockFM_correct: any finite-memory system y(n) = f(x(n), …, x(n−M+1)), linear or not, has an L-parallel block-delay structure (Lean, proved)",
+        "blockConv_correct: infinite convolution blocks correctly too, but phase i of block k needs Lk + i + 1 taps: finite hardware only for finite h (Lean, proved)",
+        "blockIIR1_correct: IIR needs look-ahead: y(n+L) = a^L·y(n) + Σ a^{L−1−r}u(n+r) (Lean, proved for first order)",
+        "unfold_sol: unfolding gives a J-parallel structure for any DFG (Lean, proved)",
+        "blockFIR_totalDelays: the L-parallel M-tap FIR has M(M − 1)/2 block delays in total, for every L (Lean, proved)",
+        "parallel_io: parallel processing still lowers T_s when the system is communication bounded, where pipelining cannot (Lean, proved)"
+      ],
+      "lean": "DSP.blockFIR, DSP.toBlocks, DSP.fromBlocks, DSP.blocked",
+      "techniques": [
+        "T014",
+        "T015",
+        "T060",
+        "T016"
+      ]
+    },
+    {
+      "id": "cutset",
+      "label": "Cutset",
+      "kind": "property",
+      "status": "proved",
+      "book": "§3.2 printed p. 66; §4.4.1 p. 97",
+      "pdf_page": 83,
+      "definition": "A cutset is a set of edges of a graph such that if these edges are removed from the graph, the graph becomes disjoint (§3.2, p. 66 [83]); 'a set of edges that can be removed from the graph to create 2 disconnected subgraphs' G1 and G2 (§4.4.1, p. 97 [113]). It uses only nodes and edge directions, so it is defined in the same way on an SFG and on a DFG. Formalized by a node set S = G1: the cutset is the set of edges with exactly one end in S.",
+      "aliases": [
+        "cut-set",
+        "cut set",
+        "cut"
+      ],
+      "lean": "DSP.SFG.cutset, DSP.SFG.IsCut, DSP.DFG.cutset, DSP.DFG.IsCut",
+      "facts": [
+        "cutset g S: the edges with exactly one end in S; IsCut: S and its complement are both non-empty (Lean defs, SFG and DFG)",
+        "cutset_removed_disjoint: after removing the cutset no edge joins S and the rest, the graph becomes disjoint (Lean, proved)",
+        "fig34_cutset: the dashed line of Fig. 3.4 cuts A₁→A₂, A₃→A₄, A₅→A₄, A₅→A₆ (Lean, decide)",
+        "which side of the cut the gain goes: in an SFG the gain is on the edge, so there is no side (gain_latch_comm: c·z⁻¹ = z⁻¹·c); in a DFG the multiplier is a node and its side decides whether the latch lands on its input or output: same function (whichSide_before_response, whichSide_after_response), different critical path 3 vs 2 u.t. (whichSide_before_cp, whichSide_after_cp) (Lean, proved)",
+        "latch_delay_comm: a new latch before or after an edge's existing delays is the same edge weight w + 1 (Lean, proved)"
+      ]
+    },
+    {
+      "id": "ffcutset",
+      "label": "Feed-forward cutset",
+      "kind": "property",
+      "status": "proved",
+      "book": "§3.2 printed p. 66; §4.4.1 p. 99",
+      "pdf_page": 83,
+      "definition": "A cutset is called a feed-forward cutset if the data move in the forward direction on all the edges of the cutset (§3.2, p. 66 [83]); equivalently there are no edges in the cutset from G2 to G1 (§4.4.1, p. 99 [115]). Pipelining latches can only be placed across a feed-forward cutset (p. 66).",
+      "aliases": [
+        "feed-forward cut-set",
+        "feedforward cutset",
+        "forward cutset"
+      ],
+      "lean": "DSP.SFG.FeedForward, DSP.DFG.FeedForward",
+      "facts": [
+        "FeedForward g S: no edge enters S from outside (Lean def, SFG and DFG, decidable)",
+        "feedForward_iff: equivalently every cutset edge goes from S to the rest (Lean, proved)",
+        "latchCut_response: one latch on every edge of a feed-forward cutset (input in S, output outside) gives the same output one sample later, for every SFG and every input (Lean, proved)",
+        "fig34_backCut_invalid: on a cut that is not feed-forward ({A₁, A₂, A₄}) latches change the function (Lean, proved)",
+        "FnDFG.latchCut_response: the same holds for DFGs whose nodes apply any memoryless function f with f(0) = 0, nonlinear included (Lean, proved)",
+        "latch_offset_counterexample: a node with f(0) ≠ 0 (a + 1) breaks it at n = 0, because a new latch starts at 0 (Lean, proved)"
+      ]
+    },
+    {
+      "id": "fig34",
+      "label": "Fig. 3.4 Example 3.2.1 (cutset pipelining)",
+      "kind": "figure",
+      "status": "proved",
+      "book": "Example 3.2.1, printed p. 66–68 (Fig. 3.4 on p. 67)",
+      "pdf_page": 84,
+      "definition": "Fig. 3.4: an SFG with nodes A₁ … A₆, 1 u.t. each. (a) critical path A₃ → A₅ → A₄ → A₆, 4 u.t.; (b) 3 latches across the cutset: critical path 2 u.t. but 'the functionality has been changed'; (c) latches on all 4 edges of the feed-forward cutset: a valid 2-stage pipeline with critical path 2 u.t. (p. 66–68 [83–85]).",
+      "lean": "DSP.SFG.fig34, DSP.SFG.fig34b, DSP.SFG.fig34c, DSP.DFG.fig34",
+      "facts": [
+        "fig34_feedForward: the dashed cut {A₁, A₃, A₅} is feed-forward (Lean, decide)",
+        "fig34c_response: (c) = (a) delayed by one sample, for every input (Lean, proved)",
+        "fig34b_invalid: (b) is not (a) delayed by any k samples; impulse responses 4δ(n−1) vs δ(n−1) + 3δ(n−2) (Lean, proved)",
+        "fig34_criticalPath: 4 u.t.; fig34c_criticalPath: 2 u.t.; fig34b_criticalPath: 2 u.t. (Lean, proved)"
+      ]
+    },
+    {
+      "id": "fig33",
+      "label": "Fig. 3.3 pipelined FIR (cut variants)",
+      "kind": "figure",
+      "status": "proved",
+      "book": "Fig. 3.3 and Table 3.1, printed p. 65",
+      "pdf_page": 82,
+      "definition": "Fig. 3.3: the 3-tap FIR pipelined on a feed-forward cutset (the dashed vertical line): one latch on the delay line before multiplier c and one between the two adders; critical path T_M + 2T_A → T_M + T_A (p. 65 [82]).",
+      "lean": "DSP.FnDFG.fig33, DSP.DFG.fig33T",
+      "facts": [
+        "fig33_book_response: the book's cut gives y(n − 1) for every input and every a, b, c (Lean, proved); fig33_book_cp: 4 → 3 u.t. with T_M = 2, T_A = 1 (Lean, proved)",
+        "latch before or after the two existing delays on x → ×c: the same edge weight 3 (latch_delay_comm), so the same circuit",
+        "fig33_afterMul_response, fig33_afterMul_cp: ×c on the other side of the cut (latch after ×c): same function, also 3 u.t. (Lean, proved)",
+        "fig33_input_response, fig33_input_cp: a cut at the input is valid (one sample of latency) but the critical path stays 4 u.t. (Lean, proved)",
+        "fig33_upstream_not_feedForward, fig33_upstream_invalid: a latch in the delay line before the first D (upstream of the b tap) needs a backward cut edge ×b → adder 1, and changes the function to a·x(n−1) + (b + c)·x(n−3) (Lean, proved)"
+      ]
+    },
+    {
+      "id": "t_m",
+      "label": "T_M (multiplication time)",
+      "kind": "metric",
+      "status": "defined",
+      "book": "§3.1 printed p. 64; §1.4.3 p. 36",
+      "pdf_page": 81,
+      "definition": "T_M is the time taken for one multiplication (p. 64 [81]: 'if T_M is the time taken for multiplication and T_A is time needed for addition operation'). It is the execution time of a multiplier node in a DFG, in normalized time units (u.t., 'units of time', p. 36 [53]). Ch. 10 calls it the word-level multiplication time (p. 314 [327]).",
+      "aliases": [
+        "T_M",
+        "multiplication time",
+        "multiply time",
+        "Tm"
+      ],
+      "lean": "DSP.DFG.time",
+      "facts": [
+        "a DFG node's execution time DFG.time v, in u.t.; T_M for a multiplier node (Lean def)",
+        "fig31 M tM tA: the critical path of the direct-form FIR is tM + (M − 1)·tA (Lean, proved)",
+        "book examples use T_M = 2 (Ch. 3 problems), 8, 10 (fine-grain example, p. 69); the site's analyzer defaults to T_M = 2 u.t.",
+        "fine-grain pipelining splits T_M = 10 into 6 + 4 (fig38_cp, Lean, proved)"
+      ]
+    },
+    {
+      "id": "t_a",
+      "label": "T_A (addition time)",
+      "kind": "metric",
+      "status": "defined",
+      "book": "§3.1 printed p. 64; §1.4.3 p. 36",
+      "pdf_page": 81,
+      "definition": "T_A is the time needed for one addition operation (p. 64 [81]). It is the execution time of an adder node in a DFG, in u.t. (p. 36 [53]).",
+      "aliases": [
+        "T_A",
+        "addition time",
+        "add time",
+        "Ta"
+      ],
+      "lean": "DSP.DFG.time",
+      "facts": [
+        "a DFG node's execution time DFG.time v; T_A for an adder node (Lean def)",
+        "Fig. 3.1: (M − 1) adders in series give tM + (M − 1)·tA (fig31_criticalPath, Lean, proved)",
+        "the site's analyzer defaults to T_A = 1 u.t.; the fine-grain example uses T_A = 2 (p. 69)"
+      ]
+    },
+    {
+      "id": "finegrain",
+      "label": "Fine-grain pipelining",
+      "kind": "transformation",
+      "status": "proved",
+      "book": "§3.2.2 printed p. 69",
+      "pdf_page": 86,
+      "definition": "Fine-grain pipelining: break an operator, e.g. a multiplier, into smaller units and place latches on the horizontal cutset across it. Book: with T_M = 10, T_A = 2 and desired clock (T_M + T_A)/2 = 6, 'the multiplier is broken into 2 smaller units with processing times of 6 units and 4 units … by placing the latches on the horizontal cutset across the multiplier, the desired clock speed can be achieved' (§3.2.2, p. 69 [86]). In Lean: split node v (f, T) into v₁ → v₂ with f = f₂ ∘ f₁, T = T₁ + T₂, then pipeline on a feed-forward cutset through the chain.",
+      "aliases": [
+        "fine grain pipelining",
+        "fine-grained pipelining",
+        "bit-level pipelining",
+        "operator pipelining"
+      ],
+      "lean": "DSP.FnDFG.fig38Split, DSP.FnDFG.fig38, DSP.FnDFG.fineCut",
+      "facts": [
+        "fig38Split_response: splitting each multiplier into two stages q ∘ p = ×coefficient keeps the function (Lean, proved)",
+        "fig38_response: Fig. 3.8 outputs the FIR output one sample later, for every a, b, c, every split and every input (Lean, proved)",
+        "fig38Split_cp: splitting alone does not help, 12 u.t.; fig38_cp: with the latches 6 = (T_M + T_A)/2 (Lean, proved)",
+        "the book warns: bit-level fine-grain pipelining may cost too much in latches and latency (p. 74)",
+        "fig38_delayCount: Fig. 3.8 has exactly 3 more registers than the split graph (Lean, proved)"
+      ],
+      "techniques": [
+        "T013",
+        "T086",
+        "T107"
+      ]
+    },
+    {
+      "id": "fig38",
+      "label": "Fig. 3.7 / 3.8 data-broadcast FIR, fine-grain pipelined",
+      "kind": "figure",
+      "status": "proved",
+      "book": "Fig. 3.7, 3.8, printed p. 69",
+      "pdf_page": 86,
+      "definition": "Fig. 3.7: data-broadcast 3-tap FIR, critical path T_M + T_A. Fig. 3.8: the same with each multiplier split into m1 (6 u.t.) and m2 (4 u.t.) and latches on the horizontal cutset between them; T_M = 10, T_A = 2, clock 6 u.t. (p. 69 [86]).",
+      "lean": "DSP.FnDFG.fig37, DSP.FnDFG.fig38",
+      "facts": [
+        "fig37_response: Fig. 3.7 computes a·x(n) + b·x(n − 1) + c·x(n − 2) for every input (Lean, proved)",
+        "fig37_cp: 12 u.t. = T_M + T_A (Lean, proved)",
+        "fig38_response: Fig. 3.8 = Fig. 3.7 delayed by one sample (Lean, proved)",
+        "fig38_cp: 6 u.t.; fig38_samplePeriod: T_sample ≥ 6 (Lean, proved)"
+      ]
+    },
+    {
+      "id": "nodesplit",
+      "label": "Operator (node) split",
+      "kind": "transformation",
+      "status": "proved",
+      "book": "§3.2.2 printed p. 69",
+      "pdf_page": 86,
+      "definition": "Split an operator node (function f, time T) into a chain of sub-operators f = f₂ ∘ f₁ with times T₁ + T₂, e.g. a multiplier broken into 2 smaller units of 6 and 4 u.t. (p. 69 [86]). Alone it keeps the function and the critical path; it enables fine-grain pipelining. Proved for any DFG (GDFG.split_sol). PENDING: how a multiplier is split internally (bit-level / partial products).",
+      "aliases": [
+        "node split",
+        "operator split",
+        "multiplier split",
+        "operator decomposition"
+      ],
+      "lean": "DSP.GDFG.split, DSP.FnDFG.fig38Split",
+      "facts": [
+        "fig38Split_response: for the FIR of Fig. 3.7, splitting each multiplier into q ∘ p keeps the function (Lean, proved)",
+        "fig38Split_cp: splitting alone leaves the critical path at 12 u.t. (Lean, proved)",
+        "split_sol: splitting node v (f_v = f₂ ∘ f₁) into v → N keeps every behaviour of any DFG, loops and nonlinear nodes included (Lean, proved)",
+        "split_ins_new, split_ins_delays: one more node and edge (no delay), delays unchanged (Lean, proved)",
+        "pending: internal (bit-level) structure of a split multiplier; general critical-path bound"
+      ],
+      "techniques": [
+        "T013",
+        "T104",
+        "T105",
+        "T106"
+      ]
+    },
+    {
+      "id": "s2p",
+      "label": "Serial-to-parallel / parallel-to-serial converters",
+      "kind": "primitive",
+      "status": "proved",
+      "book": "§3.3 printed p. 72, Fig. 3.11–3.13",
+      "pdf_page": 89,
+      "definition": "Serial-to-parallel converter: phase i of block k is x(Lk + i); parallel-to-serial converter: sample n is phase n mod L of block n / L (Fig. 3.11–3.13, p. 72–73 [89–90]).",
+      "aliases": [
+        "serial-to-parallel",
+        "parallel-to-serial",
+        "S/P",
+        "P/S",
+        "block converter"
+      ],
+      "lean": "DSP.toBlocks, DSP.fromBlocks, DSP.s2pSwitch, DSP.p2sSwitch",
+      "facts": [
+        "fromBlocks_toBlocks: P/S after S/P is the identity (Lean, proved)",
+        "toBlocks_fromBlocks: S/P after P/S is the identity on each phase i < L (Lean, proved)",
+        "s2pSwitch_eq, p2sSwitch_eq: the switched converters of Fig. 3.12–3.13 are toBlocks / fromBlocks (Lean, proved)",
+        "complete_system: Fig. 3.11 end to end = the SISO system delayed by L samples; one block delay is needed because block k is complete only at its last sample (Lean, proved)"
+      ]
+    },
+    {
+      "id": "fig310",
+      "label": "Fig. 3.10 3-parallel FIR",
+      "kind": "figure",
+      "status": "proved",
+      "book": "Fig. 3.10, eqs. 3.5–3.7, printed p. 70–71",
+      "pdf_page": 88,
+      "definition": "Fig. 3.10: parallel processing architecture for a 3-tap FIR filter with block size 3: 9 multipliers, 6 adders, block delays; critical path T_M + 2T_A, T_sample = (T_M + 2T_A)/3 (p. 71 [88]).",
+      "lean": "DSP.fig310",
+      "facts": [
+        "fig310_blockDelays: its delays and input phases are blockDelay / inPhase of blockFIR (Lean, decide)",
+        "fig310_counts: 9 = L·M multipliers, 6 = L·(M − 1) adders (Lean, decide)",
+        "fig310_cp: 14 u.t. with T_M = 10, T_A = 2 (Lean, proved)",
+        "fig310_samplePeriod: 14 ≤ 3·T_sample (Lean, proved)"
+      ]
+    },
+    {
+      "id": "tiby",
+      "label": "L-periodic time invariance",
+      "kind": "property",
+      "status": "proved",
+      "book": "§3.3, printed p. 70",
+      "pdf_page": 87,
+      "lean": "DSP.TimeInvariantBy, DSP.BlockTimeInvariant",
+      "aliases": [
+        "periodically time-varying",
+        "block time invariance",
+        "TimeInvariantBy",
+        "shift-L invariance"
+      ],
+      "definition": "A system commutes with a delay of L samples: S(z^{−L}x) = z^{−L}S(x). Exactly the systems whose L-parallel (block) version can be built from block delays, since a latch on a block line delays by L samples (p. 70 [87]). Every time-invariant system has it for every L; a periodically time-varying system with period P has it for multiples of P.",
+      "facts": [
+        "blocked_timeInvariant_iff: block-delay realizable iff L-periodic time invariant (Lean, proved)",
+        "TimeInvariant.by_: time-invariant implies it for every L (Lean, proved)",
+        "modulator_by2, modulator_not_by1: y(n) = (−1)^n x(n) has it for L = 2, not for L = 1 (Lean, proved)"
+      ]
+    },
+    {
+      "id": "finmem",
+      "label": "Finite-memory system",
+      "kind": "system",
+      "status": "proved",
+      "book": "§3.3",
+      "pdf_page": 87,
+      "lean": "DSP.finiteMemory, DSP.window",
+      "aliases": [
+        "finite memory",
+        "sliding window system",
+        "FIR-like nonlinear filter",
+        "moving window"
+      ],
+      "definition": "y(n) = f(x(n), x(n−1), …, x(n−M+1)) for some function f of the last M inputs: linear (the FIR, f = Σ b_j·_) or nonlinear (running max, median, rank-order, Volterra). Generalizes the FIR as the class that parallel processing handles with finite hardware.",
+      "facts": [
+        "blockFM_correct: L-parallel block-delay structure for every L (Lean, proved)",
+        "firSpec_finiteMemory: the FIR is the case f = dot product (Lean, proved)",
+        "blockMax_correct: a nonlinear example, the 2-tap running maximum (Lean, proved)"
+      ]
+    },
+    {
+      "id": "polyphase",
+      "label": "Polyphase / pseudo-circulant form",
+      "kind": "property",
+      "status": "proved",
+      "book": "§3.3; Ch. 9",
+      "pdf_page": 87,
+      "lean": "DSP.blockDelay_polyphase, DSP.inPhase_polyphase",
+      "aliases": [
+        "polyphase decomposition",
+        "pseudo-circulant matrix",
+        "polyphase components"
+      ],
+      "definition": "Split h into L polyphase components H_r(m) = h(Lm + r). In the L-parallel filter, output phase i gets H_{i−p}·X_p for input phases p ≤ i and z_B^{−1}H_{L+i−p}·X_p for p > i: a pseudo-circulant L×L transfer matrix.",
+      "facts": [
+        "blockDelay_polyphase: tap j = Lm + r of output phase i has block delay m + [r > i] (Lean, proved)",
+        "inPhase_polyphase: and reads input phase (i − r) mod L (Lean, proved)"
+      ]
+    },
+    {
+      "id": "lookahead",
+      "label": "Look-ahead (block IIR)",
+      "kind": "transformation",
+      "status": "partial",
+      "book": "§10.5, printed p. 339–340",
+      "pdf_page": 352,
+      "lean": "DSP.iir1_lookahead, DSP.blockIIR1",
+      "aliases": [
+        "look-ahead",
+        "look-ahead computation",
+        "block IIR",
+        "parallel IIR",
+        "incremental block processing"
+      ],
+      "definition": "Iterate the recursion so that the state is updated once per block: for y(n+1) = a·y(n) + u(n), y(n+4) = a⁴y(n) + a³u(n) + a²u(n+1) + au(n+2) + u(n+3) (eq. 10.51, p. 340 [353]). The loop keeps one block delay with multiplier a^L; the pole moves from a to a^L.",
+      "facts": [
+        "iir1_lookahead: y(n+t) = a^t·y(n) + Σ_{r<t} a^{t−1−r}u(n+r) (Lean, proved)",
+        "blockIIR1_correct: the L-parallel first-order IIR is correct for every L (Lean, proved)",
+        "pending: higher-order IIR, scattered look-ahead pipelining, stability (|a^L| ≤ |a|) and incremental block processing"
+      ],
+      "techniques": []
+    },
+    {
+      "id": "duality",
+      "label": "Pipelining–parallel processing duality",
+      "kind": "property",
+      "status": "partial",
+      "book": "§3.3, printed p. 69",
+      "pdf_page": 86,
+      "aliases": [
+        "duality",
+        "pipelining and parallel processing are duals"
+      ],
+      "definition": "\"Parallel processing and pipelining techniques are duals of each other, and if a computation can be pipelined, it can also be processed in parallel. Both techniques exploit concurrency available in the computation in different ways\" (p. 69 [86]). Pipelining interleaves independent computations (needs a feed-forward cutset); parallel processing duplicates hardware (needs L-periodic time invariance). In a pipelined system T_clk = T_sample, in a parallel one T_clk = L·T_sample (p. 71 [88]).",
+      "facts": [
+        "Both reduce the effective critical path: Fig. 3.2 (fig32_pipeline_eq_parallel, Lean, proved)",
+        "Every DFG of time-invariant nodes can be parallelized (unfold_sol) and every feed-forward cut pipelined (latchCut_response) (Lean, proved)",
+        "the book's statement is informal; no single Lean theorem"
+      ]
+    },
+    {
+      "id": "blockdelay",
+      "label": "Block delay (L-slow)",
+      "kind": "primitive",
+      "status": "proved",
+      "book": "§3.3, printed p. 70",
+      "pdf_page": 87,
+      "lean": "DSP.blockDelay, DSP.inPhase",
+      "aliases": [
+        "block delay",
+        "L-slow",
+        "z_B^-1"
+      ],
+      "definition": "\"Because of the MIMO structure, placing a latch at any line produces an effective delay of L clock cycles at the sample rate. Each delay element is referred to as a block delay (also referred to as L-slow)\" (p. 70 [87]). Tap j of output phase i needs ⌈(j − i)/L⌉ block delays on input line (i − j) mod L.",
+      "facts": [
+        "blockTap: the index identity behind all parallel results (Lean, proved)",
+        "blockDelay_le: at most ⌈(M − 1)/L⌉ per tap (Lean, proved)",
+        "toBlocks_delay, fromBlocks_delay: one block delay on every line = L sample delays (Lean, proved)"
+      ]
+    },
+    {
+      "id": "gdfg",
+      "label": "General DFG (equational semantics)",
+      "kind": "representation",
+      "status": "proved",
+      "book": "§1.4.3; Ch. 5",
+      "pdf_page": 53,
+      "lean": "DSP.GDFG, DSP.GDFG.Sol",
+      "aliases": [
+        "GDFG",
+        "behaviour of a DFG",
+        "DFG solution"
+      ],
+      "definition": "A DFG given by, for each node, its incoming edges (source, delays) and a node function of the external input and the incoming samples; a behaviour is one signal per node satisfying every node equation at every time. Allows loops, any delays and nonlinear nodes; used for unfolding.",
+      "facts": [
+        "unfold_sol / fold_sol: unfolding is a bijection of behaviours (Lean, proved)"
+      ]
+    },
+    {
+      "id": "m_power",
+      "label": "Dynamic power P = C_total·V₀²·f",
+      "kind": "metric",
+      "status": "proved",
+      "book": "§3.4 eq. 3.10, printed p. 74",
+      "pdf_page": 91,
+      "lean": "DSP.LowPower.power",
+      "aliases": [
+        "power",
+        "power consumption",
+        "dynamic power",
+        "CV^2f"
+      ],
+      "definition": "\"The power consumption of a CMOS circuit can be estimated using P = C_total·V₀²·f (3.10), where C_total denotes the total capacitance of the circuit, V₀ is the supply voltage, and f is the clock frequency of the circuit\" (p. 74 [91]). A first-order model.",
+      "facts": [
+        "power_pipelined: same C_total and f, supply βV₀: P = β²·P_seq (eq. 3.12, Lean, proved)",
+        "power_parallel: L·C_total at f/L, supply βV₀: P = β²·P_seq (eq. 3.24, Lean, proved)",
+        "power_scaled: the general form, c·C_total at f/c (Lean, proved)"
+      ],
+      "techniques": [
+        "T017",
+        "T018",
+        "T019",
+        "T116"
+      ]
+    },
+    {
+      "id": "m_tpd",
+      "label": "Propagation delay T_pd (CMOS)",
+      "kind": "metric",
+      "status": "proved",
+      "book": "§3.4 eq. 3.9, printed p. 74",
+      "pdf_page": 91,
+      "lean": "DSP.LowPower.tpd",
+      "aliases": [
+        "propagation delay",
+        "T_pd",
+        "gate delay model"
+      ],
+      "definition": "T_pd = C_charge·V₀ / (k(V₀ − V_t)²) (3.9), \"where C_charge denotes the capacitance to be charged/discharged in a single clock cycle, i.e., the capacitance along the critical path, V₀ is the supply voltage and V_t is the threshold voltage\" (p. 74 [91]). The clock period is set to the maximum T_pd.",
+      "facts": [
+        "voltage_equation: the scaled circuit (C₂, βV₀) meets ρ·T_seq iff C₂β(V₀ − V_t)² = ρC₁(βV₀ − V_t)² (Lean, proved)"
+      ]
+    },
+    {
+      "id": "vscale",
+      "label": "Supply-voltage scaling factor β",
+      "kind": "property",
+      "status": "proved",
+      "book": "§3.4.1–3.4.2, printed p. 75–77",
+      "pdf_page": 92,
+      "lean": "DSP.LowPower.PowerFactor",
+      "aliases": [
+        "beta",
+        "β",
+        "supply voltage scaling",
+        "voltage scaling",
+        "betaPoly"
+      ],
+      "definition": "The factor β by which the supply can be lowered (to βV₀) when a pipelined or parallel circuit keeps the original sample rate: \"the supply voltage can be reduced to βV₀, where β is a positive constant less than 1\" (p. 75 [92]). Both derivations give one quadratic with a speed-up factor a: betaPoly a V₀ V_t β := a(βV₀ − V_t)² − β(V₀ − V_t)² = 0, with a = M for M-level pipelining (eq. 3.15, p. 75 [92]), a = L for L-parallel processing (eq. 3.23, p. 77 [94]), and in general a = ρ·C₁/C₂ (clock ×ρ, C_charge C₁ → C₂). β is its feasible root: PowerFactor a V₀ V_t β := betaPoly = 0 ∧ βV₀ > V_t. The power then falls by the power reduction factor β².",
+      "facts": [
+        "general_factor: the delay model's same-rate condition is exactly betaPoly (ρC₁/C₂) V₀ V_t β = 0 (Lean, proved)",
+        "pipelining_factor: a = M, eq. 3.15, and P′/P = β² (Lean, proved)",
+        "parallel_factor: a = L, eq. 3.23, and P′/P = β² (Lean, proved)",
+        "betaPoly_at_threshold, betaPoly_at_one: betaPoly < 0 at β = V_t/V₀ and > 0 at β = 1 when a > 1, so a root lies between (Lean, proved)",
+        "powerFactor_unique: at most one feasible root (the two roots multiply to (V_t/V₀)²) (Lean, proved)",
+        "powerFactor_pos, powerFactor_lt_one: 0 < β < 1 when a > 1 (Lean, proved)",
+        "betaPoly_sign, bisect_invariant, bisect_width: past V_t/V₀, betaPoly x ≤ 0 iff x ≤ β; bisection on [V_t/V₀, 1] brackets β to width (1 − V_t/V₀)/2ⁿ (Lean, proved)",
+        "ex341_is_factor: Example 3.4.1 is a = 2; β ∈ (0.60333, 0.60334) (Lean, proved)",
+        "ex342_is_factor: Example 3.4.2 is a = 2·9/10 = 1.8, since C_charge goes 9C_A → 10C_A; β ∈ (0.6588, 0.6590) (Lean, proved)"
+      ],
+      "techniques": [
+        "T116"
+      ]
+    },
+    {
+      "id": "lowpower",
+      "label": "Pipelining / parallel processing for low power",
+      "kind": "transformation",
+      "status": "proved",
+      "book": "§3.4, printed p. 74–80",
+      "pdf_page": 91,
+      "lean": "DSP.LowPower.power_scaled",
+      "aliases": [
+        "low power",
+        "power reduction",
+        "supply voltage reduction"
+      ],
+      "definition": "Use the speed gained by pipelining or parallel processing to lower the supply voltage instead, keeping the sample rate: \"There are two main advantages of using pipelining and parallel processing: Higher speed, Lower power\" (p. 74 [91]). Power falls by β².",
+      "facts": [
+        "power_pipelined, power_parallel: P = β²·P_seq (Lean, proved)",
+        "eq315, eq323: the equations for β (Lean, proved)",
+        "lowPower_same_rate: any two DFGs with equal C_total; G′ at βV₀ meets G's clock iff C₂β(V₀ − V_t)² = C₁(βV₀ − V_t)², then P′ = β²P (Lean, proved)",
+        "lowPower_pipelined_M: cutset-pipelined DFG with C_charge divided by M gives eq. 3.15 and P = β²P (Lean, proved)",
+        "ex341_graph: Example 3.4.1 derived from the Fig. 3.7 and Fig. 3.8 graphs themselves (Lean, proved)",
+        "ex341_tally: β = 0.6033 ± 0.00005 and 36.4 % confirmed; the book's V = 3.0165 V is 5 × the rounded β, exact V ∈ (3.01665, 3.0167) (Lean, proved)",
+        "Example 3.4.2 reproduced to 4 decimals (Lean, proved)"
+      ],
+      "techniques": [
+        "T017",
+        "T018",
+        "T019"
+      ]
+    },
+    {
+      "id": "iobound",
+      "label": "Communication (I/O) bound",
+      "kind": "property",
+      "status": "proved",
+      "book": "§3.3, printed p. 71",
+      "pdf_page": 88,
+      "lean": "DSP.DFG.SupportsSamplePeriodIO, DSP.DFG.CommunicationBounded",
+      "aliases": [
+        "I/O bound",
+        "communication bounded",
+        "I/O bottleneck",
+        "pad delay"
+      ],
+      "definition": "\"If, for example, output-pad delay plus input-pad delay and the wire delay between the two chips is 8 nsec then T_clk has to be greater than or equal to 8 nsec. If the critical path computation time is less than 8 nsec, then the I/O bound dominates and this system is communication bounded. … once this has been reached, pipelining can no longer increase the speed. At this point, pipelining can be combined with parallel processing\" (p. 71 [88], Fig. 3.14).",
+      "facts": [
+        "supportsIO_iff: sample period T_s is reachable with block size L iff max(CP, T_io) ≤ L·T_s (Lean, proved)",
+        "pipelining_io_limit: with L = 1, whatever the pipelining, T_s ≥ T_io (Lean, proved)",
+        "parallel_io: with block size L, T_s = max(CP, T_io)/L is reachable (Lean, proved)",
+        "io_example: T_io = 8: Fig. 3.8 (CP 6) only reaches T_s = 8; Fig. 3.10 (L = 3) reaches 5 (Lean, proved)"
+      ]
+    },
+    {
+      "id": "toggle",
+      "label": "Switch (toggle switch) and switch group",
+      "kind": "primitive",
+      "status": "proved",
+      "book": "Fig. 3.12–3.13, printed p. 72–73",
+      "pdf_page": 89,
+      "lean": "DSP.ToggleSwitch, DSP.switchGroup",
+      "aliases": [
+        "toggle switch",
+        "switch",
+        "switch group",
+        "commutator",
+        "sampling switch"
+      ],
+      "definition": "In the converters of Fig. 3.12–3.13 (p. 72–73 [89–90]) each switch is labelled T: it closes once per block clock T while samples arrive every T/L. The L switches share one dashed control line marked 4k + 3 (serial-to-parallel) or 4k (parallel-to-serial), so they close together: a switch group. The book's text does not name them; here a toggle switch with period L and phase φ passes x(n) at n = Lk + φ.",
+      "facts": [
+        "s2pSwitch_eq: delay line + a switch group closing at n = Lk + L − 1 is the serial-to-parallel converter (Lean, proved)",
+        "p2sSwitch_eq: a switch group loading a shift register at n = Lk is the parallel-to-serial converter (Lean, proved)"
+      ]
+    },
+    {
+      "id": "c_charge",
+      "label": "Charging capacitance C_charge",
+      "kind": "metric",
+      "status": "proved",
+      "book": "§3.4 eq. 3.9, printed p. 74–75",
+      "pdf_page": 91,
+      "lean": "DSP.LowPower.ChargeCap",
+      "aliases": [
+        "C_charge",
+        "charging capacitance",
+        "critical-path capacitance",
+        "capacitance charged per clock"
+      ],
+      "definition": "\"C_charge denotes the capacitance to be charged/discharged in a single clock cycle, i.e., the capacitance along the critical path\" (p. 74 [91]); in an M-level pipelined system it \"is reduced to C_charge/M\" (p. 75 [92]), while \"in an L-parallel system, the charging capacitance does not usually change\" (p. 76 [93]). In Lean: give each DFG node a capacitance (units of one adder, C_A); C_charge is the largest total capacitance on any delay-free path, i.e. the critical path of the capacitance-weighted graph: ChargeCap g cap C := (capGraph g cap).CriticalPath C. It sets the clock period through T_pd (3.9): clockPeriod k Cu C V Vt.",
+      "facts": [
+        "chargeCap_unique: C_charge of a graph is unique (Lean, proved)",
+        "pipelining_chargeCap_le: cutset pipelining (latchCut) never increases C_charge, any DFG and cut (Lean, proved)",
+        "g37_chargeCap: Fig. 3.7 has C_charge = C_M + C_A = 6 C_A (eq. 3.16) (Lean, proved)",
+        "g38_chargeCap: Fig. 3.8 has C_charge = 3 C_A (eq. 3.17) (Lean, proved)"
+      ],
+      "techniques": [
+        "T017"
+      ]
+    },
+    {
+      "id": "c_total",
+      "label": "Total capacitance C_total",
+      "kind": "metric",
+      "status": "proved",
+      "book": "§3.4 eq. 3.10, printed p. 74–75",
+      "pdf_page": 91,
+      "lean": "DSP.LowPower.totalCap",
+      "aliases": [
+        "C_total",
+        "total capacitance",
+        "switched capacitance"
+      ],
+      "definition": "\"C_total denotes the total capacitance of the circuit\" (p. 74 [91]), the capacitance switched each clock in P = C_total·V₀²·f (3.10). Under pipelining \"the total capacitance does not change\" (p. 75 [92]); an L-parallel system has L times it (p. 76 [93]). In Lean: totalCap g cap := Σ over the DFG's nodes of cap v (units of C_A), and circuitPower g cap Cu V f := power (totalCap g cap · Cu) V f. Delay elements: the book's worked examples count only operators, and Problem 3.10 says to \"Neglect the propagation delay and capacitance of delay elements in calculation of critical path or power consumption\" (p. 86 [103]). The extended model totalCapR g cap C_R := C_nodes + C_R·D(G) adds C_R per delay unit (see register capacitance); C_R = 0 is the book's model.",
+      "facts": [
+        "pipelining_keeps_totalCap: latchCut keeps C_total, any DFG and cut (Lean, proved, rfl)",
+        "totalCap_37_38: Fig. 3.7 and Fig. 3.8 both have 17 C_A (Lean, proved)",
+        "latchCut_totalCapR: with registers, cutset pipelining adds exactly C_R·|cutset| (Lean, proved)"
+      ],
+      "techniques": [
+        "T017"
+      ]
+    },
+    {
+      "id": "powerred",
+      "label": "Power reduction factor β²",
+      "kind": "metric",
+      "status": "proved",
+      "book": "§3.4 eqs. 3.12, 3.24, printed p. 75–77",
+      "pdf_page": 92,
+      "lean": "DSP.LowPower.powerReduction",
+      "aliases": [
+        "power reduction factor",
+        "power ratio",
+        "P_pip/P_seq",
+        "P_par/P_seq",
+        "β²"
+      ],
+      "definition": "The ratio P′/P of the power after pipelining or parallel processing at the same sample rate to the power before: \"P_pip = C_total β²V₀² f = β² P_seq\" (3.12, p. 75 [92]) and \"P_par = (LC_charge)(βV₀)²(f/L) = β²P_seq\" (3.24, p. 77 [94]). In Lean powerReduction β := β², with β the supply scaling factor (PowerFactor).",
+      "facts": [
+        "powerReduction_bounds: 0 < β² < 1 whenever the speed-up a > 1 (Lean, proved)",
+        "pipelining_factor, parallel_factor: P′ = powerReduction β · P (Lean, proved)",
+        "Example 3.4.1: 36.40–36.41 % (book 36.4 %); Example 3.4.2: 43.40–43.43 % (book 43.41 %) (Lean, proved)",
+        "power_with_registers: with register capacitance C_R and ΔD added delays, P′/P = β²(1 + C_R·ΔD/C_total) (Lean, proved)",
+        "ex341_registers: Example 3.4.1 saves power for every C_R; ratio between 36.4 % and 91.03 % (Lean, proved)"
+      ],
+      "techniques": [
+        "T017",
+        "T018",
+        "T019"
+      ]
+    },
+    {
+      "id": "c_reg",
+      "label": "Register capacitance C_R (delay elements)",
+      "kind": "metric",
+      "status": "proved",
+      "book": "Problems 3.10–3.11, printed p. 86–87",
+      "pdf_page": 103,
+      "lean": "DSP.LowPower.totalCapR",
+      "aliases": [
+        "C_R",
+        "register capacitance",
+        "latch capacitance",
+        "C_latch",
+        "delay element capacitance",
+        "pipelining overhead"
+      ],
+      "definition": "Delay elements are registers, so they do have capacitance and switch every clock (their clock load included). The book's model leaves it out: Problem 3.10 says \"Neglect the propagation delay and capacitance of delay elements in calculation of critical path or power consumption\" (p. 86 [103]); Problem 3.11 adds it: \"Let C_latch represent the total capacitance of the latches used for 1 pipelining stage … assume the propagation delay of the latch to be negligible\" (p. 87 [104]); and p. 74 [91] warns that for fine-grain pipelining \"the hardware overhead and the latency increase due to latches may be significant\". In Lean each delay unit adds C_R: totalCapR g cap C_R = C_nodes + C_R·D(G). Register delay stays neglected, so C_charge and β are unchanged.",
+      "facts": [
+        "latchCut_totalCapR: cutset pipelining adds C_R·|cutset|; k levels add C_R·k·|C| (Lean, proved)",
+        "power_with_registers: P′/P = β²(1 + C_R·ΔD/C_total) (Lean, proved)",
+        "breakEven: pipelining saves power iff C_R(β²(D + ΔD) − D) < C_nodes(1 − β²); if β²(D + ΔD) ≤ D it saves for every C_R, otherwise iff C_R < C_nodes(1 − β²)/(β²(D + ΔD) − D) (Lean, proved)",
+        "ex341_registers: Example 3.4.1 (D 2 → 5, C_nodes 17 C_A): β²·5 < 2, so it saves for every C_R; ratio ≤ β²·5/2 < 91.03 % (Lean, proved)",
+        "ex341_CR_one: at C_R = C_A the ratio is 42.14–42.16 % instead of 36.4 % (Lean, proved)"
+      ],
+      "techniques": [
+        "T017"
+      ]
+    },
+    {
+      "id": "fastfir",
+      "label": "Fast parallel FIR (FFA)",
+      "kind": "transformation",
+      "status": "proved",
+      "book": "Fig. 3.18(c), printed p. 78–81; §9.2.2, p. 260–270",
+      "pdf_page": 95,
+      "lean": "DSP.FastFIR.ffa_correct",
+      "aliases": [
+        "fast FIR algorithm",
+        "FFA",
+        "area-efficient parallel filter",
+        "reduced-complexity parallel FIR",
+        "fast parallel filter",
+        "Karatsuba",
+        "Fig. 3.18(c)"
+      ],
+      "definition": "An L-parallel FIR filter that computes the block of L outputs with fewer than L² sub-filters, trading multiplications for pre/post additions. Fig. 3.18(c) \"requires 6 multipliers as opposed to 8 required by the parallel filter in Fig. 3.18(b)\" (p. 80 [97]); \"the L-parallel filter can be implemented using approximately (2L − 1) filtering operations of length (N/L)\" (p. 260 [274]). The 2-parallel FFA is Y₀ = H₀X₀ + z⁻¹H₁X₁, Y₁ = (H₀+H₁)(X₀+X₁) − H₀X₀ − H₁X₁ (9.18). In Lean an FFA is a bilinear algorithm (A, B, C) and one theorem proves every valid one correct for every N.",
+      "facts": [
+        "ffa_correct: every valid FFA computes y(Lk + j), for every N, taps and input (Lean, proved)",
+        "ffa2_correct, ffa3_correct, plainFFA_valid: 2-FFA (Fig. 3.18(c)), 3-FFA (eq. 9.25) and the plain L-parallel filter for every L (Lean, proved)",
+        "nested_correct, ffa23_correct: nesting FFAs gives any L = 2ᵃ3ᵇ (and any L with plain steps), N-tap (Lean, proved)",
+        "ffa23_mults: 3ᵃ·6ᵇ·N/L multipliers; example921: 72 multipliers, 96/98 adders (Lean, proved)",
+        "ffa2_nonlinear_fails: needs bilinear sub-filters; a squaring sub-system breaks it (Lean, proved)",
+        "ex343_root, ex343_ratio: Example 3.4.3 power 43.61 % (Lean, proved)"
+      ],
+      "techniques": []
+    },
+    {
+      "id": "ffa_valid",
+      "label": "Bilinear algorithm (FFA validity)",
+      "kind": "property",
+      "status": "proved",
+      "book": "§9.2.2, printed p. 260–264",
+      "pdf_page": 274,
+      "lean": "DSP.FastFIR.FFA.Valid",
+      "aliases": [
+        "bilinear algorithm",
+        "tensor identity",
+        "FFA validity",
+        "polyphase product",
+        "polynomial product mod (w^L − z⁻¹)"
+      ],
+      "definition": "An FFA (A, B, C) is valid when Σₛ A(s,i)·B(s,l)·C(j,s,d) equals the coefficient of HᵢXₗz⁻ᵈ in the plain L-parallel filter: 1 if d = 0 and i + l = j, or d = 1 and i + l = j + L, else 0. This says the algorithm computes the polynomial product of the polyphase components with the upper L − 1 terms folded back with one block delay (as in Parhi, Asilomar 2025: the last L − 1 outputs of the (2L − 1)-point convolution are added to the first L − 1). It is a finite check (decide).",
+      "facts": [
+        "ffa_correct: Valid ⇒ correct filter, all N (Lean, proved)",
+        "FFA.valid_of_check: decide checks it on concrete tables (Lean, proved)",
+        "precondition: the sub-filter operation must be bilinear (linear in taps and input); ffa2_nonlinear_fails (Lean, proved)"
+      ],
+      "techniques": []
+    },
+    {
+      "id": "rewrite_rule",
+      "label": "Rewrite rule (proved, for e-graph DSE)",
+      "kind": "transformation",
+      "status": "proved",
+      "book": "KB construction (no book section); rules come from §1.2, §1.4, §3.2, §3.4, §9.2.2 facts",
+      "pdf_page": 52,
+      "lean": "DSP.Rules.Rule",
+      "aliases": [
+        "rewrite rule",
+        "e-graph rule",
+        "egglog rule",
+        "term rewrite",
+        "equality saturation",
+        "local transformation",
+        "rule certificate",
+        "DSE certificate"
+      ],
+      "definition": "A local structure-to-structure transformation on terms of a small system language (Id, Gain, Delay, Conv, Down, Up, Sq, Ffa, Seq, Par): a pattern lhs, a pattern rhs and executable side conditions (linear, time invariant, M > 0, M | k, block size | taps). In Lean a rule is a value of type DSP.Rules.Rule whose field `sound` proves lhs = rhs as systems for every substitution meeting the guards, so a rule cannot exist without its proof. The export for e-graph tools (JSON + egglog, /api/rules) is generated from these values, and a DSE result can be replayed by DSP.Rules.replay, which returns the final term together with its equivalence proof.",
+      "facts": [
+        "Rule.sound: every rule in DSP.Rules.allRules is proved for all substitutions meeting its guards (Lean, proved)",
+        "Term.isLinear_sound, Term.isTI_sound: the guards decided on terms imply Linear / TimeInvariant (Lean, proved)",
+        "replay_sound: a replayed certificate is equivalent to its start term (Lean, proved)",
+        "noble_up, up_up, up_down, down_down, ti_delay, linear_gain, par_seq_right: new rule theorems in Rewrite.lean (Lean, proved)",
+        "down_delay_not_comm: a delay does not commute with a decimator, so ti-delay needs its guard (Lean, proved)"
+      ]
+    },
+    {
+      "id": "m_area",
+      "label": "Area (linear model)",
+      "kind": "metric",
+      "status": "proved",
+      "book": "§3.4 p. 78–81; §8.2 p. 229; §9.1 p. 255; §9.2.2 p. 268",
+      "pdf_page": 97,
+      "lean": "DSP.Area.area",
+      "aliases": [
+        "area",
+        "silicon area",
+        "hardware complexity",
+        "area model",
+        "area-efficient",
+        "A_M",
+        "A_A",
+        "A_R"
+      ],
+      "definition": "Area = A_M·#multipliers + A_A·#adders + A_R·#delay elements for an area model (A_M, A_A, A_R). The book reasons with multiplier counts (\"6 multipliers as opposed to 8\", p. 80 [97]) because \"an adder has much smaller area and computation time than a multiplier\" (p. 229 [244]), and \"the hardware complexity of a multiplier is proportional to the square of the wordlength\" (p. 450 [461]); the word-level model is A_M = W², A_A = A_R = W. The analyzer returns it as values.area.",
+      "facts": [
+        "fig318_area: Fig. 3.18(c) < (b) iff A_A < 2·A_M + A_R (Lean, proved)",
+        "ffa2_vs_plain2, ffa3_vs_plain3: exact condition for an FFA stage to save area, any inner structure and N (Lean, proved)",
+        "ffa2_always_for_long_filters: n ≥ 3 taps per sub-filter always saves (Lean, proved)",
+        "ffa2_can_lose: A_M = 1, A_A = 3 makes (c) larger (Lean, proved)",
+        "ffa22_book_44, ffa22_area_W16: 43.75 % is the multiplier ratio; 42.6 % in area at W = 16 (Lean, proved)"
+      ]
+    },
+    {
+      "id": "loop",
+      "label": "Loop (cycle)",
+      "kind": "concept",
+      "status": "proved",
+      "book": "§2.2–2.3, printed p. 43–47",
+      "pdf_page": 60,
+      "lean": "DSP.SFG.WalkFrom, DSP.SFG.IsLoop",
+      "definition": "A loop is a directed path that begins and ends at the same node (§2.3). In an SFG/DFG every loop must hold at least one delay; its delays and computation time set the iteration bound. A feed-forward cutset never crosses a loop (ffCut_loop_uncut).",
+      "aliases": [
+        "loop",
+        "cycle",
+        "feedback loop",
+        "recursive loop"
+      ],
+      "facts": [
+        "ffCut_loop_uncut: no branch of a loop crosses a feed-forward cutset",
+        "loop_cut_not_feedForward: a cut separating two nodes of a loop is not feed-forward",
+        "latchCut_fixes_loops: pipelining leaves every loop branch unchanged"
+      ]
+    },
+    {
+      "id": "causal_sfg",
+      "label": "No delay-free loop (causal SFG)",
+      "kind": "property",
+      "status": "proved",
+      "book": "§2.2, printed p. 44",
+      "pdf_page": 61,
+      "lean": "DSP.SFG.Causal",
+      "definition": "An SFG/DFG is computable when every loop contains at least one delay, equivalently the delay-free branches form an acyclic graph. Formalized as a rank that increases along every branch without delay (SFG.Causal); it makes the IIR semantics well defined and unique.",
+      "aliases": [
+        "computable",
+        "no delay-free loop",
+        "causal SFG"
+      ]
+    },
+    {
+      "id": "intrinsics",
+      "label": "Algorithmic intrinsics",
+      "kind": "metric",
+      "status": "proved",
+      "book": "§1.4 (iteration), §3.3–3.4 p. 74–79",
+      "pdf_page": 91,
+      "lean": "DSP.PPA.Intrinsics",
+      "aliases": [
+        "algorithmic intrinsics",
+        "intrinsic parameters",
+        "operation count",
+        "memory",
+        "degree of parallelism",
+        "data transfer rate",
+        "I/O words"
+      ],
+      "definition": "Technology-free description of an architecture per iteration (one clock): (1) operations (multipliers, adders), (2) memory (delay elements), (3) degree of parallelism L (samples per iteration), (4) data transfer (words in + out per iteration), plus the composition of the critical path (multipliers and adders on it). Power, performance and area are functions of these and of the technology parameters (DSP.PPA).",
+      "facts": [
+        "area_mono, cap_mono: area and switched capacitance are monotone in every intrinsic (proved)",
+        "dataRate_eq: data rate = (IO/L)·(1/T_s); dataRate_block: a block design transfers (n_in + n_out)/T_s words per u.t. whatever L (proved)",
+        "replicate_area / replicate_power / replicate_slack: L-fold replication gives L× area, the same power at the same rate and supply, L× timing slack (proved)",
+        "pipeline_area / pipeline_power: ΔR registers cost A_R·ΔR area and C_R·ΔR·V²/(L·T_s) power (proved)"
+      ]
+    },
+    {
+      "id": "ppa",
+      "label": "PPA objectives (power, performance, area)",
+      "kind": "metric",
+      "status": "proved",
+      "book": "§3.4 eqs. 3.9, 3.10, 3.12, 3.24, printed p. 74–79",
+      "pdf_page": 91,
+      "lean": "DSP.PPA.objFastest, DSP.PPA.powerAt, DSP.PPA.area",
+      "aliases": [
+        "PPA",
+        "power performance area",
+        "cost function",
+        "fitness",
+        "objective vector"
+      ],
+      "definition": "Three levels. (1) Intrinsic (default, no technology): the objective vector is the graph's own numbers, all minimised: resources M, A, R, IO (area), work per sample M/L, A/L, R/L, IO/L (power), critical-path operations per sample cpM/L, cpA/L (performance) (DSP.PPA.absObj). (2) Relative (generic): P, T, A relative to a baseline design from technology ratios only (T_M:T_A, C_M:C_A:C_R:C_IO, A_M:A_A:A_R:A_IO, V_t/V_0, β = V/V_0). (3) Target: absolute technology values, P = C_iter·V²/(L·T_s) (eq. 3.10 with the clock L·T_s), T = sample period, A = A_M·M + A_A·A + A_R·R + A_IO·IO.",
+      "facts": [
+        "intrLe_sound: a design no worse in the ten intrinsic objectives is no worse in area, energy per sample, power at any rate and sample period for every admissible technology (proved)",
+        "relative_invariant: P, A, T relative to a baseline are unchanged by any scaling of capacitance, area, delay or voltage (proved)",
+        "power_eq_energy_rate: P = energy per sample × sample rate (proved)",
+        "scaled_power: P(βV0) = β²·P(V0) (eqs. 3.12/3.24, proved)",
+        "beta_meets_rate: with a = L·T_s/T_cp, the book's β makes the critical path exactly L·T_s (proved)",
+        "Evaluator app/ppa.py checked against the exact rationals Lean prints (ppa.json, tests/test_ppa.py); API POST /api/ppa, MCP ppa_evaluate"
+      ]
+    },
+    {
+      "id": "pareto",
+      "label": "Pareto optimality and parametric cost",
+      "kind": "property",
+      "status": "proved",
+      "book": "(design-space exploration; not in the book)",
+      "pdf_page": 91,
+      "lean": "DSP.PPA.Dominates, DSP.PPA.ParetoOptimal, DSP.PPA.cost",
+      "aliases": [
+        "Pareto front",
+        "Pareto optimal",
+        "dominance",
+        "weighted cost",
+        "scalarisation",
+        "epsilon constraint"
+      ],
+      "definition": "Design a dominates b if a is no worse in power, sample period and area and strictly better in one. A design is Pareto-optimal in a candidate set if no candidate dominates it. The parametric cost J_w = w_P·P/P_ref + w_T·T/T_ref + w_A·A/A_ref with positive weights scalarises the three objectives for OpenEvolve / e-graph extraction.",
+      "facts": [
+        "IntrDominates: componentwise dominance on the intrinsic objectives, the default Pareto test of /api/ppa (decidable, evaluated in Lean for ppa.json)",
+        "dominates_cost_lt: dominance strictly lowers every positive-weight cost (proved)",
+        "weighted_min_pareto: a minimiser of J_w over any candidate list (also one filtered by constraints) is Pareto-optimal (proved)",
+        "pareto_exists: every non-empty candidate list has a Pareto-optimal design (proved)",
+        "dominates_irrefl, dominates_trans: dominance is a strict partial order (proved)"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "delay",
+      "to": "signal",
+      "rel": "operates-on"
+    },
+    {
+      "from": "mult",
+      "to": "signal",
+      "rel": "operates-on"
+    },
+    {
+      "from": "adder",
+      "to": "signal",
+      "rel": "operates-on"
+    },
+    {
+      "from": "delay",
+      "to": "lti",
+      "rel": "is-a"
+    },
+    {
+      "from": "mult",
+      "to": "lti",
+      "rel": "is-a"
+    },
+    {
+      "from": "adder",
+      "to": "linear",
+      "rel": "is"
+    },
+    {
+      "from": "lti",
+      "to": "linear",
+      "rel": "requires"
+    },
+    {
+      "from": "lti",
+      "to": "ti",
+      "rel": "requires"
+    },
+    {
+      "from": "conv",
+      "to": "lti",
+      "rel": "is-a"
+    },
+    {
+      "from": "conv",
+      "to": "causal",
+      "rel": "is"
+    },
+    {
+      "from": "conv",
+      "to": "dsp",
+      "rel": "is-a"
+    },
+    {
+      "from": "fir",
+      "to": "conv",
+      "rel": "special-case-of"
+    },
+    {
+      "from": "iir",
+      "to": "conv",
+      "rel": "special-case-of"
+    },
+    {
+      "from": "corr",
+      "to": "conv",
+      "rel": "expressible-as"
+    },
+    {
+      "from": "sfg",
+      "to": "delay",
+      "rel": "built-from"
+    },
+    {
+      "from": "sfg",
+      "to": "mult",
+      "rel": "built-from"
+    },
+    {
+      "from": "sfg",
+      "to": "adder",
+      "rel": "built-from"
+    },
+    {
+      "from": "direct",
+      "to": "sfg",
+      "rel": "instance-of"
+    },
+    {
+      "from": "transposed",
+      "to": "sfg",
+      "rel": "instance-of"
+    },
+    {
+      "from": "direct",
+      "to": "fir",
+      "rel": "realizes"
+    },
+    {
+      "from": "transposed",
+      "to": "fir",
+      "rel": "realizes"
+    },
+    {
+      "from": "transposed",
+      "to": "direct",
+      "rel": "transpose-of"
+    },
+    {
+      "from": "transpose",
+      "to": "transposed",
+      "rel": "produces"
+    },
+    {
+      "from": "fig120",
+      "to": "direct",
+      "rel": "drawn-as"
+    },
+    {
+      "from": "fig121",
+      "to": "transposed",
+      "rel": "drawn-as"
+    },
+    {
+      "from": "fig120",
+      "to": "bd",
+      "rel": "instance-of"
+    },
+    {
+      "from": "fig121",
+      "to": "bd",
+      "rel": "instance-of"
+    },
+    {
+      "from": "sfg",
+      "to": "conv",
+      "rel": "realizes (finite h, proved)"
+    },
+    {
+      "from": "sfg",
+      "to": "iir",
+      "rel": "realizes with feedback (open)"
+    },
+    {
+      "from": "bd",
+      "to": "sfg",
+      "rel": "abstracted-by (Fig. 1.20 → 1.22a), linear only"
+    },
+    {
+      "from": "bd",
+      "to": "dfg",
+      "rel": "mapped-to (Fig. 1.20 → 1.24a)"
+    },
+    {
+      "from": "sfg",
+      "to": "dfg",
+      "rel": "mapped-to: adders/multipliers become timed nodes"
+    },
+    {
+      "from": "transpose",
+      "to": "sfg",
+      "rel": "acts-on (SISO, proved for all)"
+    },
+    {
+      "from": "fig124a",
+      "to": "dfg",
+      "rel": "instance-of"
+    },
+    {
+      "from": "fig124b",
+      "to": "dfg",
+      "rel": "instance-of"
+    },
+    {
+      "from": "fig124a",
+      "to": "fig120",
+      "rel": "derived-from"
+    },
+    {
+      "from": "fig124b",
+      "to": "fig121",
+      "rel": "derived-from"
+    },
+    {
+      "from": "retime",
+      "to": "dfg",
+      "rel": "acts-on"
+    },
+    {
+      "from": "unfold",
+      "to": "dfg",
+      "rel": "acts-on"
+    },
+    {
+      "from": "pipeline",
+      "to": "dfg",
+      "rel": "acts-on"
+    },
+    {
+      "from": "m_ops",
+      "to": "bd",
+      "rel": "readable-from"
+    },
+    {
+      "from": "m_ops",
+      "to": "sfg",
+      "rel": "readable-from"
+    },
+    {
+      "from": "m_ops",
+      "to": "dfg",
+      "rel": "readable-from"
+    },
+    {
+      "from": "m_delays",
+      "to": "bd",
+      "rel": "readable-from"
+    },
+    {
+      "from": "m_delays",
+      "to": "sfg",
+      "rel": "readable-from"
+    },
+    {
+      "from": "m_delays",
+      "to": "dfg",
+      "rel": "readable-from"
+    },
+    {
+      "from": "m_cp",
+      "to": "dfg",
+      "rel": "needs node times of"
+    },
+    {
+      "from": "m_tinf",
+      "to": "dfg",
+      "rel": "defined-on (loops)"
+    },
+    {
+      "from": "m_rate",
+      "to": "m_cp",
+      "rel": "bounded-by"
+    },
+    {
+      "from": "m_rate",
+      "to": "m_tinf",
+      "rel": "bounded-by"
+    },
+    {
+      "from": "m_rate",
+      "to": "m_par",
+      "rel": "divided-by"
+    },
+    {
+      "from": "m_bw",
+      "to": "m_rate",
+      "rel": "derived-from"
+    },
+    {
+      "from": "unfold",
+      "to": "m_par",
+      "rel": "sets L = J"
+    },
+    {
+      "from": "transpose",
+      "to": "m_ops",
+      "rel": "preserves (proved)"
+    },
+    {
+      "from": "transpose",
+      "to": "m_delays",
+      "rel": "preserves (proved)"
+    },
+    {
+      "from": "transpose",
+      "to": "m_cp",
+      "rel": "reduces (FIR: p. 69)"
+    },
+    {
+      "from": "pipeline",
+      "to": "m_cp",
+      "rel": "reduces"
+    },
+    {
+      "from": "retime",
+      "to": "m_tinf",
+      "rel": "preserves (Prop. 4.2.3)"
+    },
+    {
+      "from": "datadriven",
+      "to": "dfg",
+      "rel": "property-of"
+    },
+    {
+      "from": "prec",
+      "to": "dfg",
+      "rel": "edges-are"
+    },
+    {
+      "from": "intra",
+      "to": "prec",
+      "rel": "is-a"
+    },
+    {
+      "from": "inter",
+      "to": "prec",
+      "rel": "is-a"
+    },
+    {
+      "from": "datadriven",
+      "to": "prec",
+      "rel": "respects"
+    },
+    {
+      "from": "c_lsr",
+      "to": "linear",
+      "rel": "is"
+    },
+    {
+      "from": "c_lmr",
+      "to": "linear",
+      "rel": "is"
+    },
+    {
+      "from": "c_lsr",
+      "to": "rate",
+      "rel": "single-rate"
+    },
+    {
+      "from": "c_lmr",
+      "to": "rate",
+      "rel": "multirate"
+    },
+    {
+      "from": "c_nsr",
+      "to": "rate",
+      "rel": "single-rate"
+    },
+    {
+      "from": "c_nmr",
+      "to": "rate",
+      "rel": "multirate"
+    },
+    {
+      "from": "c_nsr",
+      "to": "linear",
+      "rel": "is not"
+    },
+    {
+      "from": "c_nmr",
+      "to": "linear",
+      "rel": "is not"
+    },
+    {
+      "from": "fir",
+      "to": "c_lsr",
+      "rel": "example-of"
+    },
+    {
+      "from": "decim",
+      "to": "c_lmr",
+      "rel": "example-of"
+    },
+    {
+      "from": "sq",
+      "to": "c_nsr",
+      "rel": "example-of"
+    },
+    {
+      "from": "sqdec",
+      "to": "c_nmr",
+      "rel": "example-of"
+    },
+    {
+      "from": "decim",
+      "to": "ti",
+      "rel": "is not (proved)"
+    },
+    {
+      "from": "sq",
+      "to": "ti",
+      "rel": "is (proved)"
+    },
+    {
+      "from": "sqdec",
+      "to": "sq",
+      "rel": "built-from"
+    },
+    {
+      "from": "sqdec",
+      "to": "decim",
+      "rel": "built-from"
+    },
+    {
+      "from": "sfg",
+      "to": "c_lsr",
+      "rel": "describes (only this class, p. 35)"
+    },
+    {
+      "from": "dfg",
+      "to": "c_lsr",
+      "rel": "describes"
+    },
+    {
+      "from": "dfg",
+      "to": "c_lmr",
+      "rel": "describes"
+    },
+    {
+      "from": "dfg",
+      "to": "c_nsr",
+      "rel": "describes"
+    },
+    {
+      "from": "dfg",
+      "to": "c_nmr",
+      "rel": "describes (p. 37)"
+    },
+    {
+      "from": "bd",
+      "to": "c_nmr",
+      "rel": "describes (p. 37)"
+    },
+    {
+      "from": "inter",
+      "to": "delay",
+      "rel": "carried-by (w ≥ 1)"
+    },
+    {
+      "from": "bd",
+      "to": "algorithm",
+      "rel": "represents"
+    },
+    {
+      "from": "sfg",
+      "to": "algorithm",
+      "rel": "represents"
+    },
+    {
+      "from": "dfg",
+      "to": "algorithm",
+      "rel": "represents"
+    },
+    {
+      "from": "conv",
+      "to": "algorithm",
+      "rel": "is-an"
+    },
+    {
+      "from": "dfg",
+      "to": "conv",
+      "rel": "realizes (finite h, proved)"
+    },
+    {
+      "from": "fig124a",
+      "to": "fir",
+      "rel": "realizes (proved)"
+    },
+    {
+      "from": "transpose",
+      "to": "pathsum",
+      "rel": "proved-via"
+    },
+    {
+      "from": "pathsum",
+      "to": "sfg",
+      "rel": "semantics-of"
+    },
+    {
+      "from": "lin_dfg",
+      "to": "dfg",
+      "rel": "subclass-of"
+    },
+    {
+      "from": "lin_dfg",
+      "to": "sfg",
+      "rel": "is-an (toSFG, proved)"
+    },
+    {
+      "from": "linear",
+      "to": "lin_dfg",
+      "rel": "defines"
+    },
+    {
+      "from": "transpose",
+      "to": "lin_dfg",
+      "rel": "acts-on via SFG (proved)"
+    },
+    {
+      "from": "sqdbl",
+      "to": "transpose",
+      "rel": "counterexample (nonlinear)"
+    },
+    {
+      "from": "transposed",
+      "to": "transpose",
+      "rel": "instance-of (proved)"
+    },
+    {
+      "from": "cascade",
+      "to": "conv",
+      "rel": "commutes for (proved)"
+    },
+    {
+      "from": "transpose",
+      "to": "cascade",
+      "rel": "reverses stage order of (proved)"
+    },
+    {
+      "from": "sfg",
+      "to": "conv",
+      "rel": "computes a (response_eq_conv, proved)"
+    },
+    {
+      "from": "noble",
+      "to": "decim",
+      "rel": "moves filters/delays across"
+    },
+    {
+      "from": "noble",
+      "to": "retime",
+      "rel": "used for (multirate, Ch. 6)"
+    },
+    {
+      "from": "m_effcp",
+      "to": "m_cp",
+      "rel": "divides"
+    },
+    {
+      "from": "m_effcp",
+      "to": "m_par",
+      "rel": "divided-by"
+    },
+    {
+      "from": "m_effcp",
+      "to": "m_rate",
+      "rel": "is the minimum of"
+    },
+    {
+      "from": "pipeline",
+      "to": "m_effcp",
+      "rel": "reduces"
+    },
+    {
+      "from": "parallel",
+      "to": "m_effcp",
+      "rel": "reduces"
+    },
+    {
+      "from": "parallel",
+      "to": "m_par",
+      "rel": "sets"
+    },
+    {
+      "from": "fig31",
+      "to": "m_cp",
+      "rel": "example-of (proved)"
+    },
+    {
+      "from": "fig31",
+      "to": "direct",
+      "rel": "instance-of"
+    },
+    {
+      "from": "fig32",
+      "to": "pipeline",
+      "rel": "example-of (proved)"
+    },
+    {
+      "from": "fig32",
+      "to": "parallel",
+      "rel": "example-of (proved)"
+    },
+    {
+      "from": "cutset",
+      "to": "sfg",
+      "rel": "defined-on"
+    },
+    {
+      "from": "cutset",
+      "to": "dfg",
+      "rel": "defined-on"
+    },
+    {
+      "from": "ffcutset",
+      "to": "cutset",
+      "rel": "is-a"
+    },
+    {
+      "from": "pipeline",
+      "to": "ffcutset",
+      "rel": "requires"
+    },
+    {
+      "from": "fig34",
+      "to": "ffcutset",
+      "rel": "example-of (proved)"
+    },
+    {
+      "from": "fig34",
+      "to": "pipeline",
+      "rel": "example-of (proved)"
+    },
+    {
+      "from": "fig34",
+      "to": "m_cp",
+      "rel": "4 → 2 u.t. (proved)"
+    },
+    {
+      "from": "fig33",
+      "to": "ffcutset",
+      "rel": "example-of (proved)"
+    },
+    {
+      "from": "fig33",
+      "to": "pipeline",
+      "rel": "example-of (proved)"
+    },
+    {
+      "from": "fig33",
+      "to": "fir",
+      "rel": "instance-of"
+    },
+    {
+      "from": "fig33",
+      "to": "m_cp",
+      "rel": "4 → 3 u.t. (proved)"
+    },
+    {
+      "from": "m_cp",
+      "to": "t_m",
+      "rel": "needs node times of"
+    },
+    {
+      "from": "m_cp",
+      "to": "t_a",
+      "rel": "needs node times of"
+    },
+    {
+      "from": "finegrain",
+      "to": "pipeline",
+      "rel": "special-case-of"
+    },
+    {
+      "from": "finegrain",
+      "to": "ffcutset",
+      "rel": "requires"
+    },
+    {
+      "from": "finegrain",
+      "to": "t_m",
+      "rel": "splits"
+    },
+    {
+      "from": "fig38",
+      "to": "finegrain",
+      "rel": "example-of (proved)"
+    },
+    {
+      "from": "fig38",
+      "to": "fig121",
+      "rel": "realizes"
+    },
+    {
+      "from": "fig38",
+      "to": "m_cp",
+      "rel": "12 → 6 u.t. (proved)"
+    },
+    {
+      "from": "finegrain",
+      "to": "nodesplit",
+      "rel": "built-from"
+    },
+    {
+      "from": "nodesplit",
+      "to": "dfg",
+      "rel": "acts-on"
+    },
+    {
+      "from": "parallel",
+      "to": "s2p",
+      "rel": "built-from"
+    },
+    {
+      "from": "fig310",
+      "to": "parallel",
+      "rel": "example-of (proved)"
+    },
+    {
+      "from": "fig310",
+      "to": "m_cp",
+      "rel": "unchanged (proved)"
+    },
+    {
+      "from": "parallel",
+      "to": "m_rate",
+      "rel": "divides T_sample by L"
+    },
+    {
+      "from": "parallel",
+      "to": "dfg",
+      "rel": "acts-on"
+    },
+    {
+      "from": "parallel",
+      "to": "tiby",
+      "rel": "requires"
+    },
+    {
+      "from": "finmem",
+      "to": "parallel",
+      "rel": "parallelizable (proved)"
+    },
+    {
+      "from": "lti",
+      "to": "tiby",
+      "rel": "implies"
+    },
+    {
+      "from": "parallel",
+      "to": "polyphase",
+      "rel": "has form"
+    },
+    {
+      "from": "parallel",
+      "to": "blockdelay",
+      "rel": "built-from"
+    },
+    {
+      "from": "lookahead",
+      "to": "parallel",
+      "rel": "enables for IIR"
+    },
+    {
+      "from": "unfold",
+      "to": "parallel",
+      "rel": "realizes, any DFG (proved)"
+    },
+    {
+      "from": "unfold",
+      "to": "gdfg",
+      "rel": "acts-on"
+    },
+    {
+      "from": "gdfg",
+      "to": "dfg",
+      "rel": "formalizes"
+    },
+    {
+      "from": "pipeline",
+      "to": "duality",
+      "rel": "dual"
+    },
+    {
+      "from": "parallel",
+      "to": "duality",
+      "rel": "dual"
+    },
+    {
+      "from": "fir",
+      "to": "finmem",
+      "rel": "instance-of"
+    },
+    {
+      "from": "unfold",
+      "to": "m_delays",
+      "rel": "preserves (proved)"
+    },
+    {
+      "from": "pipeline",
+      "to": "m_delays",
+      "rel": "adds k·|cutset| (proved)"
+    },
+    {
+      "from": "s2p",
+      "to": "toggle",
+      "rel": "built-from"
+    },
+    {
+      "from": "lowpower",
+      "to": "m_power",
+      "rel": "reduces by β² (proved)"
+    },
+    {
+      "from": "lowpower",
+      "to": "vscale",
+      "rel": "uses"
+    },
+    {
+      "from": "vscale",
+      "to": "m_tpd",
+      "rel": "from"
+    },
+    {
+      "from": "lowpower",
+      "to": "pipeline",
+      "rel": "applies"
+    },
+    {
+      "from": "lowpower",
+      "to": "parallel",
+      "rel": "applies"
+    },
+    {
+      "from": "iobound",
+      "to": "m_rate",
+      "rel": "limits"
+    },
+    {
+      "from": "pipeline",
+      "to": "iobound",
+      "rel": "limited by"
+    },
+    {
+      "from": "parallel",
+      "to": "iobound",
+      "rel": "overcomes (proved)"
+    },
+    {
+      "from": "m_tpd",
+      "to": "m_cp",
+      "rel": "sets clock"
+    },
+    {
+      "from": "m_tpd",
+      "to": "c_charge",
+      "rel": "depends on"
+    },
+    {
+      "from": "m_power",
+      "to": "c_total",
+      "rel": "depends on"
+    },
+    {
+      "from": "pipeline",
+      "to": "c_charge",
+      "rel": "never increases (proved)"
+    },
+    {
+      "from": "pipeline",
+      "to": "c_total",
+      "rel": "keeps (proved)"
+    },
+    {
+      "from": "lowpower",
+      "to": "c_charge",
+      "rel": "uses"
+    },
+    {
+      "from": "c_charge",
+      "to": "m_cp",
+      "rel": "is the critical path of the capacitance-weighted DFG"
+    },
+    {
+      "from": "powerred",
+      "to": "vscale",
+      "rel": "is the square of"
+    },
+    {
+      "from": "lowpower",
+      "to": "powerred",
+      "rel": "achieves"
+    },
+    {
+      "from": "powerred",
+      "to": "m_power",
+      "rel": "scales"
+    },
+    {
+      "from": "c_total",
+      "to": "c_reg",
+      "rel": "includes (extended model)"
+    },
+    {
+      "from": "pipeline",
+      "to": "c_reg",
+      "rel": "adds C_R·k·|C| (proved)"
+    },
+    {
+      "from": "c_reg",
+      "to": "powerred",
+      "rel": "raises by factor 1 + C_R·ΔD/C_total"
+    },
+    {
+      "from": "fastfir",
+      "to": "parallel",
+      "rel": "is an area-efficient form of"
+    },
+    {
+      "from": "fastfir",
+      "to": "ffa_valid",
+      "rel": "requires"
+    },
+    {
+      "from": "fastfir",
+      "to": "m_ops",
+      "rel": "reduces multipliers to Π Mᵢ·N/L"
+    },
+    {
+      "from": "ffa_valid",
+      "to": "conv",
+      "rel": "is a folded fast convolution"
+    },
+    {
+      "from": "rewrite_rule",
+      "to": "transpose",
+      "rel": "is the local, term-level counterpart of"
+    },
+    {
+      "from": "rewrite_rule",
+      "to": "fastfir",
+      "rel": "includes the nesting steps of"
+    },
+    {
+      "from": "rewrite_rule",
+      "to": "lti",
+      "rel": "is guarded by"
+    },
+    {
+      "from": "fastfir",
+      "to": "m_area",
+      "rel": "reduces, under A_A < 2·A_M + A_R (Fig. 3.18),"
+    },
+    {
+      "from": "m_area",
+      "to": "m_ops",
+      "rel": "weights"
+    },
+    {
+      "from": "iir",
+      "to": "loop",
+      "rel": "has"
+    },
+    {
+      "from": "iir",
+      "to": "causal_sfg",
+      "rel": "requires"
+    },
+    {
+      "from": "loop",
+      "to": "m_tinf",
+      "rel": "determines"
+    },
+    {
+      "from": "pipeline",
+      "to": "loop",
+      "rel": "cannot-cut"
+    },
+    {
+      "from": "lookahead",
+      "to": "iir",
+      "rel": "applies-to"
+    },
+    {
+      "from": "transpose",
+      "to": "iir",
+      "rel": "applies-to"
+    },
+    {
+      "from": "retime",
+      "to": "loop",
+      "rel": "preserves-delays-of"
+    },
+    {
+      "from": "pipeline",
+      "to": "retime",
+      "rel": "special-case-of"
+    },
+    {
+      "from": "retime",
+      "to": "m_tinf",
+      "rel": "preserves"
+    },
+    {
+      "from": "retime",
+      "to": "iir",
+      "rel": "applies-to"
+    },
+    {
+      "from": "ppa",
+      "to": "m_power",
+      "rel": "has-part"
+    },
+    {
+      "from": "ppa",
+      "to": "m_area",
+      "rel": "has-part"
+    },
+    {
+      "from": "ppa",
+      "to": "m_rate",
+      "rel": "has-part"
+    },
+    {
+      "from": "ppa",
+      "to": "intrinsics",
+      "rel": "depends-on"
+    },
+    {
+      "from": "intrinsics",
+      "to": "m_ops",
+      "rel": "has-part"
+    },
+    {
+      "from": "intrinsics",
+      "to": "m_delays",
+      "rel": "has-part"
+    },
+    {
+      "from": "intrinsics",
+      "to": "m_par",
+      "rel": "has-part"
+    },
+    {
+      "from": "intrinsics",
+      "to": "m_bw",
+      "rel": "has-part"
+    },
+    {
+      "from": "intrinsics",
+      "to": "m_cp",
+      "rel": "has-part"
+    },
+    {
+      "from": "pareto",
+      "to": "ppa",
+      "rel": "defined-on"
+    },
+    {
+      "from": "ppa",
+      "to": "vscale",
+      "rel": "uses"
+    }
+  ]
+}

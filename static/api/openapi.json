@@ -1,0 +1,1917 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "Parhi VLSI DSP knowledge base API",
+  "version": "2.3.0",
+  "description": "REST API of the DSP knowledge base. The same data is served as MCP tools at /mcp (see /static/api/mcp-tools.json). Versioning and deprecation policy: docs/API.md. Every response carries the header X-KB-API-Version."
+ },
+ "servers": [
+  {
+   "url": "{base}",
+   "variables": {
+    "base": {
+     "default": "http://10.15.94.180:8080",
+     "description": "deployment base URL (configure per client, e.g. DSP_KB_URL)"
+    }
+   }
+  }
+ ],
+ "security": [
+  {
+   "bearer": []
+  }
+ ],
+ "components": {
+  "securitySchemes": {
+   "bearer": {
+    "type": "http",
+    "scheme": "bearer",
+    "description": "ACCESS_TOKEN of the server (env on the server, never in the repo)"
+   }
+  }
+ },
+ "paths": {
+  "/healthz": {
+   "get": {
+    "summary": "Health: 'ok', or 500 with the list of catalogue/Lean/errata inconsistencies. No auth.",
+    "security": [],
+    "responses": {
+     "200": {
+      "description": "ok",
+      "content": {
+       "text/plain": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "500": {
+      "description": "inconsistent catalogue"
+     }
+    }
+   }
+  },
+  "/api/version": {
+   "get": {
+    "summary": "API version, deployed commit, Lean version, schema list, changelog and deprecations",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "api_version"
+         ],
+         "properties": {
+          "api_version": {
+           "type": "string"
+          },
+          "deployed_rev": {
+           "type": [
+            "string",
+            "null"
+           ]
+          },
+          "lean_version": {
+           "type": "string"
+          },
+          "schemas": {
+           "type": "object"
+          },
+          "changelog": {
+           "type": "array"
+          },
+          "deprecations": {
+           "type": "array"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/openapi.json": {
+   "get": {
+    "summary": "This OpenAPI document",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/mcp-info": {
+   "get": {
+    "summary": "MCP endpoint URL, auth mode and tool names",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/facets": {
+   "get": {
+    "summary": "Filter values for techniques (MCP list_facets)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/outline": {
+   "get": {
+    "summary": "Book-order technique tree (MCP get_outline)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/ontology": {
+   "get": {
+    "summary": "The whole ontology (ontology.json)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "schemas/ontology.schema.json"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/techniques": {
+   "get": {
+    "summary": "Search FIR techniques (MCP search_techniques)",
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "description": "free text",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "level",
+      "in": "query",
+      "required": false,
+      "description": "level filter",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "group",
+      "in": "query",
+      "required": false,
+      "description": "group id G1–G21",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "relevance",
+      "in": "query",
+      "required": false,
+      "description": "relevance class",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "tag",
+      "in": "query",
+      "required": false,
+      "description": "characteristic tag",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "special_case",
+      "in": "query",
+      "required": false,
+      "description": "special case",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "fir_only",
+      "in": "query",
+      "required": false,
+      "description": "1 = FIR-applicable only",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "",
+        "1"
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/techniques/{tid}": {
+   "get": {
+    "summary": "One technique (MCP get_technique)",
+    "parameters": [
+     {
+      "name": "tid",
+      "in": "path",
+      "required": true,
+      "description": "T001–T162",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "error"
+         ],
+         "properties": {
+          "error": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/search": {
+   "get": {
+    "summary": "Full-text search over book, slides, papers (MCP search_book)",
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "description": "query",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "kind",
+      "in": "query",
+      "required": false,
+      "description": "book | slides | paper",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "chapter",
+      "in": "query",
+      "required": false,
+      "description": "chapter number",
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "description": "max results (≤ 100, default 30)",
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/book/page/{n}": {
+   "get": {
+    "summary": "One book page (MCP get_book_page)",
+    "parameters": [
+     {
+      "name": "n",
+      "in": "path",
+      "required": true,
+      "description": "page number",
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "name": "numbering",
+      "in": "query",
+      "required": false,
+      "description": "pdf | printed",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "pdf",
+        "printed"
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "error"
+         ],
+         "properties": {
+          "error": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/book/sections": {
+   "get": {
+    "summary": "Book section headings with pages",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/slides/{deck}/{n}": {
+   "get": {
+    "summary": "One slide (MCP get_slide)",
+    "parameters": [
+     {
+      "name": "deck",
+      "in": "path",
+      "required": true,
+      "description": "deck id, e.g. chap3",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "n",
+      "in": "path",
+      "required": true,
+      "description": "slide page",
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "error"
+         ],
+         "properties": {
+          "error": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/publications": {
+   "get": {
+    "summary": "Parhi publication list (MCP search_publications)",
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "description": "query",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "section",
+      "in": "query",
+      "required": false,
+      "description": "section",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "from",
+      "in": "query",
+      "required": false,
+      "description": "year from",
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "name": "to",
+      "in": "query",
+      "required": false,
+      "description": "year to",
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/graph/definitions": {
+   "get": {
+    "summary": "Metric/transformation definitions and example graphs (MCP graph_metric_definitions)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/graph/analyze": {
+   "post": {
+    "summary": "Analyze an SFG/DFG (MCP analyze_graph)",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "oneOf": [
+         {
+          "$ref": "schemas/graph.schema.json"
+         },
+         {
+          "type": "object",
+          "required": [
+           "graph"
+          ],
+          "properties": {
+           "graph": {
+            "$ref": "schemas/graph.schema.json"
+           },
+           "params": {
+            "type": "object",
+            "properties": {
+             "t_mult": {
+              "type": "number"
+             },
+             "t_add": {
+              "type": "number"
+             },
+             "unit_ns": {
+              "type": "number"
+             },
+             "word_bits": {
+              "type": "integer"
+             },
+             "parallelism": {
+              "type": "integer"
+             },
+             "min_status": {
+              "enum": [
+               "",
+               "tested",
+               "book"
+              ]
+             },
+             "area_mult": {
+              "type": "number"
+             },
+             "area_add": {
+              "type": "number"
+             },
+             "area_reg": {
+              "type": "number"
+             }
+            }
+           }
+          }
+         }
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "oneOf": [
+          {
+           "type": "object",
+           "required": [
+            "values",
+            "evidence"
+           ],
+           "properties": {
+            "kind": {
+             "type": "string"
+            },
+            "parameters": {
+             "type": "object"
+            },
+            "values": {
+             "type": "object",
+             "additionalProperties": {
+              "type": [
+               "number",
+               "null"
+              ]
+             }
+            },
+            "evidence": {
+             "type": "object",
+             "additionalProperties": {
+              "type": "object",
+              "required": [
+               "status",
+               "lean"
+              ],
+              "properties": {
+               "status": {
+                "enum": [
+                 "tested",
+                 "book",
+                 "derived"
+                ]
+               },
+               "lean": {
+                "type": "array",
+                "items": {
+                 "type": "string"
+                }
+               },
+               "note": {
+                "type": "string"
+               }
+              }
+             }
+            },
+            "details": {
+             "type": "object"
+            },
+            "notes": {
+             "type": "array",
+             "items": {
+              "type": "string"
+             }
+            },
+            "definitions": {
+             "type": "object"
+            }
+           }
+          },
+          {
+           "type": "object",
+           "required": [
+            "error"
+           ],
+           "properties": {
+            "error": {
+             "type": "string"
+            }
+           }
+          }
+         ]
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "invalid graph",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "error"
+         ],
+         "properties": {
+          "error": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/graph/transform": {
+   "post": {
+    "summary": "Apply a transformation to a graph (MCP transform_graph)",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "graph",
+         "op"
+        ],
+        "properties": {
+         "graph": {
+          "$ref": "schemas/graph.schema.json"
+         },
+         "op": {
+          "type": "string",
+          "description": "see /api/graph/definitions"
+         },
+         "params": {
+          "type": "object"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "oneOf": [
+          {
+           "type": "object",
+           "required": [
+            "graph",
+            "metrics_before",
+            "metrics_after",
+            "evidence"
+           ],
+           "properties": {
+            "graph": {
+             "$ref": "schemas/graph.schema.json"
+            },
+            "metrics_before": {
+             "type": "object"
+            },
+            "metrics_after": {
+             "type": "object"
+            },
+            "evidence": {
+             "type": "object"
+            },
+            "notes": {
+             "type": "array"
+            },
+            "transformation": {
+             "type": "object",
+             "description": "analyzer definition of the op"
+            },
+            "catalogue": {
+             "description": "the matching transformations.json entry: precondition, metric formulas with proof status, Lean names",
+             "$ref": "schemas/transformations.schema.json#/properties/transformations/items"
+            }
+           }
+          },
+          {
+           "type": "object",
+           "required": [
+            "error"
+           ],
+           "properties": {
+            "error": {
+             "type": "string"
+            }
+           }
+          }
+         ]
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "illegal transformation",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "error"
+         ],
+         "properties": {
+          "error": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/rules": {
+   "get": {
+    "summary": "Rewrite rules generated from Lean, plus global operators (MCP list_rewrite_rules)",
+    "parameters": [
+     {
+      "name": "format",
+      "in": "query",
+      "required": false,
+      "description": "json (default) or egglog (the full egglog program as text)",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "",
+        "json",
+        "egglog"
+       ]
+      }
+     },
+     {
+      "name": "kind",
+      "in": "query",
+      "required": false,
+      "description": "structural | algebraic | retiming | multirate | fast-fir",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "safe_only",
+      "in": "query",
+      "required": false,
+      "description": "1 = only rules safe for automatic use",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "",
+        "1"
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "oneOf": [
+          {
+           "type": "object",
+           "required": [
+            "rules",
+            "global_operators"
+           ],
+           "properties": {
+            "rules": {
+             "type": "array",
+             "items": {
+              "$ref": "schemas/rules.schema.json#/properties/rules/items"
+             }
+            },
+            "global_operators": {
+             "type": "array"
+            },
+            "ir": {
+             "type": "object"
+            },
+            "count": {
+             "type": "integer"
+            }
+           }
+          },
+          {
+           "type": "object",
+           "required": [
+            "program"
+           ],
+           "properties": {
+            "format": {
+             "const": "egglog"
+            },
+            "program": {
+             "type": "string"
+            }
+           }
+          }
+         ]
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/rules/certify": {
+   "post": {
+    "summary": "Replay a rewrite certificate in Lean (MCP certify_rewrites); 503 when the checker is not installed",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "schemas/certificate.schema.json"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "ok"
+         ],
+         "properties": {
+          "ok": {
+           "type": "boolean"
+          },
+          "equivalent": {
+           "type": [
+            "boolean",
+            "null"
+           ]
+          },
+          "start": {
+           "type": "object"
+          },
+          "result": {
+           "type": "object"
+          },
+          "trace": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "error": {
+           "type": "string"
+          },
+          "unavailable": {
+           "type": "boolean"
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "not JSON"
+     },
+     "503": {
+      "description": "Lean checker not installed on this server"
+     }
+    }
+   }
+  },
+  "/api/rules/global": {
+   "post": {
+    "summary": "Apply a global graph operator after validity checks (MCP apply_global_rewrite)",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "op",
+         "graph"
+        ],
+        "properties": {
+         "op": {
+          "enum": [
+           "pipeline",
+           "unfold",
+           "transpose",
+           "retime"
+          ]
+         },
+         "graph": {
+          "$ref": "schemas/graph.schema.json"
+         },
+         "params": {
+          "type": "object"
+         },
+         "t_mult": {
+          "type": "number"
+         },
+         "t_add": {
+          "type": "number"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "oneOf": [
+          {
+           "type": "object",
+           "required": [
+            "op",
+            "valid",
+            "safe",
+            "checks"
+           ],
+           "properties": {
+            "op": {
+             "type": "string"
+            },
+            "valid": {
+             "type": "boolean"
+            },
+            "safe": {
+             "type": "boolean"
+            },
+            "status": {
+             "type": "string"
+            },
+            "function_status": {
+             "type": "string"
+            },
+            "lean": {
+             "type": "array"
+            },
+            "relation": {
+             "type": "string"
+            },
+            "checks": {
+             "type": "array",
+             "items": {
+              "type": "object",
+              "required": [
+               "id",
+               "ok",
+               "detail"
+              ]
+             }
+            },
+            "metrics": {
+             "type": "object"
+            },
+            "graph": {
+             "$ref": "schemas/graph.schema.json"
+            },
+            "before": {
+             "type": "object"
+            },
+            "after": {
+             "type": "object"
+            },
+            "error": {
+             "type": "string"
+            }
+           }
+          },
+          {
+           "type": "object",
+           "required": [
+            "error"
+           ],
+           "properties": {
+            "error": {
+             "type": "string"
+            }
+           }
+          }
+         ]
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "bad request",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "error"
+         ],
+         "properties": {
+          "error": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/ppa": {
+   "post": {
+    "summary": "PPA evaluation, Pareto front and weighted-cost ranking of candidate designs (MCP ppa_evaluate)",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "candidates"
+        ],
+        "properties": {
+         "candidates": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "name": {
+             "type": "string"
+            },
+            "group": {
+             "type": "string"
+            },
+            "graph": {
+             "$ref": "schemas/graph.schema.json"
+            },
+            "parallelism": {
+             "type": "integer"
+            },
+            "intrinsics": {
+             "type": "object",
+             "required": [
+              "mults",
+              "adds",
+              "regs",
+              "par",
+              "io",
+              "cpM",
+              "cpA"
+             ]
+            }
+           }
+          }
+         },
+         "mode": {
+          "enum": [
+           "intrinsic",
+           "relative",
+           "target"
+          ],
+          "description": "intrinsic (default): target-independent; relative: technology ratios only; target: absolute technology"
+         },
+         "ratios": {
+          "type": "object"
+         },
+         "baseline": {
+          "type": "string"
+         },
+         "technology": {
+          "type": "object"
+         },
+         "word_bits": {
+          "type": "integer"
+         },
+         "sample_period": {
+          "type": [
+           "number",
+           "string"
+          ]
+         },
+         "voltage_scaling": {
+          "type": "boolean"
+         },
+         "max_data_rate": {
+          "type": [
+           "number",
+           "string"
+          ]
+         },
+         "weights": {
+          "type": "object"
+         },
+         "reference": {},
+         "budgets": {
+          "type": "object"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "oneOf": [
+          {
+           "type": "object",
+           "required": [
+            "candidates",
+            "front",
+            "ranking",
+            "weights"
+           ],
+           "properties": {
+            "candidates": {
+             "type": "array",
+             "items": {
+              "type": "object",
+              "required": [
+               "name",
+               "intrinsics",
+               "objectives",
+               "feasible",
+               "pareto"
+              ],
+              "properties": {
+               "name": {
+                "type": "string"
+               },
+               "intrinsics": {
+                "type": "object"
+               },
+               "objectives": {
+                "type": "object",
+                "description": "intrinsic mode: the 10 absObj keys; relative mode: P, T, A / baseline; target mode: P, T, A"
+               },
+               "feasible": {
+                "type": "boolean"
+               },
+               "pareto": {
+                "type": "boolean"
+               },
+               "admissible": {
+                "type": "boolean"
+               },
+               "cost": {
+                "type": [
+                 "number",
+                 "null"
+                ]
+               },
+               "mode": {
+                "enum": [
+                 "intrinsic",
+                 "fastest",
+                 "rate"
+                ]
+               },
+               "exact": {
+                "type": "object"
+               }
+              }
+             }
+            },
+            "mode": {
+             "enum": [
+              "intrinsic",
+              "relative",
+              "target"
+             ]
+            },
+            "baseline": {
+             "type": "string"
+            },
+            "ratios": {
+             "type": "object"
+            },
+            "units": {
+             "type": "string"
+            },
+            "objective_keys": {
+             "type": "array",
+             "items": {
+              "type": "string"
+             }
+            },
+            "front": {
+             "type": "array",
+             "items": {
+              "type": "string"
+             }
+            },
+            "best": {
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "ranking": {
+             "type": "array",
+             "items": {
+              "type": "string"
+             }
+            },
+            "weights": {
+             "type": "object"
+            },
+            "reference": {
+             "type": [
+              "object",
+              "null"
+             ]
+            },
+            "budgets": {
+             "type": "object"
+            },
+            "technology": {
+             "type": "object"
+            },
+            "lean": {
+             "type": "array",
+             "items": {
+              "type": "string"
+             }
+            }
+           }
+          },
+          {
+           "type": "object",
+           "required": [
+            "error"
+           ],
+           "properties": {
+            "error": {
+             "type": "string"
+            }
+           }
+          }
+         ]
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "bad request",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "error"
+         ],
+         "properties": {
+          "error": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/rules/neighbours": {
+   "post": {
+    "summary": "Systematic one-step exploration of a graph (MCP explore_rewrites)",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "graph"
+        ],
+        "properties": {
+         "graph": {
+          "$ref": "schemas/graph.schema.json"
+         },
+         "t_mult": {
+          "type": "number"
+         },
+         "t_add": {
+          "type": "number"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "before",
+          "candidates"
+         ],
+         "properties": {
+          "before": {
+           "type": "object"
+          },
+          "candidates": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "required": [
+             "op",
+             "params",
+             "label",
+             "valid",
+             "checks"
+            ],
+            "properties": {
+             "op": {
+              "type": "string"
+             },
+             "params": {
+              "type": "object"
+             },
+             "label": {
+              "type": "string"
+             },
+             "valid": {
+              "type": "boolean"
+             },
+             "safe": {
+              "type": "boolean"
+             },
+             "checks": {
+              "type": "array"
+             },
+             "lean": {
+              "type": "array",
+              "items": {
+               "type": "string"
+              }
+             },
+             "relation": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "error": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "after": {
+              "type": "object"
+             },
+             "graph": {
+              "type": "object"
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "bad request",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "error"
+         ],
+         "properties": {
+          "error": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/runs/demo": {
+   "post": {
+    "summary": "Run the toy demo DSE search for an N-tap FIR and return the run (format dspkb-run, Lean tab X15)",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "taps": {
+          "type": [
+           "integer",
+           "array"
+          ],
+          "description": "N (1..64, symbolic taps h0..h(N-1)) or a list of tap values"
+         },
+         "generations": {
+          "type": "integer"
+         },
+         "population": {
+          "type": "integer"
+         },
+         "seed": {
+          "type": "integer"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "schemas/run.schema.json"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "bad request",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "error"
+         ],
+         "properties": {
+          "error": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/ppa/model": {
+   "get": {
+    "summary": "The PPA model: intrinsics, technology parameters, formulas, Lean names (MCP ppa_model)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "ratios",
+          "stages",
+          "intrinsic_objectives",
+          "intrinsics",
+          "technology",
+          "formulas",
+          "lean"
+         ]
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/concepts": {
+   "get": {
+    "summary": "Search ontology concepts (MCP search_concepts)",
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "description": "name, alias or definition text",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "kind",
+      "in": "query",
+      "required": false,
+      "description": "concept kind",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/concepts/{cid}": {
+   "get": {
+    "summary": "One concept with relations and Lean sources (MCP get_concept)",
+    "parameters": [
+     {
+      "name": "cid",
+      "in": "path",
+      "required": true,
+      "description": "concept id",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "error"
+         ],
+         "properties": {
+          "error": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/transformations": {
+   "get": {
+    "summary": "Transformation catalogue (MCP list_transformations)",
+    "parameters": [
+     {
+      "name": "status",
+      "in": "query",
+      "required": false,
+      "description": "proved | partial | planned",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "",
+        "proved",
+        "partial",
+        "planned"
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "about",
+          "count",
+          "transformations"
+         ],
+         "properties": {
+          "about": {
+           "type": "string"
+          },
+          "count": {
+           "type": "integer"
+          },
+          "transformations": {
+           "type": "array",
+           "items": {
+            "$ref": "schemas/transformations.schema.json#/properties/transformations/items"
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/transformations/{xid}": {
+   "get": {
+    "summary": "One transformation with Lean sources (MCP get_transformation)",
+    "parameters": [
+     {
+      "name": "xid",
+      "in": "path",
+      "required": true,
+      "description": "transformation id, e.g. pipeline, fastfir",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "oneOf": [
+          {
+           "type": "object",
+           "description": "one transformations.json entry + lean_sources [{name, file, code}]"
+          },
+          {
+           "type": "object",
+           "required": [
+            "error"
+           ],
+           "properties": {
+            "error": {
+             "type": "string"
+            }
+           }
+          }
+         ]
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/errata": {
+   "get": {
+    "summary": "Errata and open concerns (MCP list_errata)",
+    "parameters": [
+     {
+      "name": "kind",
+      "in": "query",
+      "required": false,
+      "description": "erratum kind",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "status",
+      "in": "query",
+      "required": false,
+      "description": "resolved-in-kb | open",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "",
+        "resolved-in-kb",
+        "open"
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "count",
+          "errata"
+         ],
+         "properties": {
+          "about": {
+           "type": "string"
+          },
+          "kinds": {
+           "type": "object"
+          },
+          "statuses": {
+           "type": "object"
+          },
+          "count": {
+           "type": "integer"
+          },
+          "errata": {
+           "type": "array",
+           "items": {
+            "$ref": "schemas/errata.schema.json#/properties/errata/items"
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/errata/{eid}": {
+   "get": {
+    "summary": "One erratum with Lean sources (MCP get_erratum)",
+    "parameters": [
+     {
+      "name": "eid",
+      "in": "path",
+      "required": true,
+      "description": "E01, E02, …",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "error"
+         ],
+         "properties": {
+          "error": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+}

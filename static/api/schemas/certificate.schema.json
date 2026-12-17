@@ -1,0 +1,56 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "schemas/certificate.schema.json",
+ "title": "Rewrite certificate (POST /api/rules/certify, MCP certify_rewrites)",
+ "type": "object",
+ "required": [
+  "start",
+  "steps"
+ ],
+ "properties": {
+  "start": {
+   "type": "string",
+   "description": "term s-expression, e.g. (Seq (Gain 3) (Delay 2))"
+  },
+  "steps": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "rule"
+    ],
+    "properties": {
+     "rule": {
+      "type": "string",
+      "description": "rule id from /api/rules"
+     },
+     "dir": {
+      "enum": [
+       "fwd",
+       "bwd"
+      ],
+      "default": "fwd"
+     },
+     "path": {
+      "type": "array",
+      "items": {
+       "enum": [
+        0,
+        1
+       ]
+      },
+      "description": "child indices from the root (Seq/Par: 0 = first, 1 = second); omit to use the first match"
+     },
+     "subst": {
+      "type": "object",
+      "description": "values for variables the matched side does not determine: Sys vars as term strings, Nat/Int numbers, Taps arrays, FfaList strings"
+     }
+    }
+   }
+  },
+  "expect": {
+   "type": "string",
+   "description": "optional: the term the search claims to have reached"
+  }
+ }
+}

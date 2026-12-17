@@ -1,0 +1,108 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "schemas/ontology.schema.json",
+ "title": "Ontology of formalized DSP concepts",
+ "type": "object",
+ "required": [
+  "about",
+  "kinds",
+  "nodes",
+  "edges"
+ ],
+ "properties": {
+  "about": {
+   "type": "string"
+  },
+  "kinds": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "string"
+   }
+  },
+  "nodes": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "id",
+     "label",
+     "kind",
+     "status"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "label": {
+      "type": "string"
+     },
+     "kind": {
+      "type": "string"
+     },
+     "status": {
+      "enum": [
+       "proved",
+       "checked",
+       "defined",
+       "partial",
+       "planned"
+      ]
+     },
+     "book": {
+      "type": "string"
+     },
+     "pdf_page": {
+      "type": "integer"
+     },
+     "lean": {
+      "type": "string",
+      "description": "comma-separated fully qualified Lean names"
+     },
+     "definition": {
+      "type": "string"
+     },
+     "aliases": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "facts": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "techniques": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    }
+   }
+  },
+  "edges": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "from",
+     "to",
+     "rel"
+    ],
+    "properties": {
+     "from": {
+      "type": "string"
+     },
+     "to": {
+      "type": "string"
+     },
+     "rel": {
+      "type": "string"
+     }
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,281 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "schemas/transformations.schema.json",
+ "title": "Structure-to-structure transformation catalogue",
+ "type": "object",
+ "required": [
+  "about",
+  "parameters",
+  "status_levels",
+  "transformations"
+ ],
+ "properties": {
+  "about": {
+   "type": "string"
+  },
+  "parameters": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "string"
+   }
+  },
+  "status_levels": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "string"
+   }
+  },
+  "transformations": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "id",
+     "name",
+     "onto",
+     "status",
+     "level",
+     "parameters",
+     "precondition",
+     "preserves",
+     "lean",
+     "book",
+     "techniques",
+     "metrics"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9_]+$",
+      "description": "stable key"
+     },
+     "name": {
+      "type": "string"
+     },
+     "onto": {
+      "type": "string",
+      "description": "ontology concept id"
+     },
+     "status": {
+      "enum": [
+       "proved",
+       "partial",
+       "planned"
+      ]
+     },
+     "level": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "parameters": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "name",
+        "meaning"
+       ],
+       "properties": {
+        "name": {
+         "type": "string"
+        },
+        "meaning": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "precondition": {
+      "type": "string"
+     },
+     "preserves": {
+      "type": "object",
+      "required": [
+       "function"
+      ]
+     },
+     "lean": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Lean 4 names relative to namespace DSP (e.g. FastFIR.ffa_correct); every one is checked to exist"
+     },
+     "book": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "printed",
+        "pdf"
+       ],
+       "properties": {
+        "printed": {
+         "type": "integer"
+        },
+        "pdf": {
+         "type": "integer",
+         "description": "page of the scanned PDF"
+        },
+        "what": {
+         "type": "string"
+        },
+        "section": {
+         "type": "string"
+        },
+        "quote": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "techniques": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "pattern": "^T[0-9]{3}$"
+      }
+     },
+     "examples": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "variants": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "system",
+        "lean",
+        "hardware"
+       ]
+      }
+     },
+     "metrics": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "object",
+       "required": [
+        "formula",
+        "status"
+       ],
+       "properties": {
+        "formula": {
+         "type": "string",
+         "description": "delta or value as a formula in input-graph parameters"
+        },
+        "status": {
+         "enum": [
+          "proved-general",
+          "proved-FIR",
+          "proved-example",
+          "construction",
+          "book",
+          "tested",
+          "open"
+         ]
+        },
+        "lean": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         },
+         "description": "Lean 4 names relative to namespace DSP (e.g. FastFIR.ffa_correct); every one is checked to exist"
+        },
+        "note": {
+         "type": "string"
+        },
+        "fir": {
+         "type": "object",
+         "required": [
+          "formula",
+          "status"
+         ],
+         "properties": {
+          "formula": {
+           "type": "string"
+          },
+          "status": {
+           "enum": [
+            "proved-general",
+            "proved-FIR",
+            "proved-example",
+            "construction",
+            "book",
+            "tested",
+            "open"
+           ]
+          },
+          "lean": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           },
+           "description": "Lean 4 names relative to namespace DSP (e.g. FastFIR.ffa_correct); every one is checked to exist"
+          }
+         }
+        },
+        "example": {
+         "type": "object",
+         "required": [
+          "value"
+         ],
+         "properties": {
+          "value": {
+           "type": "string",
+           "description": "one book instance, never a general claim"
+          },
+          "lean": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           },
+           "description": "Lean 4 names relative to namespace DSP (e.g. FastFIR.ffa_correct); every one is checked to exist"
+          }
+         }
+        }
+       }
+      }
+     },
+     "pending": {
+      "type": "string"
+     },
+     "iir": {
+      "type": "object",
+      "required": [
+       "verdict",
+       "note",
+       "lean"
+      ],
+      "description": "validity on recursive (IIR) graphs, backed by Lean (IIR.lean, Retiming.lean)",
+      "properties": {
+       "verdict": {
+        "enum": [
+         "valid",
+         "valid-restricted",
+         "invalid",
+         "not-applicable",
+         "open"
+        ]
+       },
+       "note": {
+        "type": "string"
+       },
+       "lean": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        },
+        "description": "Lean 4 names relative to namespace DSP (e.g. FastFIR.ffa_correct); every one is checked to exist"
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+}

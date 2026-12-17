@@ -1,0 +1,74 @@
+{
+ "runs": [
+  {
+   "file": "demo-fir4.json",
+   "title": "4-tap FIR, h = [3, 1, 4, 2] (demo search)",
+   "created": "2026-12-17",
+   "candidates": 61,
+   "operators": [
+    "fastfir",
+    "parallel",
+    "pipeline",
+    "retime",
+    "transpose",
+    "unfold"
+   ]
+  },
+  {
+   "file": "demo-fir8.json",
+   "title": "8-tap FIR (symbolic taps h0…h7) (demo search)",
+   "created": "2026-12-17",
+   "candidates": 97,
+   "operators": [
+    "fastfir",
+    "parallel",
+    "pipeline",
+    "retime",
+    "transpose",
+    "unfold"
+   ]
+  },
+  {
+   "file": "demo-fir12.json",
+   "title": "12-tap FIR (symbolic taps h0…h11) (demo search)",
+   "created": "2026-12-17",
+   "candidates": 97,
+   "operators": [
+    "fastfir",
+    "parallel",
+    "pipeline",
+    "retime",
+    "transpose",
+    "unfold"
+   ]
+  },
+  {
+   "file": "demo-fir16.json",
+   "title": "16-tap FIR (symbolic taps h0…h15) (demo search)",
+   "created": "2026-12-17",
+   "candidates": 113,
+   "operators": [
+    "fastfir",
+    "parallel",
+    "pipeline",
+    "retime",
+    "transpose",
+    "unfold"
+   ]
+  },
+  {
+   "file": "demo-fir32.json",
+   "title": "32-tap FIR (symbolic taps h0…h31) (demo search)",
+   "created": "2026-12-17",
+   "candidates": 113,
+   "operators": [
+    "fastfir",
+    "parallel",
+    "pipeline",
+    "retime",
+    "transpose",
+    "unfold"
+   ]
+  }
+ ]
+}

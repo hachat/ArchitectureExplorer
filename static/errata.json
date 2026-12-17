@@ -1,0 +1,553 @@
+{
+ "about": "Errata and open concerns about the source text, found while formalizing it. Each entry quotes the book (printed page, pdf page in the scan, text verified against the OCR), states the claim, the concern, how the knowledge base handles it, and the Lean evidence. New findings are added here as they come up.",
+ "kinds": {
+  "erratum": "the text states something that is false as written (a proof or counterexample in Lean shows it)",
+  "rounding": "a numeric result that differs from the exact value only by rounding of an intermediate",
+  "assumption": "an unstated or easily missed modelling assumption that changes results if dropped",
+  "ambiguity": "the text admits more than one reading; the KB picks one and says which",
+  "pending": "pending clarification: informal claim not yet given a precise statement",
+  "source-defect": "a defect of the scanned copy, not of the book"
+ },
+ "statuses": {
+  "resolved-in-kb": "the KB states the correct version and proves it",
+  "open": "still needs clarification (from the author, the slides, or further formalization)"
+ },
+ "errata": [
+  {
+   "id": "E01",
+   "title": "Decimation and interpolation called nonlinear",
+   "kind": "erratum",
+   "status": "resolved-in-kb",
+   "book": [
+    {
+     "printed": 23,
+     "pdf": 40,
+     "section": "1.2.9",
+     "quote": "Decimation and interpolation are nonlinear operations."
+    },
+    {
+     "printed": 37,
+     "pdf": 54,
+     "section": "1.4",
+     "quote": "DFGs, as well as block diagrams, can be used to describe both linear single-rate and nonlinear multirate DSP systems."
+    }
+   ],
+   "claim": "Decimators and expanders are nonlinear.",
+   "concern": "Both satisfy superposition: y(n) = x(Mn) and the zero-inserting expander are linear. What they lack is time invariance (a one-sample delay at the input is not a delay at the output). The second quote pairs 'multirate' with 'nonlinear' as if one implied the other; they are independent properties (four classes).",
+   "resolution": "The KB classifies decimator and expander as linear, not time-invariant (periodically time-invariant with period M), and keeps linearity and rate as separate DFG properties.",
+   "evidence": [
+    {
+     "lean": "decimate_linear",
+     "what": "decimator is linear"
+    },
+    {
+     "lean": "expand_linear",
+     "what": "expander is linear"
+    },
+    {
+     "lean": "decimate_not_timeInvariant",
+     "what": "counterexample: impulse, 2-fold decimator"
+    },
+    {
+     "lean": "four_classes",
+     "what": "linear/nonlinear × single-rate/multirate, all four occur"
+    }
+   ],
+   "concepts": [
+    "decim",
+    "c_lmr",
+    "c_nmr"
+   ]
+  },
+  {
+   "id": "E02",
+   "title": "Noble identity: n delays become n/M delays",
+   "kind": "ambiguity",
+   "status": "resolved-in-kb",
+   "book": [
+    {
+     "printed": 23,
+     "pdf": 40,
+     "section": "1.2.9 (Fig. 1.14)",
+     "quote": "Note that n delay elements are equivalent to n/M delay elements after downsampling or nL delay elements after upsampling."
+    }
+   ],
+   "claim": "n delays before an M-fold decimator equal n/M delays after it.",
+   "concern": "Only true when M divides n. For n not a multiple of M there is no equivalent number of delays after the decimator (that is exactly why the decimator is not time-invariant).",
+   "resolution": "The KB states and proves the identity for n = M·d.",
+   "evidence": [
+    {
+     "lean": "decimate_delay",
+     "what": "M·d delays before ↓M = d delays after"
+    },
+    {
+     "lean": "decimate_not_timeInvariant",
+     "what": "n = 1, M = 2 has no equivalent"
+    }
+   ],
+   "concepts": [
+    "noble",
+    "decim"
+   ]
+  },
+  {
+   "id": "E03",
+   "title": "Power model ignores delay-element (register) capacitance",
+   "kind": "assumption",
+   "status": "resolved-in-kb",
+   "book": [
+    {
+     "printed": 86,
+     "pdf": 103,
+     "section": "Problem 3.10",
+     "quote": "Neglect the propagation delay and capacitance of delay elements in calculation of critical path or power consumption."
+    },
+    {
+     "printed": 87,
+     "pdf": 104,
+     "section": "Problem 3.11",
+     "quote": "Let C_latch represent the total capacitance of the latches used for 1 pipelining stage."
+    },
+    {
+     "printed": 74,
+     "pdf": 91,
+     "section": "3.3",
+     "quote": "the hardware overhead and the latency increase due to latches may be significant."
+    }
+   ],
+   "claim": "Pipelining keeps C_total, so P_pip = β²·P_seq (3.12); Example 3.4.1 gives 36.4 %.",
+   "concern": "Pipelining adds registers, which have capacitance and switch every clock. The section's derivation and examples drop them without saying so; only a later problem states the assumption.",
+   "resolution": "Extended model with C_R per delay unit (C_R = 0 is the book). Pipelining adds C_R·|cutset|; P′/P = β²(1 + C_R·ΔD/C_total); break-even C_R(β²(D + ΔD) − D) < C_nodes(1 − β²). Example 3.4.1 (D 2 → 5) still saves for every C_R: 42.1 % at C_R = C_A, never above 91.03 %.",
+   "evidence": [
+    {
+     "lean": "LowPower.totalCapR",
+     "what": "C_nodes + C_R·D"
+    },
+    {
+     "lean": "LowPower.latchCut_totalCapR",
+     "what": "+C_R·|cutset|"
+    },
+    {
+     "lean": "LowPower.power_with_registers",
+     "what": "corrected ratio"
+    },
+    {
+     "lean": "LowPower.breakEven",
+     "what": "break-even condition"
+    },
+    {
+     "lean": "LowPower.ex341_registers",
+     "what": "Example 3.4.1 with registers"
+    },
+    {
+     "lean": "LowPower.ex341_CR_one",
+     "what": "42.1 % at C_R = C_A"
+    }
+   ],
+   "concepts": [
+    "c_reg",
+    "c_total",
+    "powerred",
+    "lowpower"
+   ]
+  },
+  {
+   "id": "E04",
+   "title": "M-level pipelining divides C_charge by exactly M",
+   "kind": "assumption",
+   "status": "resolved-in-kb",
+   "book": [
+    {
+     "printed": 75,
+     "pdf": 92,
+     "section": "3.4.1",
+     "quote": "the capacitance to be charged/discharged in a single clock cycle is reduced to C_charge/M."
+    }
+   ],
+   "claim": "An M-level pipelined system has C_charge/M.",
+   "concern": "Holds only for perfectly balanced cuts. In general cutset pipelining only guarantees C_charge does not increase; how far it drops depends on where the cuts fall (and on whether operators can be split evenly).",
+   "resolution": "The KB proves C_charge′ ≤ C_charge for every DFG and cut, derives eq. 3.15 under the hypothesis C₁ = M·C₂, and checks Fig. 3.8 where it holds exactly (6 → 3). The general factor a = ρ·C₁/C₂ covers unbalanced cuts.",
+   "evidence": [
+    {
+     "lean": "LowPower.pipelining_chargeCap_le",
+     "what": "never increases, any cut"
+    },
+    {
+     "lean": "LowPower.lowPower_pipelined_M",
+     "what": "eq. 3.15 when C₁ = M·C₂"
+    },
+    {
+     "lean": "LowPower.g38_chargeCap",
+     "what": "Fig. 3.8: 3 C_A = 6 C_A / 2"
+    },
+    {
+     "lean": "LowPower.general_factor",
+     "what": "any ratio"
+    }
+   ],
+   "concepts": [
+    "c_charge",
+    "pipeline",
+    "vscale"
+   ]
+  },
+  {
+   "id": "E05",
+   "title": "Example 3.4.1: supply voltage from the rounded β",
+   "kind": "rounding",
+   "status": "resolved-in-kb",
+   "book": [
+    {
+     "printed": 76,
+     "pdf": 93,
+     "section": "Example 3.4.1",
+     "quote": "β = 0.6033, or β = 0.0239 (3.19) … the supply voltage for this case (0.1195 V) … V_pip = βV₀ = 3.0165 V. (3.20)"
+    }
+   ],
+   "claim": "V_pip = 3.0165 V; the rejected root gives 0.1195 V.",
+   "concern": "3.0165 = 5 × 0.6033 uses β rounded to 4 decimals; the exact root gives 3.01666… V (0.0002 V higher). Likewise 0.1195 = 5 × 0.0239, exact 0.1193 V. β and the 36.4 % ratio are right.",
+   "resolution": "Lean pins β ∈ (0.60333, 0.60334), V ∈ (3.01665, 3.0167) V, β² ∈ (36.40 %, 36.41 %), other root ∈ (0.0238, 0.0239).",
+   "evidence": [
+    {
+     "lean": "LowPower.ex341_exact",
+     "what": "exact intervals"
+    },
+    {
+     "lean": "LowPower.ex341_tally",
+     "what": "the book's 3.0165 is 5 × the rounded β, below the exact value"
+    },
+    {
+     "lean": "LowPower.ex341_other_root",
+     "what": "rejected root"
+    }
+   ],
+   "concepts": [
+    "vscale",
+    "lowpower"
+   ]
+  },
+  {
+   "id": "E06",
+   "title": "Example 3.4.2: supply voltages from the rounded β",
+   "kind": "rounding",
+   "status": "resolved-in-kb",
+   "book": [
+    {
+     "printed": 79,
+     "pdf": 96,
+     "section": "Example 3.4.2",
+     "quote": "The only feasible supply voltage for the 2-parallel filter is βV₀ = 2.17437 V. (The other root β = 0.0282 is discarded since βV₀ = 0.09306 V is less than …"
+    }
+   ],
+   "claim": "V_par = 2.17437 V; the rejected root gives 0.09306 V.",
+   "concern": "2.17437 = 3.3 × 0.6589 (rounded β) but is printed to 5 decimals; the exact value is 2.17429 V. The other root is 0.028222, giving 0.09313 V, not 0.09306 V. The 43.41 % ratio is right.",
+   "resolution": "Lean pins β ∈ (0.6588, 0.6590) and β² ∈ (43.40 %, 43.43 %).",
+   "evidence": [
+    {
+     "lean": "LowPower.ex342_root",
+     "what": "β interval"
+    },
+    {
+     "lean": "LowPower.ex342_ratio",
+     "what": "power ratio"
+    }
+   ],
+   "concepts": [
+    "vscale",
+    "lowpower"
+   ]
+  },
+  {
+   "id": "E07",
+   "title": "L-parallel: 'charging capacitance does not usually change'",
+   "kind": "ambiguity",
+   "status": "resolved-in-kb",
+   "book": [
+    {
+     "printed": 76,
+     "pdf": 93,
+     "section": "3.4.2",
+     "quote": "In an L-parallel system, the charging capacitance does not usually change while the total capacitance is increased L times."
+    }
+   ],
+   "claim": "Parallel processing keeps C_charge, so β follows from L(βV₀ − V_t)² = β(V₀ − V_t)² (3.23).",
+   "concern": "The book's own Example 3.4.2 has C_charge 9 C_A → 10 C_A, so the speed-up entering the quadratic is a = L·C₁/C₂ = 1.8, not L = 2. Eq. 3.23 applies only when C_charge is unchanged.",
+   "resolution": "The KB uses the general factor a = ρ·C₁/C₂ and shows Example 3.4.2 is a = 1.8.",
+   "evidence": [
+    {
+     "lean": "LowPower.general_factor",
+     "what": "a = ρC₁/C₂"
+    },
+    {
+     "lean": "LowPower.ex342_is_factor",
+     "what": "Example 3.4.2 is a = 9/5"
+    }
+   ],
+   "concepts": [
+    "vscale",
+    "parallel",
+    "c_charge"
+   ]
+  },
+  {
+   "id": "E08",
+   "title": "Toggle switches appear only in figures",
+   "kind": "ambiguity",
+   "status": "resolved-in-kb",
+   "book": [
+    {
+     "printed": 72,
+     "pdf": 89,
+     "section": "Fig. 3.12–3.13",
+     "quote": "(switches labelled T with a dashed control line marked 4k + 3 / 4k; the text does not name or define them)"
+    }
+   ],
+   "claim": "The serial-to-parallel and parallel-to-serial converters use switches.",
+   "concern": "The word 'toggle' never appears in the book; the switch semantics (when they close, that they act as a group) is only implied by the figure labels.",
+   "resolution": "The KB defines ToggleSwitch L φ (passes x(n) at n = Lk + φ) and switchGroup, and proves both converters from them.",
+   "evidence": [
+    {
+     "lean": "ToggleSwitch",
+     "what": "definition"
+    },
+    {
+     "lean": "switchGroup",
+     "what": "definition"
+    },
+    {
+     "lean": "s2pSwitch_eq",
+     "what": "S/P converter"
+    },
+    {
+     "lean": "p2sSwitch_eq",
+     "what": "P/S converter"
+    }
+   ],
+   "concepts": [
+    "toggle",
+    "s2p"
+   ]
+  },
+  {
+   "id": "E09",
+   "title": "Pipelining and parallel processing are 'duals'",
+   "kind": "pending",
+   "status": "open",
+   "book": [
+    {
+     "printed": 69,
+     "pdf": 86,
+     "section": "3.3",
+     "quote": "Parallel processing and pipelining techniques are duals of each other, and if a computation can be pipelined, it can also be processed in parallel."
+    }
+   ],
+   "claim": "A duality between the two techniques.",
+   "concern": "'Dual' is not defined. The two preconditions differ (a feed-forward cutset vs. periodic time invariance), and the converse direction (parallelizable ⇒ pipelinable) is not claimed. No single theorem captures it yet.",
+   "resolution": "Pending: the KB proves the pieces (both cut the effective critical path in Fig. 3.2; every DFG of time-invariant nodes unfolds; every feed-forward cut pipelines) but no precise duality statement.",
+   "evidence": [
+    {
+     "lean": "DFG.fig32_pipeline_eq_parallel",
+     "what": "Fig. 3.2"
+    },
+    {
+     "lean": "unfold_sol",
+     "what": "any DFG unfolds"
+    },
+    {
+     "lean": "FnDFG.latchCut_response",
+     "what": "feed-forward cut pipelines"
+    }
+   ],
+   "concepts": [
+    "duality",
+    "pipeline",
+    "parallel",
+    "unfold"
+   ]
+  },
+  {
+   "id": "E10",
+   "title": "Problem 3.11: latches 'for 1 pipelining stage'",
+   "kind": "ambiguity",
+   "status": "open",
+   "book": [
+    {
+     "printed": 87,
+     "pdf": 104,
+     "section": "Problem 3.11",
+     "quote": "This datapath is pipelined by M levels. Let C_latch represent the total capacitance of the latches used for 1 pipelining stage."
+    }
+   ],
+   "claim": "Latch capacitance per pipelining stage, with C_total = 10 C_latch.",
+   "concern": "An M-level pipeline has M − 1 internal latch stages (plus possibly an output register), so the total latch overhead could be (M − 1)·C_latch or M·C_latch; the optimal M depends on which.",
+   "resolution": "Open. The KB's register model counts every delay unit (ΔD = k·|C|), which fixes the count once the cuts are given.",
+   "evidence": [
+    {
+     "lean": "LowPower.power_with_registers",
+     "what": "ratio for any ΔD"
+    }
+   ],
+   "concepts": [
+    "c_reg"
+   ]
+  },
+  {
+   "id": "E11",
+   "title": "Pages missing from the scanned copy (blank pages between chapters)",
+   "kind": "source-defect",
+   "status": "resolved-in-kb",
+   "book": [
+    {
+     "printed": 90,
+     "pdf": 106,
+     "section": "scan",
+     "quote": "(printed pages 90, 188, 254, 312, 376, 420, 558, 716, 752 and 770 are absent from the scan; each falls between a chapter's references and the next chapter's title page)"
+    },
+    {
+     "printed": 750,
+     "pdf": 760,
+     "section": "Appendix D (scan order)",
+     "quote": "750 ORTHONORMALITY OF SCHUR POLYNOMIALS … of Schur polynomials, we only need to show"
+    }
+   ],
+   "claim": "—",
+   "concern": "Ten printed pages looked missing. Checked against the OCR: 90, 188, 254, 312, 376, 420, 558 and 716 each sit between the last page of a chapter's references and the next chapter's (or Appendix A's) title page, and 752 between the end of Appendix D (ending at (D.22) on p. 751) and Appendix E on p. 753, so all are blank separator pages. 770 sits between Appendix F's references and Appendix G (p. 771), also blank. Page 750 is not missing: it is scanned out of order (pdf 760, after p. 751 at pdf 759) and the page map had labelled it 751.",
+   "resolution": "No book content is missing. The page map and the OCR page header now give pdf 760 = printed 750 (project files); the live search index picks this up at its next data rebuild.",
+   "evidence": [],
+   "concepts": []
+  },
+  {
+   "id": "E12",
+   "title": "Example 3.4.3: supply voltages from the rounded β",
+   "kind": "rounding",
+   "status": "resolved-in-kb",
+   "book": [
+    {
+     "printed": 81,
+     "pdf": 98,
+     "section": "Example 3.4.3",
+     "quote": "β = 0.745, or β = 0.025 (3.38) The 2-parallel filter should be operated at the supply voltage βV₀ = 2.4585 V. (The other root is not valid because βV₀ = 0.0825 V is less than the threshold voltage)."
+    }
+   ],
+   "claim": "V = 2.4585 V; the rejected root gives 0.0825 V; power 43.6 %.",
+   "concern": "2.4585 = 3.3 × 0.745 (rounded β); exact β = 0.745013 gives 2.45854 V. The other root is 0.024959, giving 0.08237 V, not 0.0825 V. The 43.6 % ratio is right (43.61 %).",
+   "resolution": "Lean derives the quadratic from the general factor a = 2·9/12 = 1.5 and pins β ∈ (0.74501, 0.74502), ratio (55/70)β² ∈ (43.61 %, 43.62 %).",
+   "evidence": [
+    {
+     "lean": "FastFIR.ex343_is_factor",
+     "what": "a = 1.5 gives (3.37)"
+    },
+    {
+     "lean": "FastFIR.ex343_root",
+     "what": "β interval"
+    },
+    {
+     "lean": "FastFIR.ex343_ratio",
+     "what": "power ratio"
+    }
+   ],
+   "concepts": [
+    "fastfir",
+    "vscale"
+   ]
+  },
+  {
+   "id": "E13",
+   "title": "'Approximately (2L − 1)' sub-filters for an L-parallel FFA",
+   "kind": "ambiguity",
+   "status": "open",
+   "book": [
+    {
+     "printed": 260,
+     "pdf": 274,
+     "section": "9.2.2",
+     "quote": "Using this approach, the L-parallel filter can be implemented using approximately (2L − 1) filtering operations of length (N/L). The resulting parallel filtering structure would require (2N − N/L) multiplications."
+    }
+   ],
+   "claim": "An L-parallel FFA needs about 2L − 1 sub-filters, i.e. 2N − N/L multiplications.",
+   "concern": "2L − 1 is Winograd's minimum for one polynomial product and is met for L = 2 (3 sub-filters). The book's own integer FFAs exceed it: 3-parallel uses 6 (not 5), and nested L = 2ᵃ3ᵇ uses 3ᵃ6ᵇ (e.g. 9 for L = 4, not 7; 18 for L = 6, not 11). Reaching 2L − 1 needs Cook–Toom/Winograd with fractional constants and more adders.",
+   "resolution": "Open: the KB proves the exact counts of the integer FFAs (3ᵃ·6ᵇ·N/L) and marks 2L − 1 as a literature bound, not formalized.",
+   "evidence": [
+    {
+     "lean": "FastFIR.ffa23_mults",
+     "what": "3ᵃ·6ᵇ·N″ multipliers"
+    },
+    {
+     "lean": "FastFIR.ffa3_valid",
+     "what": "3-FFA with 6 sub-filters"
+    }
+   ],
+   "concepts": [
+    "fastfir",
+    "ffa_valid"
+   ]
+  },
+  {
+   "id": "E14",
+   "title": "'Area-efficient' Fig. 3.18(c) is argued from the multiplier count only",
+   "kind": "assumption",
+   "status": "resolved-in-kb",
+   "book": [
+    {
+     "printed": 78,
+     "pdf": 95,
+     "section": "3.4",
+     "quote": "(c) An area-efficient 2-parallel filter."
+    },
+    {
+     "printed": 80,
+     "pdf": 97,
+     "section": "3.4.2",
+     "quote": "The 2-parallel filter in Fig. 3.18(c) is more efficient than the parallel filter in Fig. 3.18(b) in the sense that it requires 6 multipliers as opposed to 8 required by the parallel filter in Fig. 3.18(b)."
+    },
+    {
+     "printed": 81,
+     "pdf": 98,
+     "section": "3.4.2",
+     "quote": "the structure in Fig. 3.18(c) consumes much less area"
+    },
+    {
+     "printed": 229,
+     "pdf": 244,
+     "section": "8.2",
+     "quote": "Since an adder has much smaller area and computation time than a multiplier"
+    },
+    {
+     "printed": 268,
+     "pdf": 282,
+     "section": "9.2.2",
+     "quote": "represents a hardware (area) savings of nearly 44% when compared to the 4N multiplications required in the traditional 4-parallel FIR filtering structure"
+    }
+   ],
+   "claim": "Fig. 3.18(c) (and the FFAs of Ch. 9) need less area than the plain parallel filter; the 2 × 2 FFA saves nearly 44 % area.",
+   "concern": "The argument counts multipliers only: (c) has 6 multipliers instead of 8 but 7 adders instead of 6 (and 4 delays instead of 5). Whether it is smaller depends on the area of an adder relative to a multiplier and a register; the 44 % is the multiplier ratio 1 − 9/16, not an area ratio.",
+   "resolution": "Area is a parametric model A_M·mults + A_A·adds + A_R·delays (book model A_A = A_R = 0). Proved: (c) < (b) iff A_A < 2·A_M + A_R, so the claim holds whenever an adder is cheaper than two multipliers (true for any W ≥ 2 in the word model W², W, W); in general a 2-FFA stage wins iff 2·B·A_A < S·n·A_M + S·(n−1)·A_R + Ad·A_A, always for n ≥ 3 taps per sub-filter, and can lose for short sub-filters with expensive adders. With 16-bit words the 2 × 2 FFA saves 42.6 % for N = 16, not 43.75 %.",
+   "evidence": [
+    {
+     "lean": "Area.fig318_area",
+     "what": "(c) < (b) iff A_A < 2·A_M + A_R"
+    },
+    {
+     "lean": "Area.ffa2_vs_plain2",
+     "what": "exact condition for any inner structure and N"
+    },
+    {
+     "lean": "Area.ffa2_can_lose",
+     "what": "counterexample: A_M = 1, A_A = 3, A_R = 0"
+    },
+    {
+     "lean": "Area.ffa22_book_44",
+     "what": "43.75 % is the multiplier ratio for every N"
+    },
+    {
+     "lean": "Area.ffa22_area_W16",
+     "what": "10400 vs 18112 area units (42.6 %) for W = 16, N = 16"
+    }
+   ],
+   "concepts": [
+    "fastfir",
+    "m_area"
+   ]
+  }
+ ]
+}
