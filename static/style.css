@@ -332,6 +332,15 @@ nav .menu.shut .menu-items { display: none; }
 .rt-del { color: #b55; text-decoration: none; font-size: 12px; }
 .xl-why { background: #f3f8ee; border: 1px solid #cfe3bf; border-radius: 6px; padding: 5px 8px; margin: 0 0 8px; font-size: 13px; }
 .xl-why b { color: #3f6f22; margin-right: 4px; }
+/* Technology & spec pane */
+.tgrp { margin: 4px 0 8px; } .tgrp > b { font-size: 12px; }
+.tfs { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 3px; }
+.tf { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; }
+.tf > span { color: #555; min-width: 2.2em; }
+.tf input[type=number] { width: 64px; }
+.spec { margin-top: 6px; padding: 4px 8px; border-radius: 4px; font-size: 12px; }
+.spec.ok { background: #eef7ee; border: 1px solid #bfe0bf; } .spec.bad { background: #fbeeee; border: 1px solid #ecc4c4; }
+.mc i { font-style: normal; color: #777; font-size: 10px; }
 
 .py-toast { position: fixed; right: 16px; bottom: 16px; z-index: 50; max-width: 420px; padding: 10px 14px; border-radius: 8px;
   background: #1d1d1b; color: #fff; font-size: 13.5px; box-shadow: 0 4px 14px rgba(0,0,0,.25); display: none; }

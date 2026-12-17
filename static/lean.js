@@ -753,12 +753,12 @@
   }
 
   function initTransformLab(host, init, wire) {
-    const st = { h: init.h, form: init.form, custom: null, steps: [], tool: "design", cut: new Set(), split: new Set(), m1: 1, cmp: null, k: 1, r: {}, J: 2, L: 2, F: "2",
+    const st = { h: init.h, form: init.form, custom: null, steps: [], tool: "design", cut: new Set(), split: new Set(), m1: 0.5, cmp: null, k: 1, r: {}, J: 2, L: 2, F: "2",
       results: null, nb: null, view: -1, live: null, inp: "impulse", clk: 0, vals: true, playing: null, gaText: null, gaRes: null,
       gv: { mode: "sfg", lay: "grid", cp: true }, rtab: "transform", mcache: new Map() };
     // dockable panes: left / right column or the bottom row; drag a title bar or use its dock buttons; kept in localStorage
-    const PANES = { tool: "Tool", metrics: "Graph metrics", editor: "JSON editor", sim: "Simulation", recipe: "Recipe" };
-    const DEF_LAYOUT = { left: [["editor"]], right: [["tool"], ["metrics"]], bottom: [["sim"], ["recipe"]], hidden: [], collapsed: [], act: {} };
+    const PANES = { tool: "Tool", metrics: "Graph metrics", tech: "Technology & spec", editor: "JSON editor", sim: "Simulation", recipe: "Recipe" };
+    const DEF_LAYOUT = { left: [["editor"]], right: [["tool"], ["metrics", "tech"]], bottom: [["sim"], ["recipe"]], hidden: [], collapsed: [], act: {} };
     const ZONES = ["left", "right", "bottom"];
     // each zone is a list of stacks; a stack with several panes shows them as tabs (drop a pane on another pane's title bar to stack it)
     st.layout = (() => { try { const l = JSON.parse(localStorage.getItem("xl-layout-v1"));
@@ -779,6 +779,13 @@
       if (join && stackOf(join)) stackOf(join).push(id);
       else { const a = st.layout[zone], i = before ? a.indexOf(stackOf(before)) : -1; if (i >= 0) a.splice(i, 0, [id]); else a.push([id]); }
       showPane(id); };
+    // technology parameters (shared by every design compared) and the target spec of the scenario; kept in localStorage
+    const DEF_TECH = { tm: 2, ta: 1, ns: 1, W: 16, am: null, aa: null, ar: null, cm: null, cr: 1, v0: 5, vt: 0.6, vscale: true, tkind: "none", tval: 100 };
+    st.tech = (() => { try { return { ...DEF_TECH, ...JSON.parse(localStorage.getItem("xl-tech-v1") || "{}") }; } catch (e) { return { ...DEF_TECH }; } })();
+    const saveTech = () => { try { localStorage.setItem("xl-tech-v1", JSON.stringify(st.tech)); } catch (e) { /* private mode */ } };
+    const tw = () => { const t = st.tech, W = +t.W || 16; return { AM: t.am ?? W * W, AA: t.aa ?? W, AR: t.ar ?? W, CMr: t.cm ?? W, CRr: t.cr ?? 1 }; };
+    // analyzer parameters from the technology pane
+    const TP = () => { const t = st.tech, a = tw(); return { t_mult: +t.tm, t_add: +t.ta, unit_ns: +t.ns, word_bits: +t.W, area_mult: a.AM, area_add: a.AA, area_reg: a.AR }; };
     const post = (url, body) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json()).catch((e) => ({ error: String(e) }));
     const KEYS = [["multipliers", "M"], ["adders", "A"], ["delays", "R"], ["critical_path", "CP (u.t.)"], ["parallelism", "L"], ["sample_period", "T_clk/L"]];
     const fmt = (v) => (v === undefined || v === null ? "—" : Number.isInteger(v) ? String(v) : (+v).toFixed(2));
@@ -809,9 +816,9 @@
         what: "Try every applicable transformation on the current design (systematic parameters, pipelining at every arrival-time cutset) and compare them. MCP explore_rewrites." },
     };
     const opLabel = (s) => s.label || (s.op === "pipeline" ? `pipeline cut (${s.params.edges.length} edges, k = ${s.params.k})` : s.op === "retime" ? `retime ${Object.entries(s.params.r).map(([v, r]) => `r(${v}) = ${r > 0 ? "+" : ""}${r}`).join(", ")}`
-      : s.op === "split" ? `split ${s.params.edges.length} multiplier${s.params.edges.length === 1 ? "" : "s"} in two parts (${s.params.m1} + ${2 - s.params.m1} u.t.)`
+      : s.op === "split" ? `split ${s.params.edges.length} multiplier${s.params.edges.length === 1 ? "" : "s"} in two parts (${+s.params.m1} + ${+st.tech.tm - s.params.m1} u.t.)`
       : s.op === "unfold" ? `unfold J = ${s.params.J}` : s.op === "parallel" ? `${s.params.ffa.slice(5)}-parallel (plain block)` : s.op === "fastfir" ? `fast FIR ${s.params.ffa}-parallel (FFA)` : s.op);
-    const paramsOf = (t) => t === "pipeline" ? { edges: [...st.cut].map((s) => s.split(">")), k: st.k } : t === "finegrain" ? { edges: [...st.split].map((s) => s.split(">")), m1: st.m1 } : t === "retime" ? { r: { ...st.r } }
+    const paramsOf = (t) => t === "pipeline" ? { edges: [...st.cut].map((s) => s.split(">")), k: st.k } : t === "finegrain" ? { edges: [...st.split].map((s) => s.split(">")), m1: st.m1 * st.tech.tm } : t === "retime" ? { r: { ...st.r } }
       : t === "unfold" ? { J: st.J } : t === "parallel" ? { ffa: "plain" + st.L } : t === "fastfir" ? { ffa: st.F } : {};
     const keepScroll = async (f) => {
       let sc = host.parentElement; while (sc && !/(auto|scroll)/.test(getComputedStyle(sc).overflowY)) sc = sc.parentElement;
@@ -832,10 +839,10 @@
       // the start design (direct / transposed FIR, or any graph from the analyzer); every step is re-applied and re-checked by the KB
       let g = st.custom || firGraphJS(st.h.length);
       const base = !st.custom && st.form === "transposed" ? [{ op: "transpose", params: {}, label: "transposed form (start)" }] : [];
-      const res = [{ graph: g, values: (await post("/api/graph/analyze", { graph: g, params: { t_mult: 2, t_add: 1 } })).values, label: st.custom ? `${st.custom.name || "your graph"} (start)` : "direct form (start)" }];
+      const res = [{ graph: g, values: (await post("/api/graph/analyze", { graph: g, params: TP() })).values, label: st.custom ? `${st.custom.name || "your graph"} (start)` : "direct form (start)" }];
       for (const s of [...base, ...st.steps]) {
-        const r = await post("/api/rules/global", { op: s.op, graph: g, params: s.params });
-        res.push({ step: s, r, graph: r.graph, values: r.after, ok: !!(r.valid && r.graph) });
+        const r = await post("/api/rules/global", { op: s.op, graph: g, params: s.op === "split" && s.share ? (s.params = { ...s.params, m1: s.share * st.tech.tm }) : s.params, t_mult: +st.tech.tm, t_add: +st.tech.ta });
+        res.push({ step: s, r, graph: r.graph, values: r.graph ? (await post("/api/graph/analyze", { graph: r.graph, params: TP() })).values : r.after, ok: !!(r.valid && r.graph) });
         if (!(r.valid && r.graph)) break;
         g = r.graph;
       }
@@ -881,7 +888,7 @@
       host.appendChild(box);
     }
     host.style.position = "relative";
-    const check = async () => { const T = TOOLS[st.tool]; const r = await post("/api/rules/global", { op: T.op, graph: st.cur, params: paramsOf(st.tool) }); st.live = { ...r, graph: undefined, preview: r.graph }; };
+    const check = async () => { const T = TOOLS[st.tool]; const r = await post("/api/rules/global", { op: T.op, graph: st.cur, params: paramsOf(st.tool), t_mult: +st.tech.tm, t_add: +st.tech.ta }); st.live = { ...r, graph: undefined, preview: r.graph }; };
     function verdict() {
       const L = st.live; if (!L) return "";
       const m = L.valid && L.before && L.after ? KEYS.filter(([k]) => L.before[k] !== L.after[k]).map(([k, l]) => `${l} ${fmt(L.before[k])} → <b>${fmt(L.after[k])}</b>`).join("<br>") : "";
@@ -909,8 +916,8 @@
         const stage1 = (st.cur ? st.cur.edges : []).filter((e) => e.stage === 1 && !e.delay);
         return head + `<ol class="small" style="padding-left:18px"><li>Click the multiplier branches to split (orange), or <a href="#" id="xl-allm">select every multiplier</a>.</li>
           <li>Choose the stage times; press <b>Check split</b>; Apply.</li><li>Then <b>Pipeline between the stages</b>: the cut tool opens with the first-stage branches selected; add what else the cut needs and Check.</li></ol>
-          <div class="row">Split each multiplier into <select id="xl-m1">${[[1, "two equal halves"], [0.5, "a short first part"], [1.5, "a long first part"]].map(([v, l]) => `<option value="${v}"${v === st.m1 ? " selected" : ""}>${l}</option>`).join("")}</select></div>
-          <p class="small muted" style="margin:2px 0 6px">A multiplication takes T_M = 2 u.t. here. Split, it becomes a first part of <b>${st.m1} u.t.</b> and a second part of <b>${2 - st.m1} u.t.</b> (together still 2), so the multiplier count stays the same. A register between the two parts then lets the clock tick after each part.</p>
+          <div class="row">Split each multiplier into <select id="xl-m1">${[[0.5, "two equal halves"], [0.25, "a short first part (¼ + ¾)"], [0.75, "a long first part (¾ + ¼)"]].map(([v, l]) => `<option value="${v}"${v === st.m1 ? " selected" : ""}>${l}</option>`).join("")}</select></div>
+          <p class="small muted" style="margin:2px 0 6px">A multiplication takes T_M = ${st.tech.tm} u.t. here (Technology &amp; spec pane). Split, it becomes a first part of <b>${+(st.m1 * st.tech.tm).toFixed(3)} u.t.</b> and a second part of <b>${+((1 - st.m1) * st.tech.tm).toFixed(3)} u.t.</b> (together still ${st.tech.tm}), so the multiplier count stays the same. A register between the two parts then lets the clock tick after each part.</p>
           <div class="row chips">${st.split.size ? [...st.split].map((x) => `<span>${esc(x.replace(">", " → "))}</span>`).join("") : '<span class="muted" style="background:none;border:0">no multipliers selected</span>'} ${st.split.size ? '<button id="xl-clearsel">clear</button>' : ""}</div>
           ${cta(st.split.size > 0, `Check split (${st.split.size})`)}
           ${stage1.length ? `<div class="row" style="margin-top:10px"><button id="xl-tocut" title="Opens Pipeline cut with the ${stage1.length} first-stage branches selected">Pipeline between the stages ›</button></div>
@@ -932,7 +939,7 @@
     function cmpHtml() {
       const C = st.cmp; if (!C) return `<p class="muted small">Comparing plain parallel and fast FIR on this design…</p>`;
       const row = (lab, r, on) => r && r.valid && r.after ? `<tr${on ? ' style="background:#eef5ff"' : ""}><td>${lab}</td>${["multipliers", "adders", "delays", "critical_path", "sample_period"].map((k) => `<td>${fmt(r.after[k])}</td>`).join("")}</tr>`
-        : `<tr${on ? ' style="background:#eef5ff"' : ""}><td>${lab}</td><td colspan="5" class="muted">${esc((r && ((r.checks || []).filter((c) => !c.ok).map((c) => c.id).join(", ") || r.error)) || "n/a")}</td></tr>`;
+        : `<tr${on ? ' style="background:#eef5ff"' : ""}><td>${lab}</td><td colspan="5" class="muted small">${esc((r && ((r.checks || []).filter((c) => !c.ok).map((c) => (c.id === "fir_direct" ? "Needs the direct-form FIR: go to ⌂ Start (or the direct-form design) first." : WHY[c.id] || c.detail || c.id)).join(" ") || r.error)) || "n/a")}</td></tr>`;
       const b = C.plain && C.plain.before;
       return `<table class="mtab small" style="margin:6px 0"><tr><th>L = ${C.p}</th><th>M</th><th>A</th><th>R</th><th>CP</th><th>T_clk/L</th></tr>
         ${b ? `<tr class="muted"><td>now</td>${["multipliers", "adders", "delays", "critical_path", "sample_period"].map((k) => `<td>${fmt(b[k])}</td>`).join("")}</tr>` : ""}
@@ -952,13 +959,64 @@
       const SHORT = { multipliers: "M", adders: "A", macs: "MAC", ops_per_sample: "ops/sample", delays: "delays", registers: "regs", critical_path: "CP", iteration_bound: "T∞",
         parallelism: "L", clock_period: "T_clk", sample_period: "T_clk/L", throughput: "throughput", data_rate: "data rate", concurrency: "concurrency", area: "area" };
       const cf = (x) => { if (typeof x !== "number") return fmt(x); const a = Math.abs(x); return a >= 1e9 ? (x / 1e9).toFixed(2) + "G" : a >= 1e6 ? (x / 1e6).toFixed(1) + "M" : a >= 1e4 ? (x / 1e3).toFixed(1) + "k" : fmt(x); };
-      const keys = Object.keys(v).filter((k) => v[k] !== null && typeof v[k] !== "object");
-      return `<div class="small muted" style="margin:0 0 4px">${esc(label)}${st.gaRes ? ' · <a href="#" id="xl-mback">back to the canvas</a>' : ""} · <span title="start design value in grey">vs start</span> · T_M 2, T_A 1 u.t.</div>
+      // one register chip: delays Σw (= registers of a direct mapping, used for area); fan-out sharing shown inside it when it saves some.
+      // MACs per sample = multipliers / L, so it only says something new when L > 1 (it is labelled ×/sample then)
+      const TIP = { delays: "registers: Σ z⁻¹ on all edges (one register per delay, as in the area model)", macs: "multiplications per input sample = multipliers / L (MACs per sample)" };
+      SHORT.delays = "regs"; SHORT.macs = "×/sample";
+      const keys = Object.keys(v).filter((k) => v[k] !== null && typeof v[k] !== "object" && k !== "registers" && !(k === "macs" && (v.parallelism || 1) <= 1));
+      const t = st.tech;
+      return `<div class="small muted" style="margin:0 0 4px">${esc(label)}${st.gaRes ? ' · <a href="#" id="xl-mback">back to the canvas</a>' : ""} · <span title="start design value in grey">vs start</span> · <a href="#" id="xl-totech" title="Open the Technology &amp; spec pane">T_M ${t.tm}, T_A ${t.ta} u.t., 1 u.t. = ${t.ns} ns, W ${t.W}</a></div>
         <div class="mchips">${keys.map((k) => { const d = v0[k] !== undefined && v0[k] !== v[k];
-          return `<div class="mc${d ? " ch" : ""}" title="${esc(k.replace(/_/g, " "))}: ${esc(fmt(v[k]))} (start ${esc(fmt(v0[k]))})"><span>${esc(SHORT[k] || k.replace(/_/g, " "))}</span><b>${esc(cf(v[k]))}</b>${d ? `<s>${esc(cf(v0[k]))}</s>` : ""}</div>`; }).join("")}</div>
+          const sh = k === "delays" && v.registers != null && v.registers < v.delays ? `<i title="with fan-out sharing (one shift register per node, §4.4.3)"> (${esc(cf(v.registers))} shared)</i>` : "";
+          return `<div class="mc${d ? " ch" : ""}" title="${esc(TIP[k] || k.replace(/_/g, " "))}: ${esc(fmt(v[k]))} (start ${esc(fmt(v0[k]))})"><span>${esc(SHORT[k] || k.replace(/_/g, " "))}</span><b>${esc(cf(v[k]))}</b>${sh}${d ? `<s>${esc(cf(v0[k]))}</s>` : ""}</div>`; }).join("")}</div>
+        ${specHtml()}
         ${R.details && R.details.critical_path_nodes ? `<div class="small" style="margin-top:4px"><span style="color:#d0312d">CP</span>: ${esc(R.details.critical_path_nodes.join(" → "))}</div>` : ""}
         ${(R.notes || []).length ? `<div class="muted small">${R.notes.map(esc).join("<br>")}</div>` : ""}
         <div class="small"><a href="#lean/graph-metrics">definitions ›</a></div>`;
+    }
+    // ---- Technology & spec pane
+    const TECH_FIELDS = [
+      ["Timing", [["tm", "T_M", "multiplier time (u.t.)"], ["ta", "T_A", "adder time (u.t.)"], ["ns", "1 u.t. =", "nanoseconds per time unit"]]],
+      ["Word and area", [["W", "W", "word length (bits)"], ["am", "A_M", "multiplier area (default W²)"], ["aa", "A_A", "adder area (default W)"], ["ar", "A_R", "register area (default W)"]]],
+      ["Power", [["cm", "C_M/C_A", "multiplier to adder capacitance (default W)"], ["cr", "C_R/C_A", "register to adder capacitance (0 = the book's model)"], ["v0", "V₀", "supply voltage (V)"], ["vt", "V_t", "threshold voltage (V)"]]]];
+    function techPane() {
+      const t = st.tech, a = tw(), ph = { am: a.AM, aa: a.AA, ar: a.AR, cm: a.CMr };
+      const inp = ([k, l, tip]) => `<label class="tf" title="${esc(tip)}"><span>${esc(l)}</span><input data-tech="${k}" type="number" step="any" min="0" value="${t[k] ?? ""}" placeholder="${ph[k] ?? ""}"></label>`;
+      return `<p class="small muted" style="margin-top:0">Technology: the same for every design you compare. Times are in units (u.t.); the book's examples use T_M = 2, T_A = 1. Empty area and capacitance boxes follow W.</p>
+        ${TECH_FIELDS.map(([g, fs]) => `<div class="tgrp"><b>${g}</b><div class="tfs">${fs.map(inp).join("")}</div></div>`).join("")}
+        <div class="tgrp"><b>Target spec</b> <span class="small muted">(this scenario)</span><div class="tfs">
+          <label class="tf"><span>Require</span><select data-tech="tkind">${[["none", "nothing (fastest)"], ["rate", "sample rate (MS/s)"], ["clock", "clock frequency (MHz)"]].map(([k, l]) => `<option value="${k}"${t.tkind === k ? " selected" : ""}>${l}</option>`).join("")}</select></label>
+          ${t.tkind !== "none" ? `<label class="tf"><span>${t.tkind === "rate" ? "MS/s" : "MHz"}</span><input data-tech="tval" type="number" step="any" min="0" value="${t.tval}"></label>
+          <label class="tf" title="Lower the supply until the design just meets the target (power ∝ V², §3.4)"><input data-tech="vscale" type="checkbox"${t.vscale ? " checked" : ""}> scale the supply voltage</label>` : ""}</div></div>
+        ${specHtml()}
+        <div class="row"><button id="xl-techreset">Book defaults</button> <span class="small muted">Saved in this browser; every metric and verdict updates at once.</span></div>`;
+    }
+    // the verdict of the shown design against the target spec, and its power relative to the start design (POST /api/ppa, target mode)
+    function specHtml() {
+      const t = st.tech; if (t.tkind === "none") return `<div class="small muted spec">No target spec: the metrics are at each design's fastest clock. <a href="#" id="xl-totech2">Set a sample rate or clock ›</a></div>`;
+      const S = st.spec; if (!S) return `<div class="small muted spec">Checking the target…</div>`;
+      if (S.error) return `<div class="small bad spec">${esc(S.error)}</div>`;
+      const c = S.cur, b = S.start, ok = c.feasible;
+      const pw = b && b.power && c.power ? c.power / b.power : null;
+      return `<div class="spec ${ok ? "ok" : "bad"}"><b>${ok ? "✓ Meets" : "✗ Misses"}</b> ${esc(S.goal)}: needs CP ≤ ${fmt(S.clk)} u.t.; this design has ${fmt(S.cp)} u.t${ok && S.cp ? `. (slack ×${fmt(S.clk / S.cp)})` : ""}.
+        ${ok && t.vscale && c.beta < 1 ? `Supply can drop to ${fmt(c.V)} V (β = ${fmt(c.beta)}).` : ""}
+        ${!b ? "" : !b.feasible ? "The start design misses this target." : pw ? `Power at this rate: ${pw < 1 ? `<b>${fmt(pw)}×</b>` : `${fmt(pw)}×`} the start design's.` : ""}</div>`;
+    }
+    async function computeSpec(g, g0, cp, L) {
+      const t = st.tech; if (t.tkind === "none") { st.spec = null; return; }
+      const key = JSON.stringify([t, g === g0 ? 0 : st.results.indexOf(st.results.find((x) => x.graph === g)), st.node.id, st.gaRes ? 1 : 0]);
+      if (st.spec && st.spec.key === key) return;
+      const v = +t.tval; if (!(v > 0)) { st.spec = { key, error: "Give a positive target." }; return; }
+      const W = +t.W || 16, a = tw();
+      const tech = { TM: +t.tm, TA: +t.ta, AM: a.AM, AA: a.AA, AR: a.AR, CM: a.CMr * W, CA: W, CR: a.CRr * W, V0: +t.v0, Vt: +t.vt };
+      const unit = 1000 / v / (+t.ns || 1);   // ns per sample (rate) or per clock (clock), in u.t.
+      const one = async (gr, Lx) => { const r = await post("/api/ppa", { mode: "target", technology: tech, word_bits: W, voltage_scaling: !!t.vscale,
+        sample_period: t.tkind === "rate" ? unit : unit / Lx, candidates: [{ name: "d", graph: gr }] }); return r.error ? r : (r.candidates || r.results || [])[0] || r; };
+      const L0 = (st.results[0].values || {}).parallelism || 1;
+      const [c, b] = await Promise.all([one(g, L), one(g0, L0)]);
+      if (c.error || c.detail) { st.spec = { key, error: "PPA: " + (c.error || c.detail) }; return; }
+      st.spec = { key, cur: c, start: b && !b.error ? b : null, cp, clk: t.tkind === "rate" ? unit * L : unit,
+        goal: t.tkind === "rate" ? `${v} MS/s` : `${v} MHz clock` };
     }
     function plotHtml(y, yref, L) {
       const N = Math.min(32, y.length), vals = [...y.slice(0, N), ...yref.slice(0, N)], mx = Math.max(1, ...vals.map(Math.abs)), W = 640, H = 140, x0 = 22, dx = (W - x0 - 10) / N, sy = (v) => H / 2 - v / mx * (H / 2 - 14);
@@ -978,8 +1036,8 @@
       if (st.tool === "parallel" || st.tool === "fastfir") {
         const p = st.tool === "parallel" ? st.L : +st.F;
         if (!st.cmp || st.cmp.p !== p || st.cmp.g !== st.cur) {
-          const [a, b] = await Promise.all([post("/api/rules/global", { op: "parallel", graph: st.cur, params: { ffa: "plain" + p } }),
-            p <= 3 ? post("/api/rules/global", { op: "fastfir", graph: st.cur, params: { ffa: String(p) } }) : null]);
+          const [a, b] = await Promise.all([post("/api/rules/global", { op: "parallel", graph: st.cur, params: { ffa: "plain" + p }, t_mult: +st.tech.tm, t_add: +st.tech.ta }),
+            p <= 3 ? post("/api/rules/global", { op: "fastfir", graph: st.cur, params: { ffa: String(p) }, t_mult: +st.tech.tm, t_add: +st.tech.ta }) : null]);
           st.cmp = { p, g: st.cur, plain: { ...a, graph: undefined }, ffa: b && { ...b, graph: undefined } };
         }
       }
@@ -999,9 +1057,10 @@
       } catch (e) { simHtml = `<p class="bad">Simulation: ${esc(e.message)}</p>`; }
       const vals = (v) => KEYS.map(([k]) => `<td>${fmt(v && v[k])}</td>`).join("");
       const delta = (a, b) => KEYS.map(([k]) => { const x = a && a[k], y = b && b[k]; if (x === undefined || y === undefined || x === y) return "<td></td>"; return `<td>${y > x ? "+" : "−"}${fmt(Math.abs(y - x))}</td>`; }).join("");
-      if (!st.gaRes && !st.mcache.has(g)) st.mcache.set(g, shown === res[0] ? { values: res[0].values } : await post("/api/graph/analyze", { graph: g, params: { t_mult: 2, t_add: 1 } }));
-      if (shown === res[0] && !st.mcache.get(g).details) st.mcache.set(g, await post("/api/graph/analyze", { graph: g, params: { t_mult: 2, t_add: 1 } }));
+      if (!st.gaRes && !st.mcache.has(g)) st.mcache.set(g, shown === res[0] ? { values: res[0].values } : await post("/api/graph/analyze", { graph: g, params: TP() }));
+      if (shown === res[0] && !st.mcache.get(g).details) st.mcache.set(g, await post("/api/graph/analyze", { graph: g, params: TP() }));
       const shownLabel = shown.step ? opLabel(shown.step) : shown.label;
+      { const mv = (st.gaRes || st.mcache.get(g) || {}).values || {}; await computeSpec(g, g0, mv.critical_path, mv.parallelism || 1); }
       // ---- ribbon: Transform and View tabs
       const groups = []; for (const [id, t] of Object.entries(TOOLS)) { let gr = groups.find((x) => x.name === t.group); if (!gr) groups.push(gr = { name: t.group, ids: [] }); gr.ids.push(id); }
       const rb = (attrs, on, ic, label, tip, extra = "") => `<button class="xl-tool${on ? " on" : ""}" ${attrs} title="${esc(tip || label)}"${extra}><span class="ic">${ic}</span>${esc(label)}</button>`;
@@ -1050,7 +1109,7 @@
             ${i > 0 && x.values ? `<tr class="muted small"><td></td><td colspan="3" style="text-align:right">change</td>${delta(res[i - 1].values, x.values)}<td></td></tr>` : ""}`).join("")}
         </table></details>
         ${broken ? `<p class="bad">This branch stops at a step that no longer applies (for example after you changed N); go up or pick another branch.</p>` : ""}`;
-      const body = { tool: sidePane(), metrics: metricsPane(st.gaRes || st.mcache.get(g), res[0].values, st.gaRes ? "the edited JSON" : shownLabel), editor: editorPane(), sim: simPane, recipe: recipePane };
+      const body = { tool: sidePane(), metrics: metricsPane(st.gaRes || st.mcache.get(g), res[0].values, st.gaRes ? "the edited JSON" : shownLabel), tech: techPane(), editor: editorPane(), sim: simPane, recipe: recipePane };
       const title = { ...PANES, tool: `${T.ic} ${T.name}` };
       const stackHtml = (k) => { const vis = k.filter(visible), id = activeOf(k), c = st.layout.collapsed.includes(id);
         return `<section class="wb-pane${c ? " collapsed" : ""}" data-pane="${id}"><header title="Drag a tab to dock it; drop a pane here to stack it as a tab">
@@ -1115,14 +1174,22 @@
         render(); }));
       on("#xl-latest", "onclick", (e) => { e.preventDefault(); st.view = -1; render(); });
       on("#xl-check", "onclick", async () => { await check(); await render(); popup(st.live); });
-      on("#xl-apply", "onclick", () => { popup(null); const T = TOOLS[st.tool]; return addStep({ op: T.op, params: paramsOf(st.tool) }); });
+      on("#xl-apply", "onclick", () => { popup(null); const T = TOOLS[st.tool]; return addStep({ op: T.op, params: paramsOf(st.tool), ...(T.op === "split" ? { share: st.m1 } : {}) }); });
       on("#xl-clearsel", "onclick", () => { st.cut.clear(); st.split.clear(); st.r = {}; st.live = null; render(); });
-      on("#xl-m1", "onchange", (e) => { st.m1 = +e.target.value || 1; st.live = null; render(); });
+      on("#xl-m1", "onchange", (e) => { st.m1 = +e.target.value || 0.5; st.live = null; render(); });
       on("#xl-allm", "onclick", (e) => { e.preventDefault(); st.split = new Set(cur.edges.filter((x) => !x.stage && (x.multiplier === true || (x.multiplier !== false && !(x.gain === 1 || x.gain === "1" || x.gain === undefined)))).map((x) => x.from + ">" + x.to)); st.live = null; render(); });
       on("#xl-tocut", "onclick", () => { st.tool = "pipeline"; st.live = null; popup(null); st.cut = new Set(cur.edges.filter((x) => x.stage === 1 && !x.delay).map((x) => x.from + ">" + x.to)); render(); });
       on("#xl-k", "onchange", (e) => { st.k = Math.max(1, +e.target.value || 1); st.live = null; render(); });
       on("#xl-par", "onchange", (e) => { if (st.tool === "unfold") st.J = +e.target.value; else if (st.tool === "parallel") st.L = +e.target.value; else st.F = e.target.value; st.live = null; render(); });
-      on("#xl-explore", "onclick", async () => { q("#xl-explore").textContent = "Trying every transformation…"; st.nb = await post("/api/rules/neighbours", { graph: cur }); render(); });
+      const techChanged = () => { saveTech(); st.mcache = new Map(); st.results = null; st.cmp = null; st.spec = null; st.nb = null; st.live = null; clearValues(); render(); };
+      host.querySelectorAll("[data-tech]").forEach((el) => (el.onchange = () => { const k = el.dataset.tech;
+        st.tech[k] = el.type === "checkbox" ? el.checked : el.tagName === "SELECT" ? el.value : el.value === "" ? (DEF_TECH[k] ?? null) : +el.value;
+        if (["tm", "ta", "ns", "W"].includes(k) && !(st.tech[k] > 0)) st.tech[k] = DEF_TECH[k];
+        if (k === "vt" || k === "v0") { if (!(+st.tech.v0 > +st.tech.vt)) { st.tech.v0 = DEF_TECH.v0; st.tech.vt = DEF_TECH.vt; } }
+        techChanged(); }));
+      on("#xl-techreset", "onclick", () => { st.tech = { ...DEF_TECH }; techChanged(); });
+      ["#xl-totech", "#xl-totech2"].forEach((s) => on(s, "onclick", (e) => { e.preventDefault(); showPane("tech"); render(); }));
+      on("#xl-explore", "onclick", async () => { q("#xl-explore").textContent = "Trying every transformation…"; st.nb = await post("/api/rules/neighbours", { graph: cur, t_mult: +st.tech.tm, t_add: +st.tech.ta }); render(); });
       host.querySelectorAll("[data-view]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); st.view = +a.dataset.view; st.clk = 0; st.gaText = null; st.gaRes = null; render(); }));
       host.querySelectorAll("[data-nb]").forEach((b) => (b.onclick = () => { const c = st.nb.candidates[+b.dataset.nb]; addStep({ op: c.op, params: c.params, label: c.label }); }));
       host.querySelectorAll("[data-nbv]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); const c = st.nb.candidates[+a.dataset.nbv]; drawIt(c.graph, `preview: ${c.label} (not applied; Apply adds it)`); }));
@@ -1134,9 +1201,9 @@
       on("#xl-json", "oninput", (e) => { st.gaText = e.target.value; });
       on("#xl-revert", "onclick", () => { st.gaText = null; st.gaRes = null; render(); });
       const parsed = () => { try { return JSON.parse(q("#xl-json").value); } catch (err) { st.gaRes = { error: "JSON: " + err.message }; return null; } };
-      on("#xl-analyze", "onclick", async () => { const gr = parsed(); if (gr) { st.gaRes = await post("/api/graph/analyze", { graph: gr, params: { t_mult: 2, t_add: 1 } }); showPane("metrics"); } render(); });
+      on("#xl-analyze", "onclick", async () => { const gr = parsed(); if (gr) { st.gaRes = await post("/api/graph/analyze", { graph: gr, params: TP() }); showPane("metrics"); } render(); });
       on("#xl-usestart", "onclick", async () => { const gr = parsed(); if (!gr) return render();
-        const r = await post("/api/graph/analyze", { graph: gr, params: { t_mult: 2, t_add: 1 } }); if (r.error) { st.gaRes = r; return render(); }
+        const r = await post("/api/graph/analyze", { graph: gr, params: TP() }); if (r.error) { st.gaRes = r; return render(); }
         const taps = (gr.edges || []).map((e) => String(e.gain ?? "")).join(" ").match(/h(\d+)/g) || [];
         const need = taps.length ? 1 + Math.max(...taps.map((t) => +t.slice(1))) : 0; while (st.h.length < need) st.h.push(1);
         st.custom = gr; newTree(); reset(); st.tool = "design"; render(); });
@@ -1149,7 +1216,7 @@
       const editing = (st.tool === "pipeline" || st.tool === "retime" || st.tool === "finegrain") && g === cur;
       const val = st.vals && sim ? { val: (id) => (sim.val[id] ? sim.val[id][st.clk] : undefined), reg: (e) => (sim.val[e.from] && st.clk - e.delay >= 0 ? sim.val[e.from][st.clk - e.delay] : 0) } : {};
       const drawIt = (gr, note) => { const w = q("#xl-gv");
-        return graphView(w, gr, { ctl: st.gv, extra: gr === g ? val : {}, note, pick: editing && gr === cur ? (st.tool === "finegrain"
+        return graphView(w, gr, { tp: TP(), ctl: st.gv, extra: gr === g ? val : {}, note, pick: editing && gr === cur ? (st.tool === "finegrain"
           ? { selEdges: st.split, onEdge: (e) => { const k = e.from + ">" + e.to;
               if (!e.multiplier && (e.gain === 1 || e.gain === "1" || e.gain === undefined) || e.stage) { popup({ valid: false, checks: [{ id: "multipliers", ok: false, detail: `${e.from} → ${e.to}` }] }); return; }
               st.split.has(k) ? st.split.delete(k) : st.split.add(k); st.live = null; popup(null); keepView(); render(); } }
@@ -1681,7 +1748,7 @@
       wrap.querySelector(".gv-zin").onclick = () => svg._zoom && svg._zoom(1 / 1.3);
       wrap.querySelector(".gv-zout").onclick = () => svg._zoom && svg._zoom(1.3);
     }
-    if (!st.cpInfo) st.cpInfo = o.cpNodes ? { sets: cpSets(graph, o.cpNodes), path: o.cpNodes, value: o.cpValue } : await analyzeCP(graph);
+    if (!st.cpInfo) st.cpInfo = o.cpNodes ? { sets: cpSets(graph, o.cpNodes), path: o.cpNodes, value: o.cpValue } : await analyzeCP(graph, o.tp);
     if (st.cpInfo.value !== undefined && wrap.querySelector(".gv-cpv")) wrap.querySelector(".gv-cpv").textContent = ` = ${st.cpInfo.value} u.t.`;
     if (st.mode === "dfg") {
       const d = contractDFG(isDFG ? graph : GM.toDFG(graph));
@@ -1703,11 +1770,11 @@
       const allIn = {}; graph.edges.forEach((e) => { allIn[e.to] = (allIn[e.to] || 0) + 1; });
       let tot = 0;
       const parts = path.map((q) => { const m = /^×\((.+)→(.+?)\)(#\d+)?$/.exec(q);
-        if (m) { const e = graph.edges.find((x) => x.from === m[1] && x.to === m[2]), t = e && e.time != null ? +e.time : 2; tot += t;
+        if (m) { const e = graph.edges.find((x) => x.from === m[1] && x.to === m[2]), t = e && e.time != null ? +e.time : (o.tp ? +o.tp.t_mult : 2); tot += t;
           return `× ${esc(String(e ? e.gain : "?"))}${e && e.stage ? " ①" : ""} <span class="muted">(${t})</span>`; }
         const m2 = /^×₂\((.+)→(.+?)\)$/.exec(q);
         if (m2) { const e = graph.edges.find((x) => x.from === m2[1] && x.to === m2[2]), t = e && e.time != null ? +e.time : 0; tot += t; return `× ② <span class="muted">(${t})</span>`; }
-        const k = allIn[q] || 0; if (k >= 2) { tot += k - 1; return `${esc(q)} <span class="muted">(+${k > 2 ? `×${k - 1}` : ""}, ${k - 1})</span>`; } return esc(q); });
+        const k = allIn[q] || 0, ta = o.tp ? +o.tp.t_add : 1; if (k >= 2) { tot += (k - 1) * ta; return `${esc(q)} <span class="muted">(+${k > 2 ? `×${k - 1}` : ""}, ${(k - 1) * ta})</span>`; } return esc(q); });
       const p = document.createElement("p"); p.className = "small"; p.style.padding = "0 10px 6px";
       p.innerHTML = `<span style="color:#d0312d">critical path</span>: ${parts.join(" → ")} = <b>${tot} u.t.</b> <span class="muted">(times in brackets; a multiplier sits on its branch, so the red path starts at the branch's source node)</span>`;
       wrap.querySelector(".sfg-wrap").appendChild(p);
@@ -1723,10 +1790,10 @@
     for (let i = 0; i + 1 < seq.length; i++) if (graph.edges.some((e) => e.from === seq[i] && e.to === seq[i + 1] && !e.delay)) edges.add(seq[i] + ">" + seq[i + 1]);
     return { nodes: new Set(seq), edges };
   }
-  async function analyzeCP(graph) {
+  async function analyzeCP(graph, tp) {
     try {
       const r = await (await fetch("/api/graph/analyze", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ graph, params: { t_mult: 2, t_add: 1 } }) })).json();
+        body: JSON.stringify({ graph, params: tp || { t_mult: 2, t_add: 1 } }) })).json();
       return { sets: cpSets(graph, r.details && r.details.critical_path_nodes), path: r.details && r.details.critical_path_nodes, value: r.values && r.values.critical_path };
     } catch (e) { return { sets: null }; }
   }
