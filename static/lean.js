@@ -788,28 +788,28 @@
     const xin = () => INPUTS[st.inp][1];
     // the tools of the ribbon; every transformation follows the same flow: set it up in the side pane → Check → Apply
     const TOOLS = {
-      design: { ic: "✎", name: "Design", group: "Start" },
-      transpose: { ic: "⇄", name: "Transpose", group: "Structure", op: "transpose", book: "Fig. 1.21, §6.4", lean: "SFG.transpose_response",
+      design: { ic: "✎", name: "Design", group: "Start", why: "Start here: pick the number of taps, the coefficients and the form. Every other tool works on this design." },
+      transpose: { ic: "⇄", why: "A faster clock for free: in the transposed form each output adder waits for only one multiply-add, so the critical path drops from T_M + (N−1)·T_A to T_M + T_A with the same multipliers, adders and registers.", name: "Transpose", group: "Structure", op: "transpose", book: "Fig. 1.21, §6.4", lean: "SFG.transpose_response",
         what: "Reverse every branch and swap input and output (flow-graph reversal). Same response for a single-input single-output linear SFG; turns the direct form into the data-broadcast form." },
-      pipeline: { ic: "✂", name: "Pipeline cut", group: "Timing", op: "pipeline", book: "§3.2", lean: "SFG.pipeline_response",
+      pipeline: { ic: "✂", why: "Higher clock speed and throughput: registers placed along a cut break the longest path. Costs extra registers and a few samples of delay (latency); the multipliers and adders stay the same.", name: "Pipeline cut", group: "Timing", op: "pipeline", book: "§3.2", lean: "SFG.pipeline_response",
         what: "Place k delays on every edge of a feed-forward cutset you choose. The output is the same, k samples later; the critical path can shrink." },
-      finegrain: { ic: "⫶", name: "Fine-grain", group: "Timing", op: "split", book: "§3.2.2, Fig. 3.8", lean: "GDFG.split_sol, SFG.pipeline_response",
+      finegrain: { ic: "⫶", why: "When the multiplier itself is the slowest part, a register inside it lets the clock tick faster than one whole multiplication. Costs one register per split multiplier and one sample of latency; no extra multipliers.", name: "Fine-grain", group: "Timing", op: "split", book: "§3.2.2, Fig. 3.8", lean: "GDFG.split_sol, SFG.pipeline_response",
         what: "Pipeline inside the multipliers: split each selected multiplier into two stages (m1 + m2 = T_M, a node split f = f₂ ∘ f₁, same response), then put a pipelining cut between the stages, so the clock can drop below T_M." },
-      retime: { ic: "⟳", name: "Retime", group: "Timing", op: "retime", book: "§4.2", lean: "SFG.retime_iirResponse",
+      retime: { ic: "⟳", why: "Moves the registers you already have to balance the paths: a faster clock or fewer registers, usually with no new hardware.", name: "Retime", group: "Timing", op: "retime", book: "§4.2", lean: "SFG.retime_iirResponse",
         what: "Move delays across nodes: w_r(e) = w(e) + r(v) − r(u). Legal when no edge gets a negative delay; the input keeps r = 0, the output is delayed by r(output)." },
-      unfold: { ic: "⧉", name: "Unfold", group: "Parallelism", op: "unfold", book: "Ch. 5", lean: "J-unfolding",
+      unfold: { ic: "⧉", why: "Handles J samples per clock: J times the data rate, or the same rate at a lower clock and supply voltage (lower power). Costs about J times the hardware.", name: "Unfold", group: "Parallelism", op: "unfold", book: "Ch. 5", lean: "J-unfolding",
         what: "J copies of every node; an edge with w delays from U to V becomes edges from U_i to V_(i+w) mod J with ⌊(i+w)/J⌋ delays. Processes J samples per clock." },
-      parallel: { ic: "∥", name: "Parallel", group: "Parallelism", op: "parallel", book: "§3.3, Fig. 3.18(b)", lean: "FastFIR (plainFFA)",
+      parallel: { ic: "∥", why: "Higher data rate (samples per second) by processing L samples at once, or the same rate at a lower clock and voltage for low power. Costs L times the multipliers.", name: "Parallel", group: "Parallelism", op: "parallel", book: "§3.3, Fig. 3.18(b)", lean: "FastFIR (plainFFA)",
         what: "Plain L-parallel block FIR (the straightforward way): L samples per clock using L² sub-filters of N/L taps, so L·N multipliers. Applies to the direct form; L must divide N." },
-      fastfir: { ic: "⚡", name: "Fast FIR", group: "Parallelism", op: "fastfir", book: "§9.2, Fig. 3.18(c)", lean: "FastFIR.ffa_correct",
+      fastfir: { ic: "⚡", why: "The same data-rate gain as plain parallel with fewer of the expensive multipliers (25 % fewer for L = 2, 33 % for L = 3), paid with some cheap adders: less area and power, especially for long filters.", name: "Fast FIR", group: "Parallelism", op: "fastfir", book: "§9.2, Fig. 3.18(c)", lean: "FastFIR.ffa_correct",
         what: "Fast FIR algorithm (FFA), the cheaper way to the same L samples per clock: 3 sub-filters instead of 4 for L = 2 (1.5·N multipliers instead of 2N), 6 instead of 9 for L = 3 (2N instead of 3N), paid for with pre- and post-adders. Applies to the direct form." },
-      fold: { ic: "⤓", name: "Fold", group: "Resources", planned: true,
+      fold: { ic: "⤓", why: "Saves area by sharing one multiplier or adder among several operations over time, at a lower sample rate.", name: "Fold", group: "Resources", planned: true,
         what: "Folding (Parhi Ch. 6) time-multiplexes several operations onto one hardware unit. It is not formalized in the knowledge base yet; it appears here when its Lean theorem lands." },
-      explore: { ic: "⌕", name: "Explore", group: "Explore",
+      explore: { ic: "⌕", why: "Not sure what to try next? Lists every legal next step with its cost and speed and marks the best trade-offs.", name: "Explore", group: "Explore",
         what: "Try every applicable transformation on the current design (systematic parameters, pipelining at every arrival-time cutset) and compare them. MCP explore_rewrites." },
     };
     const opLabel = (s) => s.label || (s.op === "pipeline" ? `pipeline cut (${s.params.edges.length} edges, k = ${s.params.k})` : s.op === "retime" ? `retime ${Object.entries(s.params.r).map(([v, r]) => `r(${v}) = ${r > 0 ? "+" : ""}${r}`).join(", ")}`
-      : s.op === "split" ? `split ${s.params.edges.length} multiplier${s.params.edges.length === 1 ? "" : "s"} into ${s.params.m1} + ${2 - s.params.m1} u.t. stages`
+      : s.op === "split" ? `split ${s.params.edges.length} multiplier${s.params.edges.length === 1 ? "" : "s"} in two parts (${s.params.m1} + ${2 - s.params.m1} u.t.)`
       : s.op === "unfold" ? `unfold J = ${s.params.J}` : s.op === "parallel" ? `${s.params.ffa.slice(5)}-parallel (plain block)` : s.op === "fastfir" ? `fast FIR ${s.params.ffa}-parallel (FFA)` : s.op);
     const paramsOf = (t) => t === "pipeline" ? { edges: [...st.cut].map((s) => s.split(">")), k: st.k } : t === "finegrain" ? { edges: [...st.split].map((s) => s.split(">")), m1: st.m1 } : t === "retime" ? { r: { ...st.r } }
       : t === "unfold" ? { J: st.J } : t === "parallel" ? { ffa: "plain" + st.L } : t === "fastfir" ? { ffa: st.F } : {};
@@ -892,9 +892,10 @@
     }
     function sidePane() {
       const T = TOOLS[st.tool], N = st.h.length;
-      const head = `${T.what ? `<p class="small" style="margin-top:0">${esc(T.what)}</p>` : ""}${T.book ? `<p class="muted small">Book ${esc(T.book)} · Lean <code>${esc(T.lean)}</code></p>` : ""}`;
+      const why = T.why ? `<div class="xl-why"><b>Good for</b> ${esc(T.why)}</div>` : "";
+      const head = why + `${T.what ? `<p class="small" style="margin-top:0">${esc(T.what)}</p>` : ""}${T.book ? `<p class="muted small">Book ${esc(T.book)} · Lean <code>${esc(T.lean)}</code></p>` : ""}`;
       const cta = (ready, label) => `<div class="row"><button id="xl-check"${ready ? "" : " disabled"}>${label}</button> <button id="xl-apply"${st.live && st.live.valid ? "" : " disabled"} title="Enabled once the KB has accepted it">Apply</button></div>${verdict()}`;
-      if (st.tool === "design") return `
+      if (st.tool === "design") return why + `
         ${st.custom ? `<p class="small">Starting from <b>${esc(st.custom.name || "your graph")}</b> (loaded in the Analyzer). <button id="xl-fir">Back to an FIR</button></p>` : `
         <div class="row">taps N <input id="xl-N" type="number" min="1" max="32" value="${N}" style="width:4em">
           <button data-form="direct" class="${st.form === "direct" ? "on" : ""}">Direct</button><button data-form="transposed" class="${st.form === "transposed" ? "on" : ""}">Transposed</button></div>`}
@@ -908,7 +909,8 @@
         const stage1 = (st.cur ? st.cur.edges : []).filter((e) => e.stage === 1 && !e.delay);
         return head + `<ol class="small" style="padding-left:18px"><li>Click the multiplier branches to split (orange), or <a href="#" id="xl-allm">select every multiplier</a>.</li>
           <li>Choose the stage times; press <b>Check split</b>; Apply.</li><li>Then <b>Pipeline between the stages</b>: the cut tool opens with the first-stage branches selected; add what else the cut needs and Check.</li></ol>
-          <div class="row">stage times m1 <input id="xl-m1" type="number" min="0.5" max="1.5" step="0.5" value="${st.m1}" style="width:4em"> + m2 = ${2 - st.m1} u.t. <span class="muted small">(T_M = 2)</span></div>
+          <div class="row">Split each multiplier into <select id="xl-m1">${[[1, "two equal halves"], [0.5, "a short first part"], [1.5, "a long first part"]].map(([v, l]) => `<option value="${v}"${v === st.m1 ? " selected" : ""}>${l}</option>`).join("")}</select></div>
+          <p class="small muted" style="margin:2px 0 6px">A multiplication takes T_M = 2 u.t. here. Split, it becomes a first part of <b>${st.m1} u.t.</b> and a second part of <b>${2 - st.m1} u.t.</b> (together still 2), so the multiplier count stays the same. A register between the two parts then lets the clock tick after each part.</p>
           <div class="row chips">${st.split.size ? [...st.split].map((x) => `<span>${esc(x.replace(">", " → "))}</span>`).join("") : '<span class="muted" style="background:none;border:0">no multipliers selected</span>'} ${st.split.size ? '<button id="xl-clearsel">clear</button>' : ""}</div>
           ${cta(st.split.size > 0, `Check split (${st.split.size})`)}
           ${stage1.length ? `<div class="row" style="margin-top:10px"><button id="xl-tocut" title="Opens Pipeline cut with the ${stage1.length} first-stage branches selected">Pipeline between the stages ›</button></div>
@@ -1115,7 +1117,7 @@
       on("#xl-check", "onclick", async () => { await check(); await render(); popup(st.live); });
       on("#xl-apply", "onclick", () => { popup(null); const T = TOOLS[st.tool]; return addStep({ op: T.op, params: paramsOf(st.tool) }); });
       on("#xl-clearsel", "onclick", () => { st.cut.clear(); st.split.clear(); st.r = {}; st.live = null; render(); });
-      on("#xl-m1", "onchange", (e) => { st.m1 = Math.min(1.5, Math.max(0.5, +e.target.value || 1)); st.live = null; render(); });
+      on("#xl-m1", "onchange", (e) => { st.m1 = +e.target.value || 1; st.live = null; render(); });
       on("#xl-allm", "onclick", (e) => { e.preventDefault(); st.split = new Set(cur.edges.filter((x) => !x.stage && (x.multiplier === true || (x.multiplier !== false && !(x.gain === 1 || x.gain === "1" || x.gain === undefined)))).map((x) => x.from + ">" + x.to)); st.live = null; render(); });
       on("#xl-tocut", "onclick", () => { st.tool = "pipeline"; st.live = null; popup(null); st.cut = new Set(cur.edges.filter((x) => x.stage === 1 && !x.delay).map((x) => x.from + ">" + x.to)); render(); });
       on("#xl-k", "onchange", (e) => { st.k = Math.max(1, +e.target.value || 1); st.live = null; render(); });
@@ -1505,10 +1507,17 @@
         const len = Math.hypot(x2 - x1, y2 - y1) || 1, ux = (x2 - x1) / len, uy = (y2 - y1) / len, px = -uy, py = ux;
         const at = pts.length === 2 ? 0.5 : 0.7, mx = x1 + (x2 - x1) * at, my = y1 + (y2 - y1) * at;
         const ang = Math.atan2(uy, ux) * 180 / Math.PI, mult = e.multiplier || /h/.test(String(e.gain));
-        if (block && e.delay) {
+        if (block && e.stage) {
+          // a split multiplier: the two parts of one triangle, one on each half of the branch, and the register (if any) after part 1
+          const at2 = (t) => `translate(${x1 + (x2 - x1) * t},${y1 + (y2 - y1) * t})`;
+          mk("path", { d: e.stage === 1 ? "M -12 -11 L 2 -4.6 L 2 4.6 L -12 11 Z" : "M -2 -4.6 L 12 0 L -2 4.6 Z", class: "box", transform: `${at2(e.delay ? 0.3 : 0.5)} rotate(${ang})` }, E);
+          if (e.delay) { const c = mk("g", { transform: at2(0.72) }, E); mk("rect", { x: -14, y: -11, width: 28, height: 22, class: "box" }, c);
+            mk("text", { x: 0, y: 5, class: "lbl small", "text-anchor": "middle" }, c).textContent = e.delay === 1 ? "D" : e.delay + "D"; }
+        } else if (block && e.delay) {
           const c = mk("g", { transform: `translate(${(x1 + x2) / 2},${(y1 + y2) / 2})` }, E);
           mk("rect", { x: -16, y: -12, width: 32, height: 24, class: "box" }, c);
           mk("text", { x: 0, y: 5, class: "lbl small", "text-anchor": "middle" }, c).textContent = e.delay === 1 ? "D" : e.delay + "D";
+
         } else if (block && mult) {
           mk("path", { d: "M -12 -11 L 12 0 L -12 11 Z", class: "box", transform: `translate(${(x1 + x2) / 2},${(y1 + y2) / 2}) rotate(${ang})` }, E);
         } else mk("path", { d: "M 6 0 L -5 -4.5 L -5 4.5 Z", class: "arrow", transform: `translate(${mx},${my}) rotate(${ang})` }, E);
@@ -1519,7 +1528,8 @@
         }
         const g = String(e.gain) === "1" && e.multiplier !== true ? "" : String(e.gain).replace(/^\((.*)\)$/, "$1").replace(/h(\d+)/g, (_, k) => "h" + sub(k)).replace(/^-1$/, "−1");
         const dl = e.delay && !block ? (e.delay === 1 ? "z⁻¹" : `z⁻${e.delay}`) : "";
-        const txt = [g, dl].filter(Boolean).join(" ");
+        const part = e.stage ? (e.stage === 1 ? "①" : "②") : "";
+        const txt = [e.stage === 2 ? "" : g, part, dl].filter(Boolean).join(" ");
         if (!txt) continue;
         const vert = Math.abs(px) > 0.7, side = (py < 0 || (Math.abs(py) < 1e-6 && px < 0)) ? 1 : -1;
         const off = block && mult ? 22 : 16;
@@ -1573,8 +1583,8 @@
    *  retimed or unfolded from it): tap node t_i over accumulator a_i in column i, one band per unfolded phase j
    *  (names t{i}_{j}), columns mirrored for a transposed graph (its input is the old output y). null if names differ. */
   function firPositions(graph) {
-    const RE = /^([ta])(\d+)(?:_(\d+))?$/, IO = /^([xy])_?(\d+)?$/, DX = 100, ROW = 80, BAND = 200, X0 = 100, Y0 = 60;
     const splits = graph.nodes.filter((n) => n.split_of);
+    const RE = /^([ta])(\d+)(?:_(\d+))?$/, IO = /^([xy])_?(\d+)?$/, DX = 100, ROW = splits.length ? 150 : 80, BAND = splits.length ? 280 : 200, X0 = 100, Y0 = 60;
     const inner = graph.nodes.filter((n) => n.op !== "input" && n.op !== "output" && !n.split_of);
     if (!inner.length || !inner.every((n) => RE.test(n.id))) return null;
     const io = graph.nodes.filter((n) => n.op === "input" || n.op === "output");
@@ -1693,7 +1703,10 @@
       const allIn = {}; graph.edges.forEach((e) => { allIn[e.to] = (allIn[e.to] || 0) + 1; });
       let tot = 0;
       const parts = path.map((q) => { const m = /^×\((.+)→(.+?)\)(#\d+)?$/.exec(q);
-        if (m) { const e = graph.edges.find((x) => x.from === m[1] && x.to === m[2]); tot += 2; return `× ${esc(String(e ? e.gain : "?"))} <span class="muted">(2)</span>`; }
+        if (m) { const e = graph.edges.find((x) => x.from === m[1] && x.to === m[2]), t = e && e.time != null ? +e.time : 2; tot += t;
+          return `× ${esc(String(e ? e.gain : "?"))}${e && e.stage ? " ①" : ""} <span class="muted">(${t})</span>`; }
+        const m2 = /^×₂\((.+)→(.+?)\)$/.exec(q);
+        if (m2) { const e = graph.edges.find((x) => x.from === m2[1] && x.to === m2[2]), t = e && e.time != null ? +e.time : 0; tot += t; return `× ② <span class="muted">(${t})</span>`; }
         const k = allIn[q] || 0; if (k >= 2) { tot += k - 1; return `${esc(q)} <span class="muted">(+${k > 2 ? `×${k - 1}` : ""}, ${k - 1})</span>`; } return esc(q); });
       const p = document.createElement("p"); p.className = "small"; p.style.padding = "0 10px 6px";
       p.innerHTML = `<span style="color:#d0312d">critical path</span>: ${parts.join(" → ")} = <b>${tot} u.t.</b> <span class="muted">(times in brackets; a multiplier sits on its branch, so the red path starts at the branch's source node)</span>`;
@@ -2316,9 +2329,9 @@ M ${o(c).mults}, A ${o(c).adds}, R ${o(c).regs}, L ${c.intrinsics.par}; cp ops/s
       const r = c.width / 2;
       if (isIO(n)) mk("circle", { r, fill: "#fff", stroke: "#111", "stroke-width": 1.2 }, g);
       else if (n.op === "node" || !n.op) mk("circle", { r: 4, fill: "#111" }, g);
-      else mk("circle", { r, fill: n.op === "mult" ? "#fff6dc" : n.op === "add" ? "#eef3fb" : "#f4f4f2", stroke: opts.cp && opts.cp.has(String(n.id)) ? "#d0312d" : "#111", "stroke-width": opts.cp && opts.cp.has(String(n.id)) ? 2.6 : 1.2 }, g);
+      else mk("circle", { r, fill: n.op === "mult" || n.op === "mult2" ? "#fff6dc" : n.op === "add" ? "#eef3fb" : "#f4f4f2", stroke: opts.cp && opts.cp.has(String(n.id)) ? "#d0312d" : "#111", "stroke-width": opts.cp && opts.cp.has(String(n.id)) ? 2.6 : 1.2 }, g);
       const t = mk("text", { y: n.op === "node" || !n.op ? -9 : 4, "text-anchor": "middle", "font-size": 11.5, "font-family": "Times New Roman, serif", "font-style": "italic" }, g);
-      t.textContent = n.op === "mult" ? (n.gain !== undefined && String(n.gain).length <= 6 ? String(n.gain) : "×") : String(n.id).length > 8 ? String(n.id).slice(0, 7) + "…" : n.id;
+      t.textContent = n.op === "mult2" ? "×②" : n.op === "mult" ? (n.gain !== undefined && String(n.gain).length <= 6 ? String(n.gain) : "×") : String(n.id).length > 8 ? String(n.id).slice(0, 7) + "…" : n.id;
       mk("title", {}, g).textContent = `${n.id}${n.op ? ` (${n.op}${n.time !== undefined ? `, ${n.time} u.t.` : ""})` : ""}`;
     }
   }

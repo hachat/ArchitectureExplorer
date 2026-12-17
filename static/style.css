@@ -330,6 +330,8 @@ nav .menu.shut .menu-items { display: none; }
 .rt-row.cur .rt-lab { font-weight: 700; }
 .rt-m { color: var(--muted); flex-basis: 100%; padding-left: 18px; }
 .rt-del { color: #b55; text-decoration: none; font-size: 12px; }
+.xl-why { background: #f3f8ee; border: 1px solid #cfe3bf; border-radius: 6px; padding: 5px 8px; margin: 0 0 8px; font-size: 13px; }
+.xl-why b { color: #3f6f22; margin-right: 4px; }
 
 .py-toast { position: fixed; right: 16px; bottom: 16px; z-index: 50; max-width: 420px; padding: 10px 14px; border-radius: 8px;
   background: #1d1d1b; color: #fff; font-size: 13.5px; box-shadow: 0 4px 14px rgba(0,0,0,.25); display: none; }
