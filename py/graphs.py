@@ -155,13 +155,20 @@ def to_dfg(graph: dict, t_mult: float = 2.0, t_add: float = 1.0) -> dict:
     for i, e in enumerate(edges):
         is_mult = e["multiplier"] if isinstance(e.get("multiplier"), bool) else not _is_unit_gain(e["gain"])
         if not is_mult:
-            out_edges.append({"from": e["from"], "to": e["to"], "delay": e["delay"]})
+            if e.get("stage") == 2:
+                # second stage of a split multiplier (fine-grain pipelining, node split f = f₂ ∘ f₁): an operator of its own
+                m = f"×₂({e['from']}→{e['to']})"
+                out_nodes.append({"id": m, "op": "mult2", "time": float(e.get("time", 0))})
+                out_edges.append({"from": e["from"], "to": m, "delay": 0})
+                out_edges.append({"from": m, "to": e["to"], "delay": e["delay"]})
+            else:
+                out_edges.append({"from": e["from"], "to": e["to"], "delay": e["delay"]})
         else:
             m = f"×({e['from']}→{e['to']})"
             if m in used:
                 m += f"#{i}"
             used.add(m)
-            out_nodes.append({"id": m, "op": "mult", "gain": e["gain"], "time": t_mult})
+            out_nodes.append({"id": m, "op": "mult", "gain": e["gain"], "time": float(e["time"]) if e.get("time") is not None else t_mult})
             # the multiplier sits before the branch delays (gain·z⁻ᵈ = z⁻ᵈ·gain for LTI branches)
             out_edges.append({"from": e["from"], "to": m, "delay": 0})
             out_edges.append({"from": m, "to": e["to"], "delay": e["delay"]})
@@ -333,6 +340,12 @@ TRANSFORM_DEFS = [
                    "side to the output side). Shortens the critical path, adds latency; the outputs are delayed by k.",
      "refs": [{"label": "§3.2 cutset and feed-forward cutset definitions", "pdf_page": 83}, {"label": "§4.4.1 pipelining as cutset retiming", "pdf_page": 115}],
      "technique": "T011", "params": {"edges": "list of [from, to] pairs forming the cutset", "k": "delays to add (default 1)"}},
+    {"id": "split", "name": "Multiplier split (first step of fine-grain pipelining)", "applies_to": "sfg",
+     "definition": "Each selected multiplier branch U→V becomes two stages U→N (the multiplier's first stage, time m1, with the gain) and "
+                   "N→V (second stage, time T_M − m1, with the branch delays), N a new node: a node split f = f₂ ∘ f₁. Same response; "
+                   "a pipelining cut through the U→N edges then latches between the stages (fine-grain pipelining, Fig. 3.8).",
+     "refs": [{"label": "§3.2.2 fine-grain pipelining, multiplier broken into 6 + 4 u.t.", "pdf_page": 86}], "technique": "T013",
+     "params": {"edges": "list of [from, to] multiplier branches", "m1": "time of the first stage (0 < m1 < T_M)", "t_mult": "T_M (default 2)"}},
 ]
 
 
@@ -388,6 +401,34 @@ def transform(graph: dict, op: str, **params) -> dict:
         if bad:
             raise GraphError("illegal retiming (negative delays): " + "; ".join(bad[:8]))
         return {"kind": kind, "name": f"retime({name})", "nodes": nodes, "edges": new_edges}
+    if op == "split":
+        TM = float(params.get("t_mult", 2.0))
+        m1 = float(params.get("m1", TM / 2))
+        if not 0 < m1 < TM:
+            raise GraphError(f"stage times must be positive: 0 < m1 = {m1:g} < T_M = {TM:g}")
+        sel = [(str(a), str(b)) for a, b in (params.get("edges") or [])]
+        ids = {n["id"] for n in nodes}
+        new_nodes, new_edges, done = list(nodes), [], set()
+        for e in edges:
+            key = (e["from"], e["to"])
+            if key not in sel or key in done:
+                new_edges.append(e)
+                continue
+            is_mult = e["multiplier"] if isinstance(e.get("multiplier"), bool) else not _is_unit_gain(e["gain"])
+            if not is_mult or e.get("stage"):
+                raise GraphError(f"{key[0]}→{key[1]} is not an unsplit multiplier branch")
+            nid = f"{key[0]}~{key[1]}"
+            while nid in ids:
+                nid += "'"
+            ids.add(nid)
+            done.add(key)
+            new_nodes.append({"id": nid, "split_of": [key[0], key[1]]})
+            new_edges.append({**e, "to": nid, "delay": 0, "multiplier": True, "time": m1, "stage": 1})
+            new_edges.append({"from": nid, "to": key[1], "gain": 1, "delay": e["delay"], "multiplier": False, "time": TM - m1, "stage": 2})
+        missing = [f"{a}→{b}" for a, b in sel if (a, b) not in done]
+        if missing:
+            raise GraphError("not branches of the graph: " + ", ".join(missing))
+        return {"kind": kind, "name": f"split({name})", "nodes": new_nodes, "edges": new_edges}
     if op == "unfold":
         J = int(params.get("J", 2))
         if J < 1:

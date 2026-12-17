@@ -142,6 +142,10 @@ GLOBAL_OPS = [
      "params": {"r": "node id → integer retiming value (inputs must stay 0)"}, "function_metric": "latency"},
     {"id": "nodesplit", "catalogue": "nodesplit", "apply": None, "relation": "same behaviour (split_sol)",
      "params": {}, "function_metric": "latency"},
+    {"id": "split", "catalogue": "nodesplit", "apply": "split",
+     "relation": "same response: each selected multiplier becomes two stages f₂ ∘ f₁ with m1 + m2 = T_M (node split, GDFG.split_sol); "
+                 "a pipelining cut through the first-stage edges then latches between the stages (fine-grain pipelining, Fig. 3.8)",
+     "params": {"edges": "multiplier branches [from, to] to split", "m1": "time of the first stage, 0 < m1 < T_M"}, "function_metric": "latency"},
     {"id": "parallel", "catalogue": "parallel", "apply": "parallel",
      "relation": "L-parallel block filter (plainFFA p, Fig. 3.18(b)): output j of block k is y(pk + j)",
      "params": {"ffa": "plain2 … plain8 (p-parallel); applies to an N-tap direct-form FIR with p | N"}, "function_metric": "function"},
@@ -176,7 +180,7 @@ def global_ops() -> list[dict]:
     return out
 
 
-def _checks(op: str, graph: dict, params: dict) -> list[dict]:
+def _checks(op: str, graph: dict, params: dict, t_mult: float = 2.0) -> list[dict]:
     kind, nodes, edges = graphs._norm(graph)
     ins = [n["id"] for n in nodes if n.get("op") == "input"]
     outs = [n["id"] for n in nodes if n.get("op") == "output"]
@@ -205,6 +209,18 @@ def _checks(op: str, graph: dict, params: dict) -> list[dict]:
                             (f"; inputs not in S: {bad_in}" if bad_in else "") + (f"; outputs in S: {bad_out}" if bad_out else "")})
         k = int(params.get("k", 1))
         c.append({"id": "k_positive", "ok": k >= 1, "detail": f"k = {k}"})
+    elif op == "split":
+        sel = [(str(a), str(b)) for a, b in (params.get("edges") or [])]
+        by = {(e["from"], e["to"]): e for e in edges}
+        c.append({"id": "edges_given", "ok": bool(sel), "detail": f"{len(sel)} multiplier branch(es) selected"})
+        missing = [f"{a}→{b}" for a, b in sel if (a, b) not in by]
+        c.append({"id": "edges_exist", "ok": not missing, "detail": "all selected branches are graph edges" + (f"; missing {missing}" if missing else "")})
+        notm = [f"{a}→{b}" for a, b in sel if (a, b) in by and (by[(a, b)].get("stage") or not (
+            by[(a, b)]["multiplier"] if isinstance(by[(a, b)].get("multiplier"), bool) else not graphs._is_unit_gain(by[(a, b)]["gain"])))]
+        c.append({"id": "multipliers", "ok": not notm, "detail": "every selected branch is a multiplier that is not split yet" + (f"; not: {notm}" if notm else "")})
+        m1 = float(params.get("m1", t_mult / 2))
+        c.append({"id": "stage_times", "ok": 0 < m1 < t_mult,
+                  "detail": f"T₁ + T₂ = T_M with both stages > 0: {m1:g} + {t_mult - m1:g} = {t_mult:g} u.t. (precondition of GDFG.split, timing)"})
     elif op == "unfold":
         J = int(params.get("J", 2))
         c.append({"id": "J_positive", "ok": J >= 1, "detail": f"J = {J}"})
@@ -239,7 +255,7 @@ def apply_global(op: str, graph: dict, params: dict | None = None, analyze: bool
     if not meta["apply"]:
         return {"op": op, "valid": False, "safe": False, "checks": [], "error": meta["why_not_safe"]}
     try:
-        checks = _checks(op, graph, params)
+        checks = _checks(op, graph, params, t_mult)
     except graphs.GraphError as e:
         return {"op": op, "valid": False, "safe": meta["safe"], "checks": [], "error": str(e)}
     valid = all(c["ok"] for c in checks)
@@ -248,7 +264,7 @@ def apply_global(op: str, graph: dict, params: dict | None = None, analyze: bool
            "checks": checks, "metrics": meta["metrics"]}
     if valid:
         try:
-            g2 = graphs.transform(graph, meta["apply"], **params)
+            g2 = graphs.transform(graph, meta["apply"], **({**params, "t_mult": t_mult} if op == "split" else params))
         except graphs.GraphError as e:
             return {**out, "valid": False, "safe": False, "error": str(e)}
         out["graph"] = g2

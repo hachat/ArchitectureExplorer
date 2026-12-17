@@ -39,11 +39,18 @@
     }
     edges.forEach((e, i) => {
       const isMult = typeof e.multiplier === "boolean" ? e.multiplier : !unitGain(e.gain);
-      if (!isMult) { E.push({ from: e.from, to: e.to, delay: e.delay }); return; }
+      if (!isMult) {
+        if (e.stage === 2) {   // second stage of a split multiplier (fine-grain pipelining): its own operator, as in graphs.py
+          const m2 = `×₂(${e.from}→${e.to})`;
+          N.push({ id: m2, op: "mult2", time: +e.time || 0 });
+          E.push({ from: e.from, to: m2, delay: 0 }, { from: m2, to: e.to, delay: e.delay });
+        } else E.push({ from: e.from, to: e.to, delay: e.delay });
+        return;
+      }
       let m = `×(${e.from}→${e.to})`;
       if (used.has(m)) m += `#${i}`;
       used.add(m);
-      N.push({ id: m, op: "mult", gain: e.gain, time: TM });
+      N.push({ id: m, op: "mult", gain: e.gain, time: e.time !== undefined && e.time !== null ? +e.time : TM });
       E.push({ from: e.from, to: m, delay: 0 }, { from: m, to: e.to, delay: e.delay });
     });
     return { kind: "dfg", nodes: N, edges: E };

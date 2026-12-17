@@ -2,7 +2,7 @@
  "openapi": "3.1.0",
  "info": {
   "title": "Parhi VLSI DSP knowledge base API",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "description": "REST API of the DSP knowledge base. The same data is served as MCP tools at /mcp (see /static/api/mcp-tools.json). Versioning and deprecation policy: docs/API.md. Every response carries the header X-KB-API-Version."
  },
  "servers": [
@@ -1027,7 +1027,10 @@
            "pipeline",
            "unfold",
            "transpose",
-           "retime"
+           "retime",
+           "split",
+           "parallel",
+           "fastfir"
           ]
          },
          "graph": {

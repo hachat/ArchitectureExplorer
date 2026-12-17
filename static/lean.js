@@ -753,7 +753,7 @@
   }
 
   function initTransformLab(host, init, wire) {
-    const st = { h: init.h, form: init.form, custom: null, steps: [], tool: "design", cut: new Set(), k: 1, r: {}, J: 2, L: 2, F: "2",
+    const st = { h: init.h, form: init.form, custom: null, steps: [], tool: "design", cut: new Set(), split: new Set(), m1: 1, cmp: null, k: 1, r: {}, J: 2, L: 2, F: "2",
       results: null, nb: null, view: -1, live: null, inp: "impulse", clk: 0, vals: true, playing: null, gaText: null, gaRes: null,
       gv: { mode: "sfg", lay: "grid", cp: true }, rtab: "transform", mcache: new Map() };
     // dockable panes: left / right column or the bottom row; drag a title bar or use its dock buttons; kept in localStorage
@@ -793,22 +793,25 @@
         what: "Reverse every branch and swap input and output (flow-graph reversal). Same response for a single-input single-output linear SFG; turns the direct form into the data-broadcast form." },
       pipeline: { ic: "✂", name: "Pipeline cut", group: "Timing", op: "pipeline", book: "§3.2", lean: "SFG.pipeline_response",
         what: "Place k delays on every edge of a feed-forward cutset you choose. The output is the same, k samples later; the critical path can shrink." },
+      finegrain: { ic: "⫶", name: "Fine-grain", group: "Timing", op: "split", book: "§3.2.2, Fig. 3.8", lean: "GDFG.split_sol, SFG.pipeline_response",
+        what: "Pipeline inside the multipliers: split each selected multiplier into two stages (m1 + m2 = T_M, a node split f = f₂ ∘ f₁, same response), then put a pipelining cut between the stages, so the clock can drop below T_M." },
       retime: { ic: "⟳", name: "Retime", group: "Timing", op: "retime", book: "§4.2", lean: "SFG.retime_iirResponse",
         what: "Move delays across nodes: w_r(e) = w(e) + r(v) − r(u). Legal when no edge gets a negative delay; the input keeps r = 0, the output is delayed by r(output)." },
       unfold: { ic: "⧉", name: "Unfold", group: "Parallelism", op: "unfold", book: "Ch. 5", lean: "J-unfolding",
         what: "J copies of every node; an edge with w delays from U to V becomes edges from U_i to V_(i+w) mod J with ⌊(i+w)/J⌋ delays. Processes J samples per clock." },
-      parallel: { ic: "∥", name: "Parallel", group: "Parallelism", op: "parallel", book: "§3.3", lean: "FastFIR (plainFFA)",
-        what: "Plain L-parallel block FIR: L² sub-filters of N/L taps each. Applies to the direct form; L must divide N." },
-      fastfir: { ic: "⚡", name: "Fast FIR", group: "Parallelism", op: "fastfir", book: "§9.2", lean: "FastFIR.ffa_correct",
-        what: "Fast FIR algorithm (FFA): 3 sub-filters for L = 2 (or 6 for L = 3) instead of L², with pre- and post-additions. Applies to the direct form." },
+      parallel: { ic: "∥", name: "Parallel", group: "Parallelism", op: "parallel", book: "§3.3, Fig. 3.18(b)", lean: "FastFIR (plainFFA)",
+        what: "Plain L-parallel block FIR (the straightforward way): L samples per clock using L² sub-filters of N/L taps, so L·N multipliers. Applies to the direct form; L must divide N." },
+      fastfir: { ic: "⚡", name: "Fast FIR", group: "Parallelism", op: "fastfir", book: "§9.2, Fig. 3.18(c)", lean: "FastFIR.ffa_correct",
+        what: "Fast FIR algorithm (FFA), the cheaper way to the same L samples per clock: 3 sub-filters instead of 4 for L = 2 (1.5·N multipliers instead of 2N), 6 instead of 9 for L = 3 (2N instead of 3N), paid for with pre- and post-adders. Applies to the direct form." },
       fold: { ic: "⤓", name: "Fold", group: "Resources", planned: true,
         what: "Folding (Parhi Ch. 6) time-multiplexes several operations onto one hardware unit. It is not formalized in the knowledge base yet; it appears here when its Lean theorem lands." },
       explore: { ic: "⌕", name: "Explore", group: "Explore",
         what: "Try every applicable transformation on the current design (systematic parameters, pipelining at every arrival-time cutset) and compare them. MCP explore_rewrites." },
     };
     const opLabel = (s) => s.label || (s.op === "pipeline" ? `pipeline cut (${s.params.edges.length} edges, k = ${s.params.k})` : s.op === "retime" ? `retime ${Object.entries(s.params.r).map(([v, r]) => `r(${v}) = ${r > 0 ? "+" : ""}${r}`).join(", ")}`
+      : s.op === "split" ? `split ${s.params.edges.length} multiplier${s.params.edges.length === 1 ? "" : "s"} into ${s.params.m1} + ${2 - s.params.m1} u.t. stages`
       : s.op === "unfold" ? `unfold J = ${s.params.J}` : s.op === "parallel" ? `${s.params.ffa.slice(5)}-parallel (plain block)` : s.op === "fastfir" ? `fast FIR ${s.params.ffa}-parallel (FFA)` : s.op);
-    const paramsOf = (t) => t === "pipeline" ? { edges: [...st.cut].map((s) => s.split(">")), k: st.k } : t === "retime" ? { r: { ...st.r } }
+    const paramsOf = (t) => t === "pipeline" ? { edges: [...st.cut].map((s) => s.split(">")), k: st.k } : t === "finegrain" ? { edges: [...st.split].map((s) => s.split(">")), m1: st.m1 } : t === "retime" ? { r: { ...st.r } }
       : t === "unfold" ? { J: st.J } : t === "parallel" ? { ffa: "plain" + st.L } : t === "fastfir" ? { ffa: st.F } : {};
     const keepScroll = async (f) => {
       let sc = host.parentElement; while (sc && !/(auto|scroll)/.test(getComputedStyle(sc).overflowY)) sc = sc.parentElement;
@@ -832,6 +835,8 @@
     const reset = () => { st.results = null; st.nb = null; st.live = null; st.cut.clear(); st.r = {}; st.clk = 0; st.gaText = null; st.gaRes = null; };
     const addStep = (s) => { st.steps.push(s); reset(); return render(); };
     const WHY = {
+      multipliers: "Fine-grain splits multipliers only: pick multiplier branches (with a coefficient) that are not split yet.",
+      stage_times: "The two stages must share the multiplier time: m1 + m2 = T_M with both > 0.", edges_given: "Select at least one multiplier.",
       feed_forward: "Not a forward cutset: some path crosses this cut in the other direction, or the cut does not separate the graph. Adding delays here would change what the filter computes.",
       io_sides: "The input and the output must be on opposite sides of the cut, otherwise the cut does not pipeline the path from input to output.",
       edges_exist: "A selected edge is not in the current design.", cut_given: "Select at least one edge.", k_positive: "k must be at least 1.",
@@ -880,6 +885,16 @@
         <p class="muted small">Changing N or the form re-applies the whole recipe; a step that no longer applies stops it.</p>`;
       if (st.tool === "fold") return head;
       if (st.tool === "explore") return head + `<div class="row"><button id="xl-explore">Explore from the current design</button></div>${st.nb ? nbTable() : ""}`;
+      if (st.tool === "finegrain") {
+        const stage1 = (st.cur ? st.cur.edges : []).filter((e) => e.stage === 1 && !e.delay);
+        return head + `<ol class="small" style="padding-left:18px"><li>Click the multiplier branches to split (orange), or <a href="#" id="xl-allm">select every multiplier</a>.</li>
+          <li>Choose the stage times; press <b>Check split</b>; Apply.</li><li>Then <b>Pipeline between the stages</b>: the cut tool opens with the first-stage branches selected; add what else the cut needs and Check.</li></ol>
+          <div class="row">stage times m1 <input id="xl-m1" type="number" min="0.5" max="1.5" step="0.5" value="${st.m1}" style="width:4em"> + m2 = ${2 - st.m1} u.t. <span class="muted small">(T_M = 2)</span></div>
+          <div class="row chips">${st.split.size ? [...st.split].map((x) => `<span>${esc(x.replace(">", " → "))}</span>`).join("") : '<span class="muted" style="background:none;border:0">no multipliers selected</span>'} ${st.split.size ? '<button id="xl-clearsel">clear</button>' : ""}</div>
+          ${cta(st.split.size > 0, `Check split (${st.split.size})`)}
+          ${stage1.length ? `<div class="row" style="margin-top:10px"><button id="xl-tocut" title="Opens Pipeline cut with the ${stage1.length} first-stage branches selected">Pipeline between the stages ›</button></div>
+            <p class="muted small">Book Fig. 3.8: with T_M = 10, T_A = 2 the multiplier split 6 + 4 and a latch between the stages takes the clock from 12 to 6 u.t. The latch must still sit on a feed-forward cutset.</p>` : ""}`;
+      }
       if (st.tool === "pipeline") return head + `<ol class="small" style="padding-left:18px"><li>Click every edge of your cut on the canvas (orange).</li><li>Press <b>Check cut</b>.</li><li>Apply if the KB accepts it.</li></ol>
         <div class="row">k (delays per cut edge) <input id="xl-k" type="number" min="1" value="${st.k}" style="width:3.5em"></div>
         <div class="row chips">${st.cut.size ? [...st.cut].map((s) => `<span>${esc(s.replace(">", " → "))}</span>`).join("") : '<span class="muted" style="background:none;border:0">no edges selected</span>'} ${st.cut.size ? '<button id="xl-clearsel">clear</button>' : ""}</div>
@@ -890,7 +905,18 @@
       const par = st.tool === "unfold" ? `<div class="row">J <select id="xl-par">${[2, 3, 4].map((v) => `<option${v === st.J ? " selected" : ""}>${v}</option>`).join("")}</select></div>`
         : st.tool === "parallel" ? `<div class="row">L <select id="xl-par">${[2, 3, 4].map((v) => `<option${v === st.L ? " selected" : ""}>${v}</option>`).join("")}</select></div>`
         : st.tool === "fastfir" ? `<div class="row">FFA <select id="xl-par">${["2", "3"].map((v) => `<option${v === st.F ? " selected" : ""}>${v}</option>`).join("")}</select> <span class="muted small">(block size)</span></div>` : "";
-      return head + par + cta(true, "Check");
+      return head + par + (st.tool === "parallel" || st.tool === "fastfir" ? cmpHtml() : "") + cta(true, "Check");
+    }
+    // Parallel vs Fast FIR on the current design: the same L samples per clock, different cost (computed by the KB, not formulas)
+    function cmpHtml() {
+      const C = st.cmp; if (!C) return `<p class="muted small">Comparing plain parallel and fast FIR on this design…</p>`;
+      const row = (lab, r, on) => r && r.valid && r.after ? `<tr${on ? ' style="background:#eef5ff"' : ""}><td>${lab}</td>${["multipliers", "adders", "delays", "critical_path", "sample_period"].map((k) => `<td>${fmt(r.after[k])}</td>`).join("")}</tr>`
+        : `<tr${on ? ' style="background:#eef5ff"' : ""}><td>${lab}</td><td colspan="5" class="muted">${esc((r && ((r.checks || []).filter((c) => !c.ok).map((c) => c.id).join(", ") || r.error)) || "n/a")}</td></tr>`;
+      const b = C.plain && C.plain.before;
+      return `<table class="mtab small" style="margin:6px 0"><tr><th>L = ${C.p}</th><th>M</th><th>A</th><th>R</th><th>CP</th><th>T_clk/L</th></tr>
+        ${b ? `<tr class="muted"><td>now</td>${["multipliers", "adders", "delays", "critical_path", "sample_period"].map((k) => `<td>${fmt(b[k])}</td>`).join("")}</tr>` : ""}
+        ${row(`plain ${C.p}-parallel`, C.plain, st.tool === "parallel")}${C.p <= 3 ? row(`fast FIR ${C.p}-FFA`, C.ffa, st.tool === "fastfir") : `<tr><td colspan="6" class="muted">no ${C.p}-FFA (2 and 3 only)</td></tr>`}</table>
+        <p class="muted small">Both give L = ${C.p} samples per clock and the same outputs; the FFA trades multipliers for adders.</p>`;
     }
     function editorPane() {
       const txt = st.gaText ?? JSON.stringify(shownGraph(), null, 1);
@@ -928,6 +954,14 @@
     async function render() { return keepScroll(renderInner); }
     async function renderInner() {
       if (!st.results) await replay();
+      if (st.tool === "parallel" || st.tool === "fastfir") {
+        const p = st.tool === "parallel" ? st.L : +st.F;
+        if (!st.cmp || st.cmp.p !== p || st.cmp.g !== st.cur) {
+          const [a, b] = await Promise.all([post("/api/rules/global", { op: "parallel", graph: st.cur, params: { ffa: "plain" + p } }),
+            p <= 3 ? post("/api/rules/global", { op: "fastfir", graph: st.cur, params: { ffa: String(p) } }) : null]);
+          st.cmp = { p, g: st.cur, plain: { ...a, graph: undefined }, ffa: b && { ...b, graph: undefined } };
+        }
+      }
       const res = st.results, broken = res.some((x) => x.step && !x.ok);
       const shown = st.view >= 0 && res[st.view] ? res[st.view] : [...res].reverse().find((x) => x.graph) || res[0];
       const g = shown.graph, cur = st.cur, g0 = res[0].graph;
@@ -999,7 +1033,7 @@
       // ---- wiring
       const q = (s) => host.querySelector(s), on = (s, ev, f) => { const e = q(s); if (e) e[ev] = f; };
       const stopPlay = () => { if (st.playing) { clearInterval(st.playing); st.playing = null; } };
-      host.querySelectorAll("[data-tool]").forEach((b) => (b.onclick = () => { st.tool = b.dataset.tool; st.live = null; st.cut.clear(); st.r = {}; popup(null); showPane("tool"); render(); }));
+      host.querySelectorAll("[data-tool]").forEach((b) => (b.onclick = () => { st.tool = b.dataset.tool; st.live = null; st.cut.clear(); st.r = {}; st.split.clear(); popup(null); showPane("tool"); render(); }));
       host.querySelectorAll("[data-rtab]").forEach((b) => (b.onclick = () => { st.rtab = b.dataset.rtab; render(); }));
       const gvRedraw = () => { const w0 = q("#xl-gv"); return w0 && w0._gvRedraw ? w0._gvRedraw() : render(); };
       host.querySelectorAll("[data-gmode]").forEach((b) => (b.onclick = () => { st.gv.mode = b.dataset.gmode; render(); }));
@@ -1042,7 +1076,10 @@
       on("#xl-latest", "onclick", (e) => { e.preventDefault(); st.view = -1; render(); });
       on("#xl-check", "onclick", async () => { await check(); await render(); popup(st.live); });
       on("#xl-apply", "onclick", () => { popup(null); const T = TOOLS[st.tool]; return addStep({ op: T.op, params: paramsOf(st.tool) }); });
-      on("#xl-clearsel", "onclick", () => { st.cut.clear(); st.r = {}; st.live = null; render(); });
+      on("#xl-clearsel", "onclick", () => { st.cut.clear(); st.split.clear(); st.r = {}; st.live = null; render(); });
+      on("#xl-m1", "onchange", (e) => { st.m1 = Math.min(1.5, Math.max(0.5, +e.target.value || 1)); st.live = null; render(); });
+      on("#xl-allm", "onclick", (e) => { e.preventDefault(); st.split = new Set(cur.edges.filter((x) => !x.stage && (x.multiplier === true || (x.multiplier !== false && !(x.gain === 1 || x.gain === "1" || x.gain === undefined)))).map((x) => x.from + ">" + x.to)); st.live = null; render(); });
+      on("#xl-tocut", "onclick", () => { st.tool = "pipeline"; st.live = null; popup(null); st.cut = new Set(cur.edges.filter((x) => x.stage === 1 && !x.delay).map((x) => x.from + ">" + x.to)); render(); });
       on("#xl-k", "onchange", (e) => { st.k = Math.max(1, +e.target.value || 1); st.live = null; render(); });
       on("#xl-par", "onchange", (e) => { if (st.tool === "unfold") st.J = +e.target.value; else if (st.tool === "parallel") st.L = +e.target.value; else st.F = e.target.value; st.live = null; render(); });
       on("#xl-explore", "onclick", async () => { q("#xl-explore").textContent = "Trying every transformation…"; st.nb = await post("/api/rules/neighbours", { graph: cur }); render(); });
@@ -1069,10 +1106,14 @@
       on("#xl-vals", "onchange", (e) => { st.vals = e.target.checked; render(); });
       on("#xl-play", "onclick", () => { if (st.playing) { stopPlay(); render(); return; }
         st.playing = setInterval(() => { if (!document.body.contains(host)) return stopPlay(); st.clk = (st.clk + 1) % 24; render(); }, 1100); render(); });
-      const editing = (st.tool === "pipeline" || st.tool === "retime") && g === cur;
+      const editing = (st.tool === "pipeline" || st.tool === "retime" || st.tool === "finegrain") && g === cur;
       const val = st.vals && sim ? { val: (id) => (sim.val[id] ? sim.val[id][st.clk] : undefined), reg: (e) => (sim.val[e.from] && st.clk - e.delay >= 0 ? sim.val[e.from][st.clk - e.delay] : 0) } : {};
       const drawIt = (gr, note) => { const w = q("#xl-gv");
-        return graphView(w, gr, { ctl: st.gv, extra: gr === g ? val : {}, note, pick: editing && gr === cur ? (st.tool === "pipeline"
+        return graphView(w, gr, { ctl: st.gv, extra: gr === g ? val : {}, note, pick: editing && gr === cur ? (st.tool === "finegrain"
+          ? { selEdges: st.split, onEdge: (e) => { const k = e.from + ">" + e.to;
+              if (!e.multiplier && (e.gain === 1 || e.gain === "1" || e.gain === undefined) || e.stage) { popup({ valid: false, checks: [{ id: "multipliers", ok: false, detail: `${e.from} → ${e.to}` }] }); return; }
+              st.split.has(k) ? st.split.delete(k) : st.split.add(k); st.live = null; popup(null); keepView(); render(); } }
+          : st.tool === "pipeline"
           ? { selEdges: st.cut, onEdge: (e) => { const k = e.from + ">" + e.to; st.cut.has(k) ? st.cut.delete(k) : st.cut.add(k); st.live = null; popup(null); keepView(); render(); } }
           : { nodeTag: (id) => (st.r[id] ? `r = ${st.r[id] > 0 ? "+" : ""}${st.r[id]}` : ""), onNode: (id) => { const v = st.r[id] || 0, nv = v === 0 ? 1 : v === 1 ? -1 : 0; if (nv) st.r[id] = nv; else delete st.r[id]; st.live = null; popup(null); keepView(); render(); } }) : null }); };
       const keepView = () => { const w = q("#xl-gv"); if (w && w._gv) host._gvKeep = w._gv; };
@@ -1495,7 +1536,8 @@
    *  (names t{i}_{j}), columns mirrored for a transposed graph (its input is the old output y). null if names differ. */
   function firPositions(graph) {
     const RE = /^([ta])(\d+)(?:_(\d+))?$/, IO = /^([xy])_?(\d+)?$/, DX = 100, ROW = 80, BAND = 200, X0 = 100, Y0 = 60;
-    const inner = graph.nodes.filter((n) => n.op !== "input" && n.op !== "output");
+    const splits = graph.nodes.filter((n) => n.split_of);
+    const inner = graph.nodes.filter((n) => n.op !== "input" && n.op !== "output" && !n.split_of);
     if (!inner.length || !inner.every((n) => RE.test(n.id))) return null;
     const io = graph.nodes.filter((n) => n.op === "input" || n.op === "output");
     if (!io.every((n) => IO.test(n.id))) return null;
@@ -1508,6 +1550,9 @@
       // x sits by the tap row, y by the accumulator row; whichever is the input goes on the left
       pos[n.id] = [n.op === "input" ? X0 - DX : X0 + N * DX, band + (r === "y" ? ROW : 0)];
     }
+    // a split multiplier's middle node sits halfway along its branch (fine-grain pipelining)
+    for (let k = 0; k < 3; k++) for (const n of splits) { const [a, b] = n.split_of; if (pos[a] && pos[b]) pos[n.id] = [(pos[a][0] + pos[b][0]) / 2, (pos[a][1] + pos[b][1]) / 2]; }
+    if (splits.some((n) => !pos[n.id])) return null;
     return pos;
   }
 

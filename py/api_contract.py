@@ -16,9 +16,13 @@ removal version, and are only removed in the next MAJOR.
 """
 from __future__ import annotations
 
-API_VERSION = "2.3.0"
+API_VERSION = "2.4.0"
 
 CHANGELOG = [
+    {"version": "2.4.0", "date": "2026-12-17",
+     "changes": ["Global operator split (MCP apply_global_rewrite / POST /api/rules/global op 'split', params {edges, m1}): splits "
+                 "multiplier branches into two stages with m1 + m2 = T_M (node split, GDFG.split_sol), the first step of fine-grain "
+                 "pipelining; graphs carry optional edge fields time and stage, and the analyzer counts a split multiplier once. Additive."]},
     {"version": "2.3.0", "date": "2026-12-17",
      "changes": ["MCP explore_rewrites / POST /api/rules/neighbours {graph, t_mult?, t_add?}: systematic one-step exploration "
                  "(every global operator with a systematic parameter set, incl. pipelining at every arrival-time cutset), each "
@@ -313,7 +317,7 @@ METRIC_EVIDENCE: dict[str, dict] = {
 }
 
 # analyze_graph/transform_graph op → transformation catalogue id
-TRANSFORM_CATALOG = {"transpose": "transpose", "retime": "retime", "unfold": "unfold", "pipeline": "pipeline"}
+TRANSFORM_CATALOG = {"transpose": "transpose", "retime": "retime", "unfold": "unfold", "pipeline": "pipeline", "split": "nodesplit"}
 
 # ---------------------------------------------------------------- MCP tool outputs (inputs come from the server)
 
@@ -478,7 +482,7 @@ ROUTES: dict[str, dict] = {
                                                   "503": {"description": "Lean checker not installed on this server"}}}},
     "/api/rules/global": {"post": {"summary": "Apply a global graph operator after validity checks (MCP apply_global_rewrite)",
                                    "requestBody": {"required": True, "content": {_J: {"schema": {"type": "object", "required": ["op", "graph"], "properties": {
-                                       "op": {"enum": ["pipeline", "unfold", "transpose", "retime"]}, "graph": _ref("graph"),
+                                       "op": {"enum": ["pipeline", "unfold", "transpose", "retime", "split", "parallel", "fastfir"]}, "graph": _ref("graph"),
                                        "params": {"type": "object"}, "t_mult": {"type": "number"}, "t_add": {"type": "number"}}}}}},
                                    "responses": {**_ok(TOOL_OUTPUTS["apply_global_rewrite"]), "400": {"description": "bad request", "content": {_J: {"schema": _ERR}}}}}},
     "/api/ppa": {"post": {"summary": "PPA evaluation, Pareto front and weighted-cost ranking of candidate designs (MCP ppa_evaluate)",
