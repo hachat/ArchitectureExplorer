@@ -795,7 +795,7 @@
   const simAny = (g, h, x, T) => (g.kind === "folded" ? simulateFolded(g, h, x, T) : simulateSFG(g, h, x, T));
 
   function initTransformLab(host, init, wire) {
-    const st = { h: init.h, form: init.form, custom: null, steps: [], tool: "design", cut: new Set(), split: new Set(), m1: 0.5, FN: 2, fpip: true, fsets: null, cmp: null, k: 1, r: {}, J: 2, L: 2, F: "2",
+    const st = { h: init.h, form: init.form, custom: null, steps: [], tool: "design", cut: new Set(), split: new Set(), m1: 0.5, gpos: "before", FN: 2, fpip: true, fsets: null, cmp: null, k: 1, r: {}, J: 2, L: 2, F: "2",
       results: null, nb: null, view: -1, live: null, inp: "impulse", clk: 0, vals: true, playing: null, gaText: null, gaRes: null,
       gv: { mode: "sfg", lay: "grid", cp: true }, rtab: "transform", mcache: new Map() };
     // dockable panes: left / right column or the bottom row; drag a title bar or use its dock buttons; kept in localStorage
@@ -857,11 +857,11 @@
       explore: { ic: "⌕", why: "Not sure what to try next? Lists every legal next step with its cost and speed and marks the best trade-offs.", name: "Explore", group: "Explore",
         what: "Try every applicable transformation on the current design (systematic parameters, pipelining at every arrival-time cutset) and compare them. MCP explore_rewrites." },
     };
-    const opLabel = (s) => s.label || (s.op === "pipeline" ? `pipeline cut (${s.params.edges.length} edges, k = ${s.params.k})` : s.op === "retime" ? `retime ${Object.entries(s.params.r).map(([v, r]) => `r(${v}) = ${r > 0 ? "+" : ""}${r}`).join(", ")}`
+    const opLabel = (s) => s.label || (s.op === "pipeline" ? `pipeline cut (${s.params.edges.length} edges, k = ${s.params.k}${s.params.gain === "after" ? ", registers before the multipliers" : ""})` : s.op === "retime" ? `retime ${Object.entries(s.params.r).map(([v, r]) => `r(${v}) = ${r > 0 ? "+" : ""}${r}`).join(", ")}`
       : s.op === "split" ? `split ${s.params.edges.length} multiplier${s.params.edges.length === 1 ? "" : "s"} in two parts (${+s.params.m1} + ${+st.tech.tm - s.params.m1} u.t.)`
       : s.op === "fold" ? `fold N = ${s.params.N}${s.params.sets ? " (your folding sets)" : ""}`
       : s.op === "unfold" ? `unfold J = ${s.params.J}` : s.op === "parallel" ? `${s.params.ffa.slice(5)}-parallel (plain block)` : s.op === "fastfir" ? `fast FIR ${s.params.ffa}-parallel (FFA)` : s.op);
-    const paramsOf = (t) => t === "fold" ? { N: st.FN, pipelined: st.fpip, ...(st.fsets ? { sets: st.fsets } : {}) } : t === "pipeline" ? { edges: [...st.cut].map((s) => s.split(">")), k: st.k } : t === "finegrain" ? { edges: [...st.split].map((s) => s.split(">")), m1: st.m1 * st.tech.tm } : t === "retime" ? { r: { ...st.r } }
+    const paramsOf = (t) => t === "fold" ? { N: st.FN, pipelined: st.fpip, ...(st.fsets ? { sets: st.fsets } : {}) } : t === "pipeline" ? { edges: [...st.cut].map((s) => s.split(">")), k: st.k, ...(st.gpos === "after" ? { gain: "after" } : {}) } : t === "finegrain" ? { edges: [...st.split].map((s) => s.split(">")), m1: st.m1 * st.tech.tm } : t === "retime" ? { r: { ...st.r } }
       : t === "unfold" ? { J: st.J } : t === "parallel" ? { ffa: "plain" + st.L } : t === "fastfir" ? { ffa: st.F } : {};
     const keepScroll = async (f) => {
       let sc = host.parentElement; while (sc && !/(auto|scroll)/.test(getComputedStyle(sc).overflowY)) sc = sc.parentElement;
@@ -996,6 +996,10 @@
       }
       if (st.tool === "pipeline") return head + `<ol class="small" style="padding-left:18px"><li>Click every edge of your cut on the canvas (orange).</li><li>Press <b>Check cut</b>.</li><li>Apply if the KB accepts it.</li></ol>
         <div class="row">k (delays per cut edge) <input id="xl-k" type="number" min="1" value="${st.k}" style="width:3.5em"></div>
+        <div class="row small" title="gain·z⁻ᵏ = z⁻ᵏ·gain (Lean DSP.gain_delay_comm): the output is the same either way; only which stage the multiplier ends up in changes, and so the critical path">On a cut multiplier branch, put the multiplier
+          <label><input type="radio" name="xl-gpos" value="before"${st.gpos === "before" ? " checked" : ""}> before the new register</label>
+          <label><input type="radio" name="xl-gpos" value="after"${st.gpos === "after" ? " checked" : ""}> after it</label></div>
+        <p class="muted small" style="margin:0 0 4px">Before: the multiplication finishes in the stage before the cut. After: the register samples the input and the multiplication moves to the next stage. Same output; compare the critical path.</p>
         <div class="row chips">${st.cut.size ? [...st.cut].map((s) => `<span>${esc(s.replace(">", " → "))}</span>`).join("") : '<span class="muted" style="background:none;border:0">no edges selected</span>'} ${st.cut.size ? '<button id="xl-clearsel">clear</button>' : ""}</div>
         ${cta(st.cut.size > 0, `Check cut (${st.cut.size} edge${st.cut.size === 1 ? "" : "s"})`)}`;
       if (st.tool === "retime") return head + `<ol class="small" style="padding-left:18px"><li>Click nodes on the canvas: r(v) cycles 0 → +1 → −1 → 0.</li><li>Press <b>Check retiming</b>.</li><li>Apply if it is legal.</li></ol>
@@ -1247,6 +1251,7 @@
       on("#xl-check", "onclick", async () => { await check(); await render(); popup(st.live); });
       on("#xl-apply", "onclick", () => { popup(null); const T = TOOLS[st.tool]; return addStep({ op: T.op, params: paramsOf(st.tool), ...(T.op === "split" ? { share: st.m1 } : {}) }); });
       on("#xl-clearsel", "onclick", () => { st.cut.clear(); st.split.clear(); st.r = {}; st.live = null; render(); });
+      host.querySelectorAll('input[name="xl-gpos"]').forEach((el) => (el.onchange = () => { st.gpos = el.value; st.live = null; render(); }));
       on("#xl-FN", "onchange", (e) => { st.FN = +e.target.value || 2; st.fsets = null; st.live = null; render(); });
       on("#xl-fpip", "onchange", (e) => { st.fpip = e.target.checked; st.live = null; render(); });
       on("#xl-fauto", "onclick", () => { st.fsets = null; st.live = null; render(); });
@@ -1658,6 +1663,12 @@
           mk("path", { d: e.stage === 1 ? "M -12 -11 L 2 -4.6 L 2 4.6 L -12 11 Z" : "M -2 -4.6 L 12 0 L -2 4.6 Z", class: "box", transform: `${at2(e.delay ? 0.3 : 0.5)} rotate(${ang})` }, E);
           if (e.delay) { const c = mk("g", { transform: at2(0.72) }, E); mk("rect", { x: -14, y: -11, width: 28, height: 22, class: "box" }, c);
             mk("text", { x: 0, y: 5, class: "lbl small", "text-anchor": "middle" }, c).textContent = e.delay === 1 ? "D" : e.delay + "D"; }
+        } else if (block && e.delay && mult) {
+          // a multiplier and its registers on one branch, in their order: gain then D (default) or D then gain (delay_first)
+          const at2 = (t) => `translate(${x1 + (x2 - x1) * t},${y1 + (y2 - y1) * t})`, tm = e.delay_first ? 0.7 : 0.3, td = e.delay_first ? 0.3 : 0.7;
+          mk("path", { d: "M -12 -11 L 12 0 L -12 11 Z", class: "box", transform: `${at2(tm)} rotate(${ang})` }, E);
+          const c = mk("g", { transform: at2(td) }, E); mk("rect", { x: -14, y: -11, width: 28, height: 22, class: "box" }, c);
+          mk("text", { x: 0, y: 5, class: "lbl small", "text-anchor": "middle" }, c).textContent = e.delay === 1 ? "D" : e.delay + "D";
         } else if (block && e.delay) {
           const c = mk("g", { transform: `translate(${(x1 + x2) / 2},${(y1 + y2) / 2})` }, E);
           mk("rect", { x: -16, y: -12, width: 32, height: 24, class: "box" }, c);
@@ -1674,7 +1685,7 @@
         const g = String(e.gain) === "1" && e.multiplier !== true ? "" : String(e.gain).replace(/^\((.*)\)$/, "$1").replace(/h(\d+)/g, (_, k) => "h" + sub(k)).replace(/^-1$/, "−1");
         const dl = e.delay && !block ? (e.delay === 1 ? "z⁻¹" : `z⁻${e.delay}`) : "";
         const part = e.stage ? (e.stage === 1 ? "①" : "②") : "";
-        const txt = [e.stage === 2 ? "" : g, part, dl].filter(Boolean).join(" ");
+        const txt = (e.delay_first ? [dl, e.stage === 2 ? "" : g, part] : [e.stage === 2 ? "" : g, part, dl]).filter(Boolean).join(" ");
         if (!txt) continue;
         const vert = Math.abs(px) > 0.7, side = (py < 0 || (Math.abs(py) < 1e-6 && px < 0)) ? 1 : -1;
         const off = block && mult ? 22 : 16;

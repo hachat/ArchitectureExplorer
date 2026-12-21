@@ -131,7 +131,8 @@ def certify(cert: dict) -> dict:
 # precondition checks. status / lean / metrics come from the catalogue entry `catalogue`.
 GLOBAL_OPS = [
     {"id": "pipeline", "catalogue": "pipeline", "apply": "pipeline", "relation": "same output delayed by k samples",
-     "params": {"edges": "list of [from, to] edges forming a feed-forward cutset", "k": "delays added per cut edge (default 1)"},
+     "params": {"edges": "list of [from, to] edges forming a feed-forward cutset", "k": "delays added per cut edge (default 1)",
+                "gain": "multiplier 'before' (default) or 'after' the new registers on a cut multiplier branch"},
      "function_metric": "latency"},
     {"id": "unfold", "catalogue": "unfold", "apply": "unfold", "relation": "J-parallel structure, behaviours correspond one-to-one",
      "params": {"J": "unfolding factor ≥ 1"}, "function_metric": "latency"},
@@ -219,6 +220,9 @@ def _checks(op: str, graph: dict, params: dict, t_mult: float = 2.0, t_add: floa
                             (f"; inputs not in S: {bad_in}" if bad_in else "") + (f"; outputs in S: {bad_out}" if bad_out else "")})
         k = int(params.get("k", 1))
         c.append({"id": "k_positive", "ok": k >= 1, "detail": f"k = {k}"})
+        g = params.get("gain", "before")
+        c.append({"id": "gain_position", "ok": g in ("before", "after"),
+                  "detail": f"multipliers on cut branches {g} the new registers (gain·z⁻ᵏ = z⁻ᵏ·gain, DSP.gain_delay_comm: same function, only the timing differs)"})
     elif op == "split":
         sel = [(str(a), str(b)) for a, b in (params.get("edges") or [])]
         by = {(e["from"], e["to"]): e for e in edges}

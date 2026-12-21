@@ -16,9 +16,14 @@ removal version, and are only removed in the next MAJOR.
 """
 from __future__ import annotations
 
-API_VERSION = "2.5.0"
+API_VERSION = "2.6.0"
 
 CHANGELOG = [
+    {"version": "2.6.0", "date": "2026-12-21",
+     "changes": ["pipeline (global op and /api/graph/transform) takes an optional param gain: 'before' (default, unchanged behaviour) or "
+                 "'after': on a cut multiplier branch the multiplier comes before or after the new registers; the branch records it in "
+                 "the optional edge field delay_first (registers before the multiplier). Same function (DSP.gain_delay_comm), different "
+                 "critical path. Transposition flips delay_first. Additive."]},
     {"version": "2.5.0", "date": "2026-12-17",
      "changes": ["global operator and transformation `fold` (POST /api/rules/global op `fold`, params {N, sets?, pipelined?}; "
                  "/api/graph/transform op `fold`): folding (Parhi Ch. 6, Fold.Folding.folded_correct) with retiming for folding "
@@ -199,7 +204,9 @@ GRAPH_SCHEMA = {
         "edges": {"type": "array", "items": {"type": "object", "required": ["from", "to"],
                   "properties": {"from": {"type": ["string", "integer"]}, "to": {"type": ["string", "integer"]},
                                  "delay": {"type": "integer", "minimum": 0, "default": 0},
-                                 "gain": {"type": ["number", "string"], "description": "SFG branch gain"}}}},
+                                 "gain": {"type": ["number", "string"], "description": "SFG branch gain"},
+                                 "delay_first": {"type": "boolean", "default": False,
+                                                 "description": "multiplier branch: its delays come before the multiplier (default: after it)"}}}},
     },
 }
 

@@ -77,6 +77,11 @@
        "string"
       ],
       "description": "SFG branch gain"
+     },
+     "delay_first": {
+      "type": "boolean",
+      "default": false,
+      "description": "multiplier branch: its delays come before the multiplier (default: after it)"
      }
     }
    }

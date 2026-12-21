@@ -127,6 +127,10 @@ def _is_unit_gain(g: Any) -> bool:
         return str(g).strip() in ("", "1")
 
 
+def _is_mult_edge(e: dict) -> bool:
+    return (e["multiplier"] if isinstance(e.get("multiplier"), bool) else not _is_unit_gain(e.get("gain", 1))) and not e.get("stage")
+
+
 def to_dfg(graph: dict, t_mult: float = 2.0, t_add: float = 1.0) -> dict:
     """Express an SFG as an equivalent DFG with operation nodes (adders, multipliers) and times.
     A DFG is returned unchanged (normalised)."""
@@ -169,9 +173,11 @@ def to_dfg(graph: dict, t_mult: float = 2.0, t_add: float = 1.0) -> dict:
                 m += f"#{i}"
             used.add(m)
             out_nodes.append({"id": m, "op": "mult", "gain": e["gain"], "time": float(e["time"]) if e.get("time") is not None else t_mult})
-            # the multiplier sits before the branch delays (gain·z⁻ᵈ = z⁻ᵈ·gain for LTI branches)
-            out_edges.append({"from": e["from"], "to": m, "delay": 0})
-            out_edges.append({"from": m, "to": e["to"], "delay": e["delay"]})
+            # by default the multiplier sits before the branch delays; "delay_first" puts the registers before it
+            # (gain·z⁻ᵈ = z⁻ᵈ·gain, DSP.gain_delay_comm: same function, different timing)
+            first = bool(e.get("delay_first"))
+            out_edges.append({"from": e["from"], "to": m, "delay": e["delay"] if first else 0})
+            out_edges.append({"from": m, "to": e["to"], "delay": 0 if first else e["delay"]})
     return {"kind": "dfg", "nodes": out_nodes, "edges": out_edges}
 
 
@@ -342,7 +348,8 @@ TRANSFORM_DEFS = [
      "definition": "Add k delays to every edge of a feed-forward cutset (all cut edges go in the same direction from the input "
                    "side to the output side). Shortens the critical path, adds latency; the outputs are delayed by k.",
      "refs": [{"label": "§3.2 cutset and feed-forward cutset definitions", "pdf_page": 83}, {"label": "§4.4.1 pipelining as cutset retiming", "pdf_page": 115}],
-     "technique": "T011", "params": {"edges": "list of [from, to] pairs forming the cutset", "k": "delays to add (default 1)"}},
+     "technique": "T011", "params": {"edges": "list of [from, to] pairs forming the cutset", "k": "delays to add (default 1)",
+                                     "gain": "on a cut multiplier branch, the multiplier 'before' (default) or 'after' the new registers (edge field delay_first)"}},
     {"id": "split", "name": "Multiplier split (first step of fine-grain pipelining)", "applies_to": "sfg",
      "definition": "Each selected multiplier branch U→V becomes two stages U→N (the multiplier's first stage, time m1, with the gain) and "
                    "N→V (second stage, time T_M − m1, with the branch delays), N a new node: a node split f = f₂ ∘ f₁. Same response; "
@@ -398,7 +405,8 @@ def transform(graph: dict, op: str, **params) -> dict:
             elif n.get("op") == "output":
                 n["op"] = "input"
             new_nodes.append(n)
-        new_edges = [{**e, "from": e["to"], "to": e["from"]} for e in edges]
+        # reversing a branch also reverses the order of its multiplier and registers
+        new_edges = [{**e, "from": e["to"], "to": e["from"], **({"delay_first": not e["delay_first"]} if "delay_first" in e else {})} for e in edges]
         return {"kind": kind, "name": f"transpose({name})", "nodes": new_nodes, "edges": new_edges}
     if op == "retime":
         r = {str(k): int(v) for k, v in (params.get("r") or {}).items()}
@@ -471,7 +479,12 @@ def transform(graph: dict, op: str, **params) -> dict:
         S, err = cutset_side(nodes, edges, cut)
         if err:
             raise GraphError(err)
-        new_edges = [{**e, "delay": e["delay"] + k} if (e["from"], e["to"]) in cut else e for e in edges]
+        # gain "before" (default): the new registers follow the multiplier on a cut multiplier branch; "after": they precede it
+        gpos = params.get("gain", "before")
+        if gpos not in ("before", "after"):
+            raise GraphError("gain must be 'before' or 'after' the new registers")
+        new_edges = [{**e, "delay": e["delay"] + k, **({"delay_first": True} if gpos == "after" and _is_mult_edge(e) else {})}
+                     if (e["from"], e["to"]) in cut else e for e in edges]
         return {"kind": kind, "name": f"pipeline({name})", "nodes": nodes, "edges": new_edges}
     if op in ("fastfir", "parallel"):
         taps = fir_taps(graph)

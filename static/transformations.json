@@ -147,6 +147,10 @@
     {
      "name": "k",
      "meaning": "latches added to every cutset edge (pipelining levels)"
+    },
+    {
+     "name": "gain",
+     "meaning": "on a cut multiplier branch: multiplier before (default) or after the new registers; gain·z⁻ᵏ = z⁻ᵏ·gain (DSP.gain_delay_comm), so the function is the same and only the critical path differs"
     }
    ],
    "precondition": "S is a feed-forward cut (no edge enters S from outside), input in S, output outside S; in a DFG every node outside S maps 0 to 0 (registers start at 0)",

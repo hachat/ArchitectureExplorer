@@ -51,7 +51,8 @@
       if (used.has(m)) m += `#${i}`;
       used.add(m);
       N.push({ id: m, op: "mult", gain: e.gain, time: e.time !== undefined && e.time !== null ? +e.time : TM });
-      E.push({ from: e.from, to: m, delay: 0 }, { from: m, to: e.to, delay: e.delay });
+      const first = !!e.delay_first;   // registers before the multiplier (gain·z⁻ᵈ = z⁻ᵈ·gain), as in graphs.py
+      E.push({ from: e.from, to: m, delay: first ? e.delay : 0 }, { from: m, to: e.to, delay: first ? 0 : e.delay });
     });
     return { kind: "dfg", nodes: N, edges: E };
   }
@@ -150,7 +151,7 @@
       if (kind !== "sfg") throw new GraphError("transposition is defined for signal-flow graphs (kind 'sfg')");
       return { kind, name: `transpose(${name})`,
         nodes: nodes.map((n) => ({ ...n, op: n.op === "input" ? "output" : n.op === "output" ? "input" : n.op })),
-        edges: edges.map((e) => ({ ...e, from: e.to, to: e.from })) };
+        edges: edges.map((e) => ({ ...e, from: e.to, to: e.from, ...("delay_first" in e ? { delay_first: !e.delay_first } : {}) })) };
     }
     if (op === "retime") {
       const r = params.r || {}, bad = [];
