@@ -266,17 +266,15 @@ nav#tabs { display: flex; align-items: flex-end; }
 .xl-rtabs button { border: 1px solid transparent; border-bottom: 0; background: none; padding: 5px 14px; border-radius: 8px 8px 0 0; cursor: pointer; font-size: 13.5px; color: var(--muted); }
 .xl-rtabs button.on { background: #fbfaf7; border-color: var(--line); color: var(--ink); font-weight: 600; }
 .xl-rtabs > .muted { margin-left: auto; padding-bottom: 4px; }
-/* design-problem menu: a small ▾ at the right end of the ribbon tabs (FIR default, IIR, …) */
-.xl-prob { position: relative; margin-left: 10px; padding-bottom: 3px; }
-.xl-rtabs > button + .xl-prob { margin-left: auto; }
-.xl-rtabs .xl-prob > button { border: 1px solid var(--line); border-radius: 5px; padding: 2px 8px; font-size: 12.5px; color: var(--ink); background: #fff; }
-.xl-rtabs .xl-prob > button:hover { background: #f2f0ea; }
-.xl-prob .caret { font-size: 11px; color: var(--muted); margin-left: 2px; }
-.xl-probmenu { position: absolute; right: 0; top: calc(100% + 2px); z-index: 40; width: 330px; background: #fff; border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 4px 14px rgba(0,0,0,.16); padding: 4px; }
+/* design-problem menu: a small ▾ at the top right of the Design tool (FIR default, IIR, …) */
+.xl-prob { position: relative; display: inline-flex; }
+.xl-prob-caret { position: absolute; top: 2px; right: 2px; width: 16px; height: 16px; line-height: 15px; text-align: center; font-size: 12px; color: #444; border-radius: 3px; cursor: pointer; user-select: none; }
+.xl-prob-caret:hover, .xl-prob-caret:focus { background: #e2ddd0; outline: none; }
+.xl-probmenu { position: absolute; left: 0; top: calc(100% + 2px); z-index: 40; width: 330px; background: #fff; border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 4px 14px rgba(0,0,0,.16); padding: 4px; }
 .xl-probmenu[hidden] { display: none; }
-.xl-rtabs .xl-probmenu button { display: block; width: 100%; text-align: left; border: 0; border-radius: 4px; padding: 6px 8px; font-size: 13px; color: var(--ink); background: none; line-height: 1.35; }
-.xl-rtabs .xl-probmenu button:hover { background: #f2f0ea; }
-.xl-rtabs .xl-probmenu button.on { background: #eef5ff; font-weight: normal; }
+.xl-probmenu button { display: block; width: 100%; text-align: left; border: 0; border-radius: 4px; padding: 6px 8px; font-size: 13px; color: var(--ink); background: none; line-height: 1.35; cursor: pointer; }
+.xl-probmenu button:hover { background: #f2f0ea; }
+.xl-probmenu button.on { background: #eef5ff; }
 .xl-rtabs + .xl-ribbon { border-top-left-radius: 0; }
 .wb { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "left center right" "bottom bottom bottom"; gap: 10px; align-items: start; }
 .wb-left { grid-area: left; width: 360px; } .wb-right { grid-area: right; width: 380px; } .wb-center { grid-area: center; min-width: 0; }

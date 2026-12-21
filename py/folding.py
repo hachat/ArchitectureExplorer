@@ -91,6 +91,74 @@ def auto_sets(dfg: dict, N: int) -> dict:
     return sets
 
 
+def _sets_feasible(dfg: dict, sets: dict, N: int, P: dict) -> int | None:
+    """Registers Σ D_F after retiming for folding if these folding sets are realizable (no negative cycle in
+    r(U) − r(V) ≤ ⌊D_F/N⌋, r(input) = 0 reachable), else None. Used to pick automatic folding sets."""
+    kind = {n["id"]: _kind(n) for n in dfg["nodes"]}
+    ins = [n["id"] for n in dfg["nodes"] if n.get("op") == "input"]
+
+    def DF(e):
+        u, v = e["from"], e["to"]
+        return N * e["delay"] - (P[kind[u]] if u in sets else 0) + (sets[v][1] if v in sets else 0) - (sets[u][1] if u in sets else 0)
+    sol = _bellman_ford([n["id"] for n in dfg["nodes"]], [(e["from"], e["to"], DF(e) // N) for e in dfg["edges"]])
+    if sol is None:
+        return None
+    base = sol[ins[0]] if ins else 0
+    if any(sol[v] != base for v in ins):
+        return None
+    return sum(N * (e["delay"] + sol[e["to"]] - sol[e["from"]]) - (P[kind[e["from"]]] if e["from"] in sets else 0)
+               + (sets[e["to"]][1] if e["to"] in sets else 0) - (sets[e["from"]][1] if e["from"] in sets else 0) for e in dfg["edges"])
+
+
+def loop_sets(dfg: dict, N: int, P: dict, tries: int = 400) -> dict | None:
+    """Folding sets for a recursive DFG (IIR), where the ASAP order of auto_sets can put a loop's consumer before its
+    producer and make the folding infeasible even though N is large enough. Same units as auto_sets (⌈ops/N⌉ per
+    kind); first a list schedule in clock cycles (operation starts after its zero-delay predecessors finish, P_U
+    cycles), then seeded random slot assignments; returns the feasible one with the fewest registers, or None."""
+    import random
+    nodes = {n["id"]: n for n in dfg["nodes"]}
+    zero = defaultdict(list)
+    for e in dfg["edges"]:
+        if e["delay"] == 0:
+            zero[e["to"]].append(e["from"])
+    t0: dict[str, int] = {}
+
+    def t(v, seen=()):
+        if v in t0:
+            return t0[v]
+        if v in seen:
+            return 0
+        t0[v] = max([t(u, seen + (v,)) + (P[_kind(nodes[u])] if _kind(nodes[u]) else 0) for u in zero[v]] or [0])
+        return t0[v]
+    byk = {k: sorted([v for v, n in nodes.items() if _kind(n) == k], key=lambda v: (t(v), v)) for k in OPS}
+    slots = {k: [(f"{'M' if k == 'mult' else 'A'}{h}", o) for h in range(-(-len(byk[k]) // N)) for o in range(N)] for k in OPS}
+    cands = []
+    ls = {}
+    for k in OPS:   # list schedule: earliest free slot (mod N) at or after the operation's ASAP cycle
+        used = set()
+        for v in byk[k]:
+            for c in range(t(v), t(v) + N):
+                free = [s for s in slots[k] if s[1] == c % N and s not in used]
+                if free:
+                    used.add(free[0]); ls[v] = list(free[0]); break
+    cands.append(ls)
+    rnd = random.Random(0)
+    for _ in range(tries):
+        c = {}
+        for k in OPS:
+            for v, sl in zip(byk[k], rnd.sample(slots[k], len(byk[k]))):
+                c[v] = list(sl)
+        cands.append(c)
+    best = None
+    for c in cands:
+        if len(c) != sum(len(x) for x in byk.values()):
+            continue
+        cost = _sets_feasible(dfg, c, N, P)
+        if cost is not None and (best is None or cost < best[0]):
+            best = (cost, c)
+    return best[1] if best else None
+
+
 def _bellman_ford(nodes: list[str], cons: list[tuple[str, str, int]]) -> dict | None:
     """Solve r(a) − r(b) ≤ c for all (a, b, c): constraint-graph edge b → a with weight c, shortest paths from a
     virtual source (§4.3). None if there is a negative cycle."""
@@ -123,7 +191,13 @@ def plan(graph: dict, N: int, sets: dict | None = None, pipelined: bool = True, 
     checks.append({"id": "N_positive", "ok": N >= 1, "detail": f"folding factor N = {N}"})
     if N < 1:
         return {"checks": checks, "valid": False}
-    sets = {str(k): [str(v[0]), int(v[1])] for k, v in (sets or auto_sets(dfg, N)).items()}
+    auto = not sets
+    if auto:
+        sets = auto_sets(dfg, N)
+        # ASAP sets that break a loop (IIR): try loop-aware sets before giving up (a no-op for feed-forward graphs)
+        if N >= 1 and _sets_feasible(dfg, sets, N, P) is None:
+            sets = loop_sets(dfg, N, P) or sets
+    sets = {str(k): [str(v[0]), int(v[1])] for k, v in sets.items()}
     ops = [v for v, n in nodes.items() if _kind(n)]
     missing = [v for v in ops if v not in sets]
     checks.append({"id": "all_assigned", "ok": not missing, "detail": "every operation is in a folding set" + (f"; missing {missing[:6]}" if missing else "")})
@@ -160,10 +234,18 @@ def plan(graph: dict, N: int, sets: dict | None = None, pipelined: bool = True, 
     if neg:
         cons = [(e["from"], e["to"], DF(e) // N) for e in dfg["edges"]]   # (6.5): r(U) − r(V) ≤ ⌊D_F/N⌋
         sol = _bellman_ford(list(nodes), cons)
+        why = ""
+        if sol is None:
+            # a loop with W delays and Σ P_U clock cycles of work can only be folded with N·W ≥ Σ P_U (iteration bound
+            # in clock cycles, §2.4 and 6.2): N below that bound is infeasible for every choice of folding sets
+            tb = G._iteration_bound([{**n, "time": P[_kind(n)] if _kind(n) else 0} for n in dfg["nodes"]], dfg["edges"])["value"]
+            nmin = math.ceil(tb - 1e-9) if tb else 0
+            why = (f"; a loop needs N ≥ {nmin} (its {tb:g} clock cycles of work per delay, the iteration bound in clocks): no folding sets work"
+                   if nmin > N else "; other folding sets (time slots) may work" + ("" if auto else ", or press auto-assign"))
         checks.append({"id": "retiming", "ok": sol is not None,
                        "detail": ("retiming for folding (6.5) solved by Bellman–Ford: " if sol is not None else
                                   "the constraints r(U) − r(V) ≤ ⌊D_F/N⌋ have a negative cycle: these folding sets are infeasible ") +
-                                 f"({len(neg)} edge(s) with D_F < 0)"})
+                                 f"({len(neg)} edge(s) with D_F < 0)" + why})
         if sol is None:
             return {"checks": checks, "valid": False, "sets": sets, "table": table}
         base = sol[ins[0]] if ins else 0

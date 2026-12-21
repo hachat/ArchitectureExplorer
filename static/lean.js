@@ -1049,7 +1049,7 @@
       no_conflict: "Two operations are on the same unit in the same time slot: a unit can do only one operation per clock. Move one to another slot or unit.",
       orders: "A time slot must be between 0 and N − 1.", unit_kinds: "Multiplications must go on multipliers (M…) and additions on adders (A…).",
       all_assigned: "Every operation needs a unit and a time slot.", N_positive: "N must be at least 1.",
-      retiming: "No retiming can make every folded edge non-negative with these folding sets (the constraints r(U) − r(V) ≤ ⌊D_F/N⌋ contain a negative cycle). Try other time slots or another N.",
+      retiming: "No retiming can make every folded edge non-negative with these folding sets (the constraints r(U) − r(V) ≤ ⌊D_F/N⌋ contain a negative cycle). In a recursive (IIR) design every loop needs N × (its delays) ≥ the clock cycles of work around it (the iteration bound, in clocks): below that no folding sets work, so pick a larger N. Otherwise try other time slots.",
       not_folded: "This design is already folded; folding is the last step here. Go up in the recipe to transform the design before folding.", edges_given: "Select at least one multiplier.",
       feed_forward: "Not a forward cutset: some path crosses this cut in the other direction, or the cut does not separate the graph. Adding delays here would change what the filter computes.",
       io_sides: "The input and the output must be on opposite sides of the cut, otherwise the cut does not pipeline the path from input to output.",
@@ -1126,7 +1126,7 @@
             ${Object.keys(fg.r || {}).length ? `Retimed first (retiming for folding): ${Object.entries(fg.r).map(([v, x]) => `r(${esc(v)}) = ${x}`).join(", ")}.` : "No retiming needed."}</p>
           <details class="small"><summary>Folding equations D_F = N·w − P_U + v − u (${fg.folded_edges.length} edges)</summary><table class="mtab small"><tr><th>edge</th><th>w</th><th>D_F</th></tr>
             ${fg.folded_edges.map((e) => `<tr><td>${esc(e.from)} → ${esc(e.to)}</td><td>${e.w}</td><td>${e.DF}</td></tr>`).join("")}</table></details>` : "";
-        return head + `<ol class="small" style="padding-left:18px"><li>Choose N: how many operations share one unit (and clocks per sample).</li><li>Press <b>Check fold</b>: the KB assigns the folding sets (ASAP order) and checks them; edit any unit or time slot below and check again.</li><li>Apply.</li></ol>
+        return head + `<ol class="small" style="padding-left:18px"><li>Choose N: how many operations share one unit (and clocks per sample).</li><li>Press <b>Check fold</b>: the KB assigns the folding sets (ASAP order; for a recursive design, an order that respects its loops) and checks them; edit any unit or time slot below and check again.</li><li>Apply.</li></ol>
           <div class="row">N <select id="xl-FN">${[...new Set([2, 3, 4, 6, 8, nm, Math.max(2, nm >> 1)])].filter((n) => n >= 2 && n <= Math.max(8, nm)).sort((a, b) => a - b).map((n) => `<option${n === st.FN ? " selected" : ""}>${n}</option>`).join("")}</select>
             <label class="small" title="Pipelined units (P_M = ⌈T_M⌉, P_A = ⌈T_A⌉ stages) clocked at 1 u.t., as in the book's example; otherwise each operation takes one clock of max(T_M, T_A)"><input id="xl-fpip" type="checkbox"${st.fpip ? " checked" : ""}> pipelined units</label>
             ${st.fsets ? '<button id="xl-fauto" title="Forget your edits and let the KB assign the folding sets">auto-assign</button>' : ""}</div>
@@ -1295,7 +1295,10 @@
       const grp = (name, btns) => `<div class="xl-group"><div class="xl-btns">${btns}</div><div class="xl-gl">${esc(name)}</div></div>`;
       const gvs = (q0 => q0 && q0._gv)(host.querySelector("#xl-gv")), bookOK = !gvs || gvs.bookLay !== false, dfgOnly = g.kind === "dfg";
       const transformTab = groups.map((gr) => grp(gr.name, gr.ids.map((id) => { const t = TOOLS[id];
-          return `<button class="xl-tool${st.tool === id ? " on" : ""}" data-tool="${id}" title="${esc(t.what || t.name)}"><span class="ic">${t.ic}</span>${esc(t.name)}${t.planned ? '<span class="muted" style="font-size:10px">planned</span>' : ""}</button>`; }).join("")
+          const btn = `<button class="xl-tool${st.tool === id ? " on" : ""}" data-tool="${id}" title="${esc(id === "design" ? `${t.what || t.name} Problem: ${PROBLEMS[st.problem][0]}.` : t.what || t.name)}"><span class="ic">${t.ic}</span>${esc(t.name)}${t.planned ? '<span class="muted" style="font-size:10px">planned</span>' : ""}</button>`;
+          // Design carries the design-problem menu: a small ▾ at its top right (FIR default, IIR, more later)
+          return id !== "design" ? btn : `<span class="xl-prob">${btn}<span id="xl-prob" class="xl-prob-caret" role="button" tabindex="0" title="Design problem: ${esc(PROBLEMS[st.problem][0])}. Choose another predefined problem">▾</span>
+            <span id="xl-probmenu" class="xl-probmenu" hidden>${Object.entries(PROBLEMS).map(([k, [l, d]]) => `<button data-problem="${k}" class="${k === st.problem ? "on" : ""}" title="${esc(d)}"><b>${esc(l)}</b>${k === "fir" ? ' <span class="muted">(default)</span>' : ""}<br><span class="muted small">${esc(d)}</span></button>`).join("")}</span></span>`; }).join("")
           + (gr.name === "Start" ? rb('data-ptoggle="editor" data-show="1"', visible("editor") && !st.layout.collapsed.includes("editor") && activeOf(stackOf("editor") || ["editor"]) === "editor", "▤", "JSON editor", "Show the design as JSON: edit it, analyze it, start from it") : ""))).join("")
         + grp("Recipe", rb('id="xl-undo"', false, "↶", "Up", "Go back one level; this branch stays in the recipe tree", st.steps.length ? "" : " disabled") + rb('id="xl-clear"', false, "⌂", "Start", "Back to the start design; every branch stays in the recipe tree", st.steps.length ? "" : " disabled"));
       const viewTab = grp("Graph", rb('data-gmode="sfg"', st.gv.mode === "sfg" && !dfgOnly, "↝", "SFG", "Signal-flow graph (Parhi §1.4.2): gains on branches, z⁻¹ on delayed branches", dfgOnly ? " disabled" : "")
@@ -1309,9 +1312,7 @@
         + grp("Panes", Object.entries(PANES).map(([id, n]) => rb(`data-ptoggle="${id}"`, visible(id), "▣", n, `Show or close the ${n} pane`)).join("")
             + rb('id="xl-resetlay"', false, "⟲", "Reset", "Default pane layout"));
       const ribbon = `<div class="xl-rtabs">${[["transform", "Transform"], ["view", "View"], ...(init.src ? [["lean", "Lean 4 source"]] : [])].map(([k, l]) => `<button data-rtab="${k}" class="${st.rtab === k ? "on" : ""}">${l}</button>`).join("")}
-          ${st.rtab === "lean" ? "" : `<span class="muted small">Panes: drag a pane by its tab to the left, right or bottom; drop it on the middle of another pane (or use ⧉) to make them tabs of one pane; ▾ collapses, ✕ closes (View › Panes reopens).</span>`}
-          <span class="xl-prob"><button id="xl-prob" title="Design problem: ${esc(PROBLEMS[st.problem][1])}. Click to choose another predefined problem.">${esc(PROBLEMS[st.problem][0])} <span class="caret">▾</span></button>
-            <span id="xl-probmenu" class="xl-probmenu" hidden>${Object.entries(PROBLEMS).map(([k, [l, d]]) => `<button data-problem="${k}" class="${k === st.problem ? "on" : ""}" title="${esc(d)}"><b>${esc(l)}</b>${k === "fir" ? ' <span class="muted">(default)</span>' : ""}<br><span class="muted small">${esc(d)}</span></button>`).join("")}</span></span></div>
+          ${st.rtab === "lean" ? "" : `<span class="muted small">Panes: drag a pane by its tab to the left, right or bottom; drop it on the middle of another pane (or use ⧉) to make them tabs of one pane; ▾ collapses, ✕ closes (View › Panes reopens).</span>`}</div>
         ${st.rtab === "lean" ? "" : `<div class="xl-ribbon">${st.rtab === "view" ? viewTab : transformTab}</div>`}`;
       // ---- panes
       const T = TOOLS[st.tool];
@@ -1513,6 +1514,7 @@
       // design-problem menu (▾ at the right of the ribbon tabs)
       on("#xl-prob", "onclick", (e) => { e.stopPropagation(); const m = q("#xl-probmenu"); m.hidden = !m.hidden;
         if (!m.hidden) setTimeout(() => document.addEventListener("click", function off() { m.hidden = true; document.removeEventListener("click", off); }), 0); });
+      on("#xl-prob", "onkeydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); q("#xl-prob").click(); } });
       host.querySelectorAll("[data-problem]").forEach((b) => (b.onclick = () => setProblem(b.dataset.problem)));
       on("#xl-json", "oninput", (e) => { st.gaText = e.target.value; });
       on("#xl-revert", "onclick", () => { st.gaText = null; st.gaRes = null; render(); });

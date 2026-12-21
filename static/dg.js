@@ -225,7 +225,9 @@
     const it = q("#dg-iters"); if (it) it.onchange = () => { o.iters = Math.max(1, Math.min(8, +it.value || 3)); o.un = null; rerender(); };
     const ub = q("#dg-unroll"); if (ub) ub.onclick = async () => { o.busy = true; ctx.render();
       const g = ctx.graph();
-      o.un = g ? await ctx.post("/api/dg", { graph: g, iterations: o.iters, t_mult: ctx.tm, t_add: ctx.ta }) : { error: "no design on the canvas" };
+      o.un = !g ? { error: "no design on the canvas" }
+        : g.kind === "folded" ? { error: "A folded design is time-multiplexed hardware, not one operation per node, so it has no dependence graph of its own. Click the design before the fold in the Recipe to unroll that." }
+        : await ctx.post("/api/dg", { graph: g, iterations: o.iters, t_mult: ctx.tm, t_add: ctx.ta });
       o.busy = false; rerender(); };
   }
 
