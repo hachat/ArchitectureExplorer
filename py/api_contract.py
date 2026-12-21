@@ -16,9 +16,14 @@ removal version, and are only removed in the next MAJOR.
 """
 from __future__ import annotations
 
-API_VERSION = "2.6.0"
+API_VERSION = "2.7.0"
 
 CHANGELOG = [
+    {"version": "2.7.0", "date": "2026-12-21",
+     "changes": ["MCP `dependence_graph` / POST /api/dg: dependence graphs (Parhi §1.4.4, Ch. 7; lean/DspKb/Dependence.lean). "
+                 "{taps, samples} → the regular FIR DG (Fig. 7.2); with design (B1, B2, F, R1, R2, dualR2, W1, W2, dualW2, ex741) or "
+                 "d, p, s → the linear systolic mapping (feasibility 7.2/7.3, HUE, edge mapping with reversal, processors, times, array); "
+                 "{graph, iterations} → the DG of any SFG/DFG unrolled over iterations with an ASAP schedule. Additive."]},
     {"version": "2.6.0", "date": "2026-12-21",
      "changes": ["pipeline (global op and /api/graph/transform) takes an optional param gain: 'before' (default, unchanged behaviour) or "
                  "'after': on a cut multiplier branch the multiplier comes before or after the new registers; the branch records it in "
@@ -405,6 +410,10 @@ TOOL_OUTPUTS: dict[str, dict] = {
         "metrics": _OBJ, "graph": _ref("graph"), "before": _OBJ, "after": _OBJ, "error": {"type": "string"}}}, _ERR]},
     "fir_sfg": {"type": "object", "description": "graph JSON of the direct or transposed FIR SFG", "properties": {"graph": _ref("graph")}},
     "graph_metric_definitions": _OBJ,
+    "dependence_graph": {"oneOf": [{"type": "object", "properties": {
+        "kind": {"const": "dg"}, "nodes": {"type": "array"}, "edges": {"type": "array"}, "mapping": _OBJ, "checks": {"type": "array"},
+        "feasible": {"type": "boolean"}, "hue": {"type": "number"}, "dg": _OBJ, "array": _OBJ, "lean": {"type": "array"},
+        "book": {"type": "array"}}}, _ERR]},
 }
 
 # ---------------------------------------------------------------- HTTP routes
@@ -478,6 +487,13 @@ ROUTES: dict[str, dict] = {
                                                                                          "area_mult": {"type": "number"}, "area_add": {"type": "number"},
                                                                                          "area_reg": {"type": "number"}}}}}]}}}},
                                     "responses": {**_ok(TOOL_OUTPUTS["analyze_graph"]), "400": {"description": "invalid graph", "content": {_J: {"schema": _ERR}}}}}},
+    "/api/dg": {"post": {"summary": "Dependence graph: FIR DG, systolic mapping (d, p, s) or the DG of any graph (MCP dependence_graph)",
+                         "requestBody": {"required": True, "content": {_J: {"schema": {"type": "object", "properties": {
+                             "taps": {"type": "integer"}, "samples": {"type": "integer"},
+                             "design": {"enum": ["", "B1", "B2", "F", "R1", "R2", "dualR2", "W1", "W2", "dualW2", "ex741"]},
+                             "d": {"type": "array"}, "p": {"type": "array"}, "s": {"type": "array"},
+                             "graph": _ref("graph"), "iterations": {"type": "integer"}, "t_mult": {"type": "number"}, "t_add": {"type": "number"}}}}}},
+                         "responses": {**_ok(TOOL_OUTPUTS["dependence_graph"]), "400": {"description": "bad request", "content": {_J: {"schema": _ERR}}}}}},
     "/api/graph/transform": {"post": {"summary": "Apply a transformation to a graph (MCP transform_graph)",
                                       "requestBody": {"required": True, "content": {_J: {"schema": {"type": "object", "required": ["graph", "op"], "properties": {
                                           "graph": _ref("graph"), "op": {"type": "string", "description": "see /api/graph/definitions"},

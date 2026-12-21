@@ -265,7 +265,18 @@ nav#tabs { display: flex; align-items: flex-end; }
 .xl-rtabs { display: flex; gap: 2px; align-items: flex-end; margin-bottom: -1px; }
 .xl-rtabs button { border: 1px solid transparent; border-bottom: 0; background: none; padding: 5px 14px; border-radius: 8px 8px 0 0; cursor: pointer; font-size: 13.5px; color: var(--muted); }
 .xl-rtabs button.on { background: #fbfaf7; border-color: var(--line); color: var(--ink); font-weight: 600; }
-.xl-rtabs .muted { margin-left: auto; padding-bottom: 4px; }
+.xl-rtabs > .muted { margin-left: auto; padding-bottom: 4px; }
+/* design-problem menu: a small ▾ at the right end of the ribbon tabs (FIR default, IIR, …) */
+.xl-prob { position: relative; margin-left: 10px; padding-bottom: 3px; }
+.xl-rtabs > button + .xl-prob { margin-left: auto; }
+.xl-rtabs .xl-prob > button { border: 1px solid var(--line); border-radius: 5px; padding: 2px 8px; font-size: 12.5px; color: var(--ink); background: #fff; }
+.xl-rtabs .xl-prob > button:hover { background: #f2f0ea; }
+.xl-prob .caret { font-size: 11px; color: var(--muted); margin-left: 2px; }
+.xl-probmenu { position: absolute; right: 0; top: calc(100% + 2px); z-index: 40; width: 330px; background: #fff; border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 4px 14px rgba(0,0,0,.16); padding: 4px; }
+.xl-probmenu[hidden] { display: none; }
+.xl-rtabs .xl-probmenu button { display: block; width: 100%; text-align: left; border: 0; border-radius: 4px; padding: 6px 8px; font-size: 13px; color: var(--ink); background: none; line-height: 1.35; }
+.xl-rtabs .xl-probmenu button:hover { background: #f2f0ea; }
+.xl-rtabs .xl-probmenu button.on { background: #eef5ff; font-weight: normal; }
 .xl-rtabs + .xl-ribbon { border-top-left-radius: 0; }
 .wb { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "left center right" "bottom bottom bottom"; gap: 10px; align-items: start; }
 .wb-left { grid-area: left; width: 360px; } .wb-right { grid-area: right; width: 380px; } .wb-center { grid-area: center; min-width: 0; }
@@ -312,7 +323,27 @@ nav .menu.shut .menu-items { display: none; }
 .wb-tabs .wb-tab:not(.solo).on { background: #fff; box-shadow: 0 0 0 1px var(--line); }
 .wb-tab.solo { padding-left: 0; }
 .wb-tab .grip { color: #bbb; margin-right: 4px; }
-.wb-pane > header.over { background: #dfeafb; box-shadow: inset 0 0 0 2px #9cbbe6; }
+.wb-pane { position: relative; }
+.wb-pane > header select { text-transform: none; letter-spacing: 0; }
+.wb-pane.stacked > header { padding-bottom: 0; align-items: flex-end; }
+.wb-pane.stacked .wb-tab { border-radius: 6px 6px 0 0; padding: 3px 9px; margin-bottom: -1px; border: 1px solid transparent; }
+.wb-pane.stacked .wb-tab:hover { background: #ece8dc; }
+.wb-tabs .wb-tab:not(.solo).on { background: #fff; box-shadow: none; border-color: var(--line); border-bottom-color: #fff; }
+.wb-pane.stacked > header .wb-acts { align-self: center; }
+.wb-acts select { appearance: none; -webkit-appearance: none; border: 0; background: none; color: var(--muted); font-size: 13px; padding: 0 4px; cursor: pointer; width: 22px; text-align: center; }
+.wb-acts select:hover { color: var(--ink); background: #e8e4d8; border-radius: 4px; }
+/* drop feedback while dragging a pane: middle = add as a tab, edge = own pane before / after */
+.wb.dragging .wb-pane .wb-pbody { pointer-events: none; }
+.wb-pane.drop-tab { box-shadow: 0 0 0 2px #3d7bd9; }
+.wb-pane.drop-tab::before { content: ""; position: absolute; inset: 0; background: rgba(61, 123, 217, .12); border-radius: 10px; pointer-events: none; z-index: 6; }
+.wb-pane.drop-tab::after, .wb-pane.drop-before::after, .wb-pane.drop-after::after { position: absolute; left: 50%; transform: translateX(-50%); white-space: nowrap;
+  background: #3d7bd9; color: #fff; font-weight: 600; font-size: 12px; padding: 3px 10px; border-radius: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.25); pointer-events: none; z-index: 6; }
+.wb-pane.drop-tab::after { content: "⧉ Add as a tab"; top: 50%; transform: translate(-50%, -50%); }
+.wb-pane.drop-before::after, .wb-pane.drop-after::after { content: "Place as its own pane here"; }
+.wb-pane.drop-before { box-shadow: 0 -4px 0 #3d7bd9; } .wb-pane.drop-after { box-shadow: 0 4px 0 #3d7bd9; }
+.wb-pane.drop-before::after { top: 4px; } .wb-pane.drop-after::after { bottom: 4px; }
+.wb-bottom > .wb-pane.drop-before { box-shadow: -4px 0 0 #3d7bd9; } .wb-bottom > .wb-pane.drop-after { box-shadow: 4px 0 0 #3d7bd9; }
+.wb-tab.ins-before { box-shadow: inset 3px 0 0 #3d7bd9; } .wb-tab.ins-after { box-shadow: inset -3px 0 0 #3d7bd9; }
 .mchips { display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: 3px; }
 .mc { display: flex; align-items: baseline; gap: 4px; border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; font-size: 12px; line-height: 1.5; background: #fcfcfa; }
 .mc span { color: var(--muted); white-space: nowrap; }
@@ -347,6 +378,18 @@ nav .menu.shut .menu-items { display: none; }
 .lt-var.hl .lt-bar { stroke: #ff8a00; stroke-width: 5; }
 .lt-var.hl text { font-weight: bold; fill: #b35c00; }
 .lt-var:hover .lt-bar { stroke-width: 5; }
+/* dependence graph pane (dg.js) */
+.dg-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 4px 0; }
+.dg-bar button.on { background: #e8eefa; border-color: #4e79a7; }
+.dg-vecs input { padding: 1px 3px; }
+.dg-checks { display: flex; flex-direction: column; gap: 1px; font-size: 12.5px; margin: 4px 0; }
+.dg-checks .ok { color: #2e7d32; } .dg-checks .bad { color: #b3261e; }
+.dg-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
+.dg-chips .chip { border: 1px solid var(--line); border-radius: 12px; padding: 1px 8px; font-size: 12.5px; background: #faf9f5; }
+.dg-scroll { overflow: auto; max-height: 520px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+.dg-svg { display: block; }
+.dg-tab td, .dg-tab th { padding: 2px 6px; }
+.dg-svg g.hl circle { stroke: #ff8a00; stroke-width: 3.5; }
 /* what the latest transformation added (View › Changes) */
 #xl-gv .added:not(path) { filter: drop-shadow(0 0 2px #19a35b) drop-shadow(0 0 2px #19a35b); }
 #xl-gv path.added { stroke: #19a35b !important; }

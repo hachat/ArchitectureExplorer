@@ -1513,6 +1513,181 @@
    }
   },
   {
+   "id": "systolic",
+   "name": "Systolic mapping of a dependence graph (linear projection d, p, s)",
+   "onto": "systolic",
+   "status": "proved",
+   "level": [
+    "DG (regular, index space)",
+    "architecture (systolic array)"
+   ],
+   "parameters": [
+    {
+     "name": "d",
+     "meaning": "projection vector: nodes I and I + k·d run on the same processor"
+    },
+    {
+     "name": "p",
+     "meaning": "processor space vector: node I runs on processor pᵀI"
+    },
+    {
+     "name": "s",
+     "meaning": "scheduling vector: node I runs at time sᵀI"
+    }
+   ],
+   "precondition": "a regular DG (index points + fundamental edges, §7.2); pᵀd = 0 (7.2), sᵀd ≠ 0 (7.3), p ≠ 0 (DG.Mapping.Feasible); sᵀe ≥ 0 on every edge, reversing an edge that carries no precedence constraint (or the result edge, by associativity) when sᵀe < 0 (p. 198); with computation times, sᵀe + γ_Y − γ_X ≥ T_X per RDG edge (7.20)",
+   "preserves": {
+    "function": "every DG computation is placed exactly once, on processor pᵀI at time sᵀI, and no two share a processor and a time step (DG.Mapping.injective); every DG edge becomes the same link (pᵀe processors, sᵀe delays) everywhere (DG.Mapping.edge_uniform); the FIR DG computes the FIR filter (DG.firDG_correct). A clock-by-clock semantics of the array itself is not yet in Lean."
+   },
+   "metrics": {
+    "dg_function": {
+     "formula": "y(n) = Σ_j w_j x(n − j) is the value leaving the result chain of the FIR DG (Fig. 7.2) at j = 0",
+     "status": "proved-FIR",
+     "lean": [
+      "DG.firDG_correct",
+      "DG.firAccIdx_step"
+     ]
+    },
+    "array_function": {
+     "formula": "the systolic array computes the same outputs as the DG (clock-by-clock array semantics)",
+     "status": "book",
+     "lean": [
+      "DG.Mapping.injective",
+      "DG.Mapping.edge_uniform"
+     ],
+     "note": "ingredients proved; the array simulation theorem is open"
+    },
+    "processors": {
+     "formula": "number of distinct pᵀI over the index space; FIR with p = (0, 1): N processors (one per tap); with p = (1, 1): one per output index i + j (K + N − 1 for K samples)",
+     "status": "construction",
+     "lean": [
+      "DG.Mapping.proc",
+      "DG.Mapping.proc_along"
+     ]
+    },
+    "hue": {
+     "formula": "HUE = 1/|sᵀd|: two tasks on one processor are |sᵀd| clocks apart",
+     "status": "proved-general",
+     "lean": [
+      "DG.Mapping.time_along",
+      "DG.Mapping.hueDen"
+     ],
+     "example": {
+      "value": "FIR: 1 for B1, B2, F, R2, dual R2, W2, dual W2; 1/2 for R1, W1; 1/8 for Example 7.4.1",
+      "lean": [
+       "DG.designs_hue"
+      ]
+     }
+    },
+    "delays": {
+     "formula": "the link of edge e has sᵀe delays and spans pᵀe processors, at every node; registers per processor = Σ over fundamental edges of sᵀe",
+     "status": "proved-general",
+     "lean": [
+      "DG.Mapping.edge_uniform",
+      "DG.Mapping.edgeMap"
+     ],
+     "example": {
+      "value": "Tables 7.1–7.8, e.g. B1: weight (0, 1), input (1, 0), result (−1, 1); Example 7.4.1: (1, 9), (1, 1), (0, 8)",
+      "lean": [
+       "DG.table71",
+       "DG.table78"
+      ]
+     }
+    },
+    "schedule": {
+     "formula": "the linear schedule sᵀI respects the DG iff sᵀe ≥ T_X on every fundamental edge (7.16), (7.20)",
+     "status": "proved-general",
+     "lean": [
+      "DG.Mapping.respects",
+      "DG.DepGraph.acyclic_of_schedule"
+     ],
+     "example": {
+      "value": "Example 7.4.1 (T_mult 5, T_add 2, T_com 1): s = (9, 1), and every linear schedule has s₂ ≥ 1, s₁ ≥ s₂ + 8",
+      "lean": [
+       "DG.ex741_sched",
+       "DG.ex741_min"
+      ]
+     }
+    },
+    "conflicts": {
+     "formula": "0: a feasible mapping is one-to-one on the DG",
+     "status": "proved-general",
+     "lean": [
+      "DG.Mapping.injective"
+     ]
+    }
+   },
+   "lean": [
+    "DG.Mapping.injective",
+    "DG.Mapping.edge_uniform",
+    "DG.Mapping.proc_along",
+    "DG.Mapping.time_along",
+    "DG.Mapping.respects",
+    "DG.firDG_correct",
+    "DG.designs_feasible",
+    "DG.ofGDFG_periodic_iff"
+   ],
+   "book": [
+    {
+     "what": "dependence graph (§1.4.4), Fig. 1.26",
+     "printed": 39,
+     "pdf": 56
+    },
+    {
+     "what": "regular DG, FIR space representation (Example 7.2.1, Fig. 7.2)",
+     "printed": 190,
+     "pdf": 205
+    },
+    {
+     "what": "projection, processor space and scheduling vectors, HUE, feasibility (7.2), (7.3), edge mapping",
+     "printed": 191,
+     "pdf": 206
+    },
+    {
+     "what": "FIR systolic designs B1 … dual W2, Tables 7.1–7.7",
+     "printed": 192,
+     "pdf": 207
+    },
+    {
+     "what": "relating systolic designs by transformations (Fig. 7.14)",
+     "printed": 201,
+     "pdf": 216
+    },
+    {
+     "what": "scheduling inequalities (7.16)–(7.20), RIA, RDG",
+     "printed": 202,
+     "pdf": 217
+    },
+    {
+     "what": "Example 7.4.1, s = (9, 1), Table 7.8, Fig. 7.16",
+     "printed": 204,
+     "pdf": 219
+    }
+   ],
+   "techniques": [
+    "T001",
+    "T039",
+    "T040",
+    "T041",
+    "T042",
+    "T043",
+    "T044",
+    "T045",
+    "T046",
+    "T047",
+    "T048",
+    "T049"
+   ],
+   "examples": [],
+   "iir": {
+    "verdict": "open",
+    "note": "recursive algorithms need DGs with delays (§7.6, T050), not yet formalized; the DG of any DFG with loops is DG.ofGDFG, whose periodic schedules are characterized by DG.ofGDFG_periodic_iff",
+    "lean": [
+     "DG.ofGDFG_periodic_iff"
+    ]
+   }
+  },
+  {
    "id": "unfold",
    "name": "Unfolding (J-unfolding)",
    "onto": "unfold",

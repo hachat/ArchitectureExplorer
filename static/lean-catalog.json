@@ -34,7 +34,9 @@
    "DspKb/IIR.lean",
    "DspKb/Retiming.lean",
    "DspKb/CatalogCheck.lean",
-   "DspKb/PPA.lean"
+   "DspKb/PPA.lean",
+   "DspKb/Folding.lean",
+   "DspKb/Dependence.lean"
   ]
  },
  "roots": [
@@ -343,7 +345,7 @@
    "id": "xf",
    "title": "Structure-to-structure transformations",
    "type": "root",
-   "note": "Transformations that change a structure while keeping its function: transposition, pipelining, fine-grain pipelining, parallel processing, unfolding, look-ahead, retiming (X13) and folding (X16), and their use for speed, area and low power. X0 is the machine-readable catalogue (MCP list_transformations).",
+   "note": "Transformations that change a structure while keeping its function: transposition, pipelining, fine-grain pipelining, parallel processing, unfolding, look-ahead, retiming (X13), folding (X16) and systolic mapping of dependence graphs (X17), and their use for speed, area and low power. X0 is the machine-readable catalogue (MCP list_transformations).",
    "children": [
     {
      "id": "xforms",
@@ -551,6 +553,19 @@
      },
      "file": "DspKb/Lifetime.lean",
      "onto": "lifetime"
+    },
+    {
+     "id": "dependence",
+     "num": "X18",
+     "title": "Dependence graphs and systolic mapping: DG, regular FIR DG, projection/processor/scheduling vectors, HUE (§1.4.4, Ch. 7)",
+     "status": "done",
+     "type": "dependence",
+     "book": {
+      "section": "7.2–7.4",
+      "pdf_page": 205
+     },
+     "file": "DspKb/Dependence.lean",
+     "onto": "systolic"
     },
     {
      "id": "ppa",

@@ -19,6 +19,7 @@ import DspKb.Retiming
 import DspKb.PPA
 import DspKb.Folding
 import DspKb.Lifetime
+import DspKb.Dependence
 
 #check @DSP.Area.area
 #check @DSP.Area.ffa22_area_W16
@@ -54,6 +55,24 @@ import DspKb.Lifetime
 #check @DSP.DFG.supportsIO_iff
 #check @DSP.DFG.supportsSamplePeriod_iff
 #check @DSP.DFG.whichSide_cp
+#check @DSP.DG.DepGraph.acyclic_of_schedule
+#check @DSP.DG.Mapping.edgeMap
+#check @DSP.DG.Mapping.edge_uniform
+#check @DSP.DG.Mapping.hueDen
+#check @DSP.DG.Mapping.injective
+#check @DSP.DG.Mapping.proc
+#check @DSP.DG.Mapping.proc_along
+#check @DSP.DG.Mapping.respects
+#check @DSP.DG.Mapping.time_along
+#check @DSP.DG.designs_feasible
+#check @DSP.DG.designs_hue
+#check @DSP.DG.ex741_min
+#check @DSP.DG.ex741_sched
+#check @DSP.DG.firAccIdx_step
+#check @DSP.DG.firDG_correct
+#check @DSP.DG.ofGDFG_periodic_iff
+#check @DSP.DG.table71
+#check @DSP.DG.table78
 #check @DSP.FastFIR.ex343_is_factor
 #check @DSP.FastFIR.ex343_ratio
 #check @DSP.FastFIR.ex343_root

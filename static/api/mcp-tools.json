@@ -1,5 +1,5 @@
 {
- "api_version": "2.6.0",
+ "api_version": "2.7.0",
  "endpoint": "/mcp (streamable HTTP, stateless, JSON responses)",
  "auth": "Authorization: Bearer <ACCESS_TOKEN>",
  "tools": [
@@ -1660,6 +1660,157 @@
       "$ref": "schemas/graph.schema.json"
      }
     }
+   }
+  },
+  {
+   "name": "dependence_graph",
+   "description": "Dependence graph (DG, Parhi §1.4.4 and Ch. 7; Lean DspKb/Dependence.lean): nodes are computations of all iterations, edges are precedence constraints, no delays. With taps N and samples K: the regular FIR DG of Fig. 7.2 (node (i, j) adds w_j·x(i) into y(i + j); edges weight [1 0], input [0 1], result [1 −1]; DG.firDG_correct). Add a design (B1, B2, F, R1, R2, dualR2, W1, W2, dualW2 of §7.3, or ex741 = Example 7.4.1) or vectors d, p, s to map it to a systolic array: checks pᵀd = 0 (7.2) and sᵀd ≠ 0 (7.3), HUE = 1/|sᵀd|, edge mapping (pᵀe processors, sᵀe delays) with edge reversal, processor and time of every node (DG.Mapping.injective: no conflicts). With graph (SFG/DFG JSON) and iterations: the DG of that design unrolled over iterations, (u, n) → (v, n + w), with ASAP start times (DG.ofGDFG).",
+   "inputSchema": {
+    "properties": {
+     "taps": {
+      "default": 4,
+      "title": "Taps",
+      "type": "integer"
+     },
+     "samples": {
+      "default": 6,
+      "title": "Samples",
+      "type": "integer"
+     },
+     "design": {
+      "default": "",
+      "title": "Design",
+      "type": "string"
+     },
+     "d": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "integer"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "D"
+     },
+     "p": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "integer"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "P"
+     },
+     "s": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "integer"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "S"
+     },
+     "graph": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Graph"
+     },
+     "iterations": {
+      "default": 4,
+      "title": "Iterations",
+      "type": "integer"
+     },
+     "t_mult": {
+      "default": 2.0,
+      "title": "T Mult",
+      "type": "number"
+     },
+     "t_add": {
+      "default": 1.0,
+      "title": "T Add",
+      "type": "number"
+     }
+    },
+    "title": "dependence_graphArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "oneOf": [
+     {
+      "type": "object",
+      "properties": {
+       "kind": {
+        "const": "dg"
+       },
+       "nodes": {
+        "type": "array"
+       },
+       "edges": {
+        "type": "array"
+       },
+       "mapping": {
+        "type": "object"
+       },
+       "checks": {
+        "type": "array"
+       },
+       "feasible": {
+        "type": "boolean"
+       },
+       "hue": {
+        "type": "number"
+       },
+       "dg": {
+        "type": "object"
+       },
+       "array": {
+        "type": "object"
+       },
+       "lean": {
+        "type": "array"
+       },
+       "book": {
+        "type": "array"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "required": [
+       "error"
+      ],
+      "properties": {
+       "error": {
+        "type": "string"
+       }
+      }
+     }
+    ]
    }
   },
   {

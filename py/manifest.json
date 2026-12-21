@@ -16,6 +16,10 @@
   "url": "py/folding.py"
  },
  {
+  "path": "dependence.py",
+  "url": "py/dependence.py"
+ },
+ {
   "path": "ppa.py",
   "url": "py/ppa.py"
  },

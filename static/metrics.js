@@ -70,11 +70,15 @@
       const bad = Object.keys(indeg).filter((v) => indeg[v] > 0);
       throw new GraphError(`delay-free loop through ${bad.slice(0, 6).join(", ")}: the graph is not computable`);
     }
-    const best = {}, prev = {};
-    order.forEach((v) => { best[v] = t[v]; prev[v] = null; });
-    for (const v of order) for (const w of succ[v]) if (best[v] + t[w] > best[w]) { best[w] = best[v] + t[w]; prev[w] = v; }
+    // p. 31-32: a path runs from an input x(n) or a register output to an output y(n) or a register input.
+    // Ports cost 0 u.t.; key (time, nodes) compared lexicographically, so ties prefer the path that also
+    // covers the I/O ends (a maximal path, which cannot be extended), as in graphs.py _critical_path.
+    const best = {}, hops = {}, prev = {};
+    const better = (a, n, b, m) => a > b || (a === b && n > m);
+    order.forEach((v) => { best[v] = t[v]; hops[v] = 1; prev[v] = null; });
+    for (const v of order) for (const w of succ[v]) if (better(best[v] + t[w], hops[v] + 1, best[w], hops[w])) { best[w] = best[v] + t[w]; hops[w] = hops[v] + 1; prev[w] = v; }
     let end = null, cp = 0;
-    for (const v of order) if (end === null || best[v] > best[end]) end = v;
+    for (const v of order) if (end === null || better(best[v], hops[v], best[end], hops[end])) end = v;
     if (end !== null) cp = best[end];
     const path = [];
     while (end !== null) { path.unshift(end); end = prev[end]; }
@@ -138,7 +142,7 @@
     // Area = A_M·mults + A_A·adds + A_R·delays (Lean DSP.Area.area); default word model A_M = W², A_A = A_R = W
     values.area = (p.area_mult ?? W * W) * mults + (p.area_add ?? W) * adds + (p.area_reg ?? W) * delays;
     const notes = [];
-    if (ib.value && ib.value > Ts) notes.push("Sample period is below the iteration bound: not achievable as drawn.");
+    if (ib.value && ib.value > cp) notes.push("Clock period is below the iteration bound: not achievable as drawn.");   // T∞ is per iteration (L samples), so it bounds T_clk
     else if (ib.value && cp > ib.value) notes.push(`Critical path ${cp} u.t. exceeds the iteration bound ${ib.value} u.t.: retiming/pipelining can shorten the clock.`);
     if (!ib.value && cp) notes.push("Non-recursive graph: pipelining (feed-forward cutsets) can reduce the critical path to one operation.");
     return { kind, values, details: { critical_path_nodes: path, critical_loop: ib.loop, loops_found: ib.loops, inputs }, notes };

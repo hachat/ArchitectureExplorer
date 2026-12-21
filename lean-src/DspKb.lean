@@ -29,5 +29,6 @@ import DspKb.IIR
 import DspKb.Retiming
 import DspKb.Folding
 import DspKb.Lifetime
+import DspKb.Dependence
 import DspKb.PPA
 import DspKb.CatalogCheck

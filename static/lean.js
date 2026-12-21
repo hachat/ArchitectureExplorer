@@ -475,8 +475,15 @@
       "the critical path or the minimum time required for processing a new sample is limited by 1 multiply and 2 add times … the sample period
       (T<sub>sample</sub>) is given by T<sub>sample</sub> ≥ T<sub>M</sub> + 2T<sub>A</sub> (3.2). Therefore, the sampling frequency (f<sub>sample</sub>)
       (also referred to as the throughput or the iteration rate) is given by f<sub>sample</sub> ≤ 1/(T<sub>M</sub> + 2T<sub>A</sub>) (3.3)."
-      The critical path itself is defined on <a href="#page/49">p. 32</a>: "the longest path between any two storage elements (or delay elements).
+      The critical path itself is defined on <a href="#page/48">p. 31</a>–<a href="#page/49">32</a>: "The critical path of a combinational logic circuit
+      is defined as the longest path between inputs and outputs, where the length of a path is proportional to its computation time. DSP systems generally
+      are implemented using sequential circuits, where the critical path is defined as the longest path between any two storage elements (or delay elements).
       The critical path computation time determines the minimum feasible clock period."</p>
+      <p>So a path has two kinds of ends: it starts at an input x(n) or at the output of a delay, and it ends at an output y(n) or at the input of a delay
+      (the input and output ports stand for the registers outside the filter). In Lean every delay-free path counts (<code>DelayFreePath</code>), and I/O
+      ports take 0 u.t., so adding them never changes the value; <code>CriticalPath.extend_zero</code> proves that a zero-time port can be added at either
+      end. The analyzer and the red path in the graph views always show the <i>whole</i> path, from x(n) or a register to y(n) or a register
+      (<code>fig31_criticalPath_io</code>: in Fig. 3.1 that is x(n) → × b(0) → the whole adder chain → y(n)).</p>
       <p class="muted">All times are natural numbers of time units (u.t.). An architecture that produces L outputs per clock of period T<sub>clk</sub>
       has T<sub>sample</sub> = T<sub>clk</sub>/L (eq. 3.7, <a href="#page/88">p. 71</a>). To avoid rationals, "T<sub>clk</sub>/L ≤ T<sub>s</sub>" is written
       T<sub>clk</sub> ≤ L·T<sub>s</sub>.</p>
@@ -521,7 +528,7 @@
       <tr><td><a href="#lean/c-m_delays">Shared registers</a></td><td>Registers when the delays leaving one node share a shift register: Σ over nodes of max w(e) on its outgoing edges, Fig. 4.11 (<a href="#page/123">p. 107</a>).</td>
         <td>Can change, because the fan-out nodes change. In G and in Gᵀ it always lies between the largest single branch delay and the total delay count.
         Example: x → a (z⁻¹), x → b (z⁻²), a, b → y needs 2 shared registers; its transpose needs 3.</td><td>Proved: <code>fanoutRegisters_transpose_bounds</code>, <code>fanoutRegisters_change</code></td></tr>
-      <tr><td><a href="#lean/c-m_cp">Critical path</a></td><td>"The longest path between any two storage elements (or delay elements)"; it sets the minimum clock period (<a href="#page/49">p. 32</a>). Path length = sum of the operation times on it.</td>
+      <tr><td><a href="#lean/c-m_cp">Critical path</a></td><td>"The longest path between inputs and outputs" (combinational) or "between any two storage elements (or delay elements)" (sequential); it sets the minimum clock period (<a href="#page/48">p. 31</a>–<a href="#page/49">32</a>). Path length = sum of the operation times on it.</td>
         <td>Can change. Upper bound: CP(Gᵀ) ≤ CP(G) + T<sub>A</sub>·A(Gᵀ) + T<sub>M</sub>, with A = adder count. FIR: drops from T<sub>M</sub> + (M − 1)T<sub>A</sub> to T<sub>M</sub> + T<sub>A</sub>, so by exactly (M − 2)T<sub>A</sub> (worked example below).</td>
         <td>Bound: argument below, checked on 600 random SFGs. FIR values: book eq. (3.2) <a href="#page/81">p. 64</a> and <a href="#page/86">p. 69</a>; analyzer test. Not yet in Lean.</td></tr>
       <tr><td><a href="#lean/c-m_tinf">Iteration bound T∞</a></td><td>T∞ = max over loops l of t<sub>l</sub>/w<sub>l</sub> (loop computation time over loop delays), eq. (2.1) (<a href="#page/64">p. 47</a>). 0 when there are no loops.</td>
@@ -535,7 +542,7 @@
 
       <h4>Worked example: FIR critical path, direct vs. transposed</h4>
       <p><b>Direct form</b> (Fig. 1.22a; Fig. 3.1). Each tap multiplier feeds an adder chain a<sub>0</sub> → a<sub>1</sub> → … → a<sub>M−1</sub> with no delays
-      in it. The longest delay-free path starts at the first multiplier b(0) and runs down the whole adder chain: one multiplication, then M − 1 additions in series.
+      in it. The longest delay-free path starts at the input x(n), goes through the first multiplier b(0) and runs down the whole adder chain to y(n): one multiplication, then M − 1 additions in series.
       CP<sub>direct</sub> = T<sub>M</sub> + (M − 1)T<sub>A</sub>. For M = 3 this is T<sub>M</sub> + 2T<sub>A</sub>, the book's eq. (3.2) on
       <a href="#page/81">p. 64</a> ("limited by 1 multiply and 2 add times").</p>
       <p><b>Transposed (data-broadcast) form</b> (Fig. 1.22b; Fig. 3.7). The input is broadcast to all multipliers and every adder is followed by a delay
@@ -702,6 +709,31 @@
       (<code>linear_transpose</code>). For a nonlinear DFG this fails: x → [square] → [×2] → y computes 2x², its reversal computes (2x)² = 4x²
       (<code>transpose_not_preserved_nonlinear</code>; the DFG is proved nonlinear by <code>squareThenDouble_not_linear</code>). Not covered: MIMO
       transposition with symmetric transfer matrices (Ch. 9, p. 35).</p>`,
+    dependence: `<div class="mathbox">node I ↦ processor p<sup>T</sup>I, time s<sup>T</sup>I &nbsp;·&nbsp; feasible ⇔ p<sup>T</sup>d = 0 (7.2), s<sup>T</sup>d ≠ 0 (7.3) &nbsp;·&nbsp;
+        edge e ↦ p<sup>T</sup>e processors, s<sup>T</sup>e delays &nbsp;·&nbsp; HUE = 1/|s<sup>T</sup>d|</div>
+      <p><b>Book.</b> "A dependence graph (DG) is a directed graph that shows the dependence of the computations in an algorithm. The nodes in a DG represent
+      computations and the edges represent precedence constraints among nodes … no node in a DG is ever reused on a single computation basis" (§1.4.4, p. 39 [56]).
+      A DFG covers one iteration and repeats it, with delays between iterations; a DG covers all iterations and has no delays. Systolic arrays are derived from
+      regular DGs by linear mapping (Ch. 7, p. 190–192 [205–207]).</p>
+      <p><b>Dependence graphs</b> (<code>DG.DepGraph</code>): precedence edges between computations. A schedule S with S<sub>Y</sub> ≥ S<sub>X</sub> + T<sub>X</sub> on every edge (7.16,
+      <code>Respects</code>) and positive times proves the DG has no cycle (<code>acyclic_of_schedule</code>, via <code>path_lt</code>).
+      <b>The DG of a DFG</b> (<code>ofGDFG</code>, any <code>GDFG</code>): node (v, n) is iteration n of v; the edge u → v with w delays becomes (u, n) → (v, n + w), so the delay turns into
+      an iteration offset (<code>ofGDFG_reads</code>). A periodic schedule T·n + t(v) respects it iff t(u) + T<sub>u</sub> ≤ t(v) + T·w on every DFG edge (<code>ofGDFG_periodic_iff</code>),
+      the condition behind the iteration bound (§2.3) and retiming (Ch. 4).</p>
+      <p><b>Regular DG of the FIR filter</b> (Fig. 7.2, p. 191 [206]): node (i, j) adds w<sub>j</sub>·x(i) into y(i + j); fundamental edges weight [1 0]ᵀ, input [0 1]ᵀ, result [1 −1]ᵀ
+      (<code>firDG</code>, <code>firFund</code>). <code>firDG_correct</code>: following the result edges from j = N − 1 down to j = 0 (<code>firAccIdx_step</code>) gives exactly
+      <code>firSpec</code>, y(n) = Σ w<sub>j</sub>x(n − j), for every number of taps.</p>
+      <p><b>Linear mapping</b> (<code>Mapping</code> d, p, s, p. 191–192): <code>injective</code>: a feasible mapping never runs two nodes on one processor at the same time (2×2 determinant
+      [p; s] ≠ 0 follows from p<sup>T</sup>d = 0, s<sup>T</sup>d ≠ 0, p ≠ 0); <code>edge_uniform</code>: every DG edge maps to the same link (p<sup>T</sup>e, s<sup>T</sup>e) at every node, which is what makes the
+      array systolic; <code>proc_along</code>, <code>time_along</code>: nodes I + k·d share a processor and are k·s<sup>T</sup>d apart, so HUE = 1/|s<sup>T</sup>d|; <code>respects</code>: s<sup>T</sup>e ≥ T on every
+      fundamental edge makes the schedule respect the DG.</p>
+      <p><b>FIR systolic designs</b> (§7.3, p. 192–201 [207–216]), by <code>decide</code>: B1, B2, F, R1, R2, dual R2, W1, W2, dual W2 and Example 7.4.1 are feasible and causal and use the FIR edges
+      (reversed where the book reverses them, p. 198) (<code>designs_feasible</code>); edge-mapping Tables 7.1–7.8 (<code>table71</code> … <code>table78</code>); HUE 1 except R1, W1 (1/2) and
+      Example 7.4.1 (1/8) (<code>designs_hue</code>); broadcast inputs in B1/B2 and fan-in results in F (<code>broadcast_fanin</code>).
+      <b>Scheduling inequalities</b> (§7.4, p. 202–205 [217–220]): sᵀe + γ<sub>Y</sub> − γ<sub>X</sub> ≥ T<sub>X</sub> per RDG edge (7.20, <code>SchedOK</code>); Example 7.4.1 with T<sub>mult</sub> = 5, T<sub>add</sub> = 2,
+      T<sub>com</sub> = 1: s = (9, 1) works (<code>ex741_sched</code>) and every linear schedule has s₂ ≥ 1, s₁ ≥ s₂ + 8 (<code>ex741_min</code>).</p>
+      <p>Not yet formalized: DGs with delays (§7.6), 2D arrays for matrix multiplication (§7.5), and the claim that the derived array computes the filter clock by clock (the DG proof above
+      plus <code>injective</code>/<code>edge_uniform</code> are its ingredients). Try it: Explorer › View › Panes › <a href="#explorer">Dependence graph</a>.</p>`,
   };
 
   async function open(id) {
@@ -725,6 +757,7 @@
 
     const facts = { algrep: ["algorithm", "conv"], firdfg: ["fig124a", "dfg"], dfgprec: ["dfg", "datadriven", "prec", "intra", "inter"], classes: ["c_lsr", "c_lmr", "c_nsr", "c_nmr", "decim", "sq", "sqdec"], primitives: ["delay", "mult", "adder", "lti"], conv: ["conv", "sfg"], fir: ["fir", "direct", "transposed"],
       form: [n.onto, "transpose"], sfg: ["sfg", "transpose"], transposethm: ["transpose", "pathsum", "lin_dfg", "sqdbl"], commute: ["transpose", "cascade", "conv", "sfg"], tmetrics: ["transpose", "m_ops", "m_delays", "m_cp", "m_tinf", "m_bw", "m_par"], timing: ["m_cp", "m_rate", "m_effcp", "fig31", "fig32", "pipeline", "parallel"], cutset: ["cutset", "ffcutset", "pipeline", "fig34", "fig33"], finegrain: ["t_m", "t_a", "finegrain", "fig38", "nodesplit"], parallel: ["parallel", "s2p", "fig310", "m_par", "blockdelay"], block: ["tiby", "finmem", "polyphase", "lookahead", "unfold", "gdfg", "duality"], power: ["m_power", "m_tpd", "c_charge", "c_total", "vscale", "powerred"], lowpower: ["lowpower", "c_charge", "c_total", "vscale", "powerred", "c_reg", "m_power"], iobound: ["iobound"], converters: ["s2p", "toggle"], fastfir: ["fastfir", "ffa_valid", "m_area", "parallel", "lowpower"], rules: ["rewrite_rule", "fastfir", "transpose", "lti"], iir: ["iir", "loop", "causal_sfg", "transpose", "pipeline", "m_tinf", "lookahead", "unfold"], retiming: ["retime", "loop", "m_tinf", "pipeline", "cutset", "m_cp", "iir"], folding: ["fold", "folding_set", "lifetime", "retime", "unfold", "dfg"], lifetime: ["lifetime", "linear_lifetime_chart", "circular_lifetime_chart", "fold", "folding_set"], ppa: ["ppa", "intrinsics", "pareto", "m_power", "m_area", "vscale"], runs: ["pareto", "ppa", "rewrite_rule", "transpose", "pipeline", "unfold", "retime"] }[n.type] || [];
+    if (n.type === "dependence" && !facts.length) facts.push("dg", "regular_dg", "systolic", "hue", "sched_ineq", "dfg", "fold");
     const hasSfg = n.type === "form" || n.type === "fir";
     const hasFig = n.type === "fastfir", hasRules = n.type === "rules", hasIir = n.type === "iir", hasPpa = n.type === "ppa", hasRuns = n.type === "runs";
     const tabs = [...(hasSfg ? [["sfg", "Interactive SFG"]] : []), ...(hasFig ? [["cfg", "Configure taps & parallelism"], ["fig", "Fig. 3.18 graphs"]] : []), ...(hasRules ? [["rs", "Rule set"]] : []), ...(hasIir ? [["iv", "Transformation validity on IIR"]] : []), ...(hasPpa ? [["px", "Pareto explorer"]] : []), ...(hasRuns ? [["rv", "Run viewer"]] : []), ["math", "Definition & proofs"], ["lean", "Lean 4 source"]];
@@ -766,10 +799,23 @@
         ...R(N).map((k) => ({ from: "t" + k, to: "a" + k, delay: 0, gain: "h" + k, multiplier: true })),
         ...R(N - 1).map((i) => ({ from: "a" + i, to: "a" + (i + 1), delay: 0, gain: 1 })), { from: "a" + (N - 1), to: "y", delay: 0, gain: 1 }] };
   }
-  /** Value of a branch gain ("h3", "(h0 + h1)", "−h2", "-1", 2) for the coefficients h. */
+  /** Order-P IIR filter as an SFG, direct form II (Parhi eq. 1.6 with feedback a_k, §1.2.3): w(n) = x(n) + Σ a_k·w(n−k),
+   *  y(n) = Σ b_k·w(n−k). Nodes: w (loop adder), d_k = w(n−k) (delay line), s_k feedback accumulators, v_k feed-forward
+   *  accumulators. Every loop w → d_1 → … → s_1 → w holds a delay, so the IIR semantics SFG.iirSig applies (iirSig_isSol). */
+  function iirGraphJS(P) {
+    const R = (k) => Array.from({ length: k }, (_, i) => i + 1), e = (from, to, delay, gain, m) => ({ from, to, delay, gain, ...(m ? { multiplier: true } : {}) });
+    return { kind: "sfg", name: `order-${P} IIR, direct form II`,
+      nodes: [{ id: "x", op: "input" }, { id: "w" }, ...R(P).map((k) => ({ id: "d" + k })), ...R(P).map((k) => ({ id: "s" + k })), { id: "v0" }, ...R(P).map((k) => ({ id: "v" + k })), { id: "y", op: "output" }],
+      edges: [e("x", "w", 0, 1), e("s1", "w", 0, 1), e("w", "d1", 1, 1), ...R(P - 1).map((k) => e("d" + k, "d" + (k + 1), 1, 1)),
+        ...R(P).map((k) => e("d" + k, "s" + k, 0, "a" + k, true)), ...R(P - 1).map((k) => e("s" + (k + 1), "s" + k, 0, 1)),
+        e("w", "v0", 0, "b0", true), ...R(P).map((k) => e("d" + k, "v" + k, 0, "b" + k, true)), ...R(P).map((k) => e("v" + k, "v" + (k - 1), 0, 1)), e("v0", "y", 0, 1)] };
+  }
+  /** Value of a branch gain ("h3", "(h0 + h1)", "−h2", "-1", 2, IIR "a1", "b0") for the coefficients h
+   *  (an FIR tap array, or {a, b} for an IIR filter). */
   function gainValue(g, h) {
     if (typeof g === "number") return g;
-    const t = String(g).replace(/−/g, "-").replace(/·/g, "*").replace(/h(\d+)/g, (_, i) => `(${+h[+i] || 0})`);
+    const t = String(g).replace(/−/g, "-").replace(/·/g, "*").replace(/h(\d+)/g, (_, i) => `(${+h[+i] || 0})`)
+      .replace(/\b([ab])(\d+)\b/g, (_, c, i) => `(${+((h[c] || [])[+i]) || 0})`);
     if (!/^[-+*/(). 0-9e]*$/.test(t)) return NaN;
     try { return Function(`"use strict";return (${t});`)(); } catch (e) { return NaN; }
   }
@@ -870,12 +916,13 @@
   }
 
   function initTransformLab(host, init, wire) {
-    const st = { h: init.h, form: init.form, custom: null, steps: [], tool: "design", cut: new Set(), split: new Set(), m1: 0.5, gpos: "before", FN: 2, fpip: true, fsets: null, cmp: null, k: 1, r: {}, J: 2, L: 2, F: "2",
+    // design problem (ribbon's ▾ menu, right): "fir" (default) or "iir"; each problem keeps its own recipe tree while you switch
+    const st = { problem: "fir", iir: { b: [1, 2, 1], a: [0, 0.5, -0.25] }, saved: {}, h: init.h, form: init.form, custom: null, steps: [], tool: "design", cut: new Set(), split: new Set(), m1: 0.5, gpos: "before", FN: 2, fpip: true, fsets: null, cmp: null, k: 1, r: {}, J: 2, L: 2, F: "2",
       results: null, nb: null, view: -1, live: null, inp: "impulse", clk: 0, vals: true, playing: null, gaText: null, gaRes: null,
       gv: { mode: "sfg", lay: "grid", cp: true }, lt: { circ: false, per: true }, rtab: "transform", mcache: new Map() };
     // dockable panes: left / right column or the bottom row; drag a title bar or use its dock buttons; kept in localStorage
-    const PANES = { tool: "Tool", metrics: "Graph metrics", tech: "Technology & spec", editor: "JSON editor", sim: "Simulation", life: "Lifetime chart", recipe: "Recipe" };
-    const DEF_LAYOUT = { left: [["editor"]], right: [["tool"], ["metrics", "tech"]], bottom: [["sim", "life"], ["recipe"]], hidden: [], collapsed: [], act: {} };
+    const PANES = { tool: "Tool", metrics: "Graph metrics", tech: "Technology & spec", editor: "JSON editor", sim: "Simulation", life: "Lifetime chart", recipe: "Recipe", dg: "Dependence graph" };
+    const DEF_LAYOUT = { left: [["editor"]], right: [["tool"], ["metrics", "tech"]], bottom: [["sim", "life"], ["recipe", "dg"]], hidden: [], collapsed: [], act: {} };
     const ZONES = ["left", "right", "bottom"];
     // each zone is a list of stacks; a stack with several panes shows them as tabs (drop a pane on another pane's title bar to stack it)
     st.layout = (() => { try { const l = JSON.parse(localStorage.getItem("xl-layout-v1"));
@@ -890,11 +937,17 @@
     const activate = (id) => { const k = stackOf(id); if (k) k.forEach((x) => { st.layout.act[x] = x === id; }); };
     const activeOf = (k) => { const v = k.filter(visible); return v.find((x) => st.layout.act[x]) || v[0]; };
     const showPane = (id) => { st.layout.hidden = st.layout.hidden.filter((x) => x !== id); st.layout.collapsed = st.layout.collapsed.filter((x) => x !== id); activate(id); saveLayout(); };
-    // move a pane: into a zone as its own stack (before the stack holding `before`), or onto another pane's stack as a tab (`join`)
-    const movePane = (id, zone, before, join) => {
-      for (const z of ZONES) st.layout[z] = st.layout[z].map((k) => k.filter((x) => x !== id)).filter((k) => k.length);
-      if (join && stackOf(join)) stackOf(join).push(id);
-      else { const a = st.layout[zone], i = before ? a.indexOf(stackOf(before)) : -1; if (i >= 0) a.splice(i, 0, [id]); else a.push([id]); }
+    const zoneOf = (k) => ZONES.find((z) => st.layout[z].includes(k));
+    // move a pane. to = { join: paneId, tabBefore? }  → a tab in that pane's stack (before tab `tabBefore`, else last)
+    //              to = { near: paneId, after? }      → its own pane just before / after the stack holding `near`
+    //              to = { zone }                      → its own pane at the end of that zone
+    const movePane = (id, to) => {
+      const tgt = to.join ? stackOf(to.join) : to.near ? stackOf(to.near) : null;
+      if (tgt && tgt.length === 1 && tgt[0] === id) return showPane(id);   // dropped on itself
+      const zone = (tgt && zoneOf(tgt)) || to.zone;
+      for (const z of ZONES) { st.layout[z].forEach((k) => { const i = k.indexOf(id); if (i >= 0) k.splice(i, 1); }); st.layout[z] = st.layout[z].filter((k) => k.length); }
+      if (to.join && tgt) { let i = to.tabBefore && to.tabBefore !== id ? tgt.indexOf(to.tabBefore) : -1; if (i < 0) i = tgt.length; tgt.splice(i, 0, id); }
+      else { const a = st.layout[zone], i = tgt ? a.indexOf(tgt) : -1; if (i >= 0) a.splice(i + (to.after ? 1 : 0), 0, [id]); else a.push([id]); }
       showPane(id); };
     // technology parameters (shared by every design compared) and the target spec of the scenario; kept in localStorage
     const DEF_TECH = { tm: 2, ta: 1, ns: 1, W: 16, am: null, aa: null, ar: null, cm: null, cr: 1, v0: 5, vt: 0.6, vscale: true, tkind: "none", tval: 100 };
@@ -953,11 +1006,23 @@
     const clearValues = (n = st.tree) => { n.values = null; n.r = null; n.ok = true; n.kids.forEach((k) => clearValues(k)); };
     const goTo = (n) => { st.node = n; st.steps = pathOf(n).map((x) => x.step); reset(); return render(); };
     const newTree = () => { st.tree = mkNode(null, null); st.node = st.tree; st.steps = []; st.fold.clear(); };
+    // coefficients the simulation evaluates the symbolic gains with: FIR taps h_k, or IIR {b_k, a_k}
+    const coef = () => (st.problem === "iir" ? st.iir : st.h);
+    const PROBLEMS = { fir: ["FIR filter", "N-tap FIR filter y(n) = Σ h(k)·x(n − k), direct or transposed form (Parhi §1.2.3, Fig. 1.22)"],
+      iir: ["IIR filter", "Order-P recursive (IIR) filter, direct form II: w(n) = x(n) + Σ a(k)·w(n − k), y(n) = Σ b(k)·w(n − k) (Parhi §1.2.3, eq. 1.6; loops need retiming / look-ahead, Ch. 4 and 10)"] };
+    // switch the design problem; the recipe tree of the other problem is kept and comes back when you switch back
+    const setProblem = (p) => {
+      if (p === st.problem || !PROBLEMS[p]) return;
+      st.saved[st.problem] = { tree: st.tree, node: st.node, fold: st.fold, custom: st.custom, form: st.form };
+      st.problem = p; const s = st.saved[p];
+      if (s) { st.tree = s.tree; st.node = s.node; st.fold = s.fold; st.custom = s.custom; st.form = s.form; st.steps = pathOf(st.node).map((x) => x.step); }
+      else { st.custom = null; st.form = "direct"; st.fold = new Set(); newTree(); }
+      st.tool = "design"; st.mcache.clear(); popup(null); reset(); showPane("tool"); render(); };
     async function replay() {
       // the start design (direct / transposed FIR, or any graph from the analyzer); every step is re-applied and re-checked by the KB
-      let g = st.custom || firGraphJS(st.h.length);
+      let g = st.custom || (st.problem === "iir" ? iirGraphJS(st.iir.b.length - 1) : firGraphJS(st.h.length));
       const base = !st.custom && st.form === "transposed" ? [{ op: "transpose", params: {}, label: "transposed form (start)" }] : [];
-      const res = [{ graph: g, values: (await post("/api/graph/analyze", { graph: g, params: TP() })).values, label: st.custom ? `${st.custom.name || "your graph"} (start)` : "direct form (start)" }];
+      const res = [{ graph: g, values: (await post("/api/graph/analyze", { graph: g, params: TP() })).values, label: st.custom ? `${st.custom.name || "your graph"} (start)` : st.problem === "iir" ? "direct form II (start)" : "direct form (start)" }];
       for (const s of [...base, ...st.steps]) {
         const r = await post("/api/rules/global", { op: s.op, graph: g, params: s.op === "split" && s.share ? (s.params = { ...s.params, m1: s.share * st.tech.tm }) : s.params, t_mult: +st.tech.tm, t_add: +st.tech.ta });
         res.push({ step: s, r, graph: r.graph, values: r.graph ? (await post("/api/graph/analyze", { graph: r.graph, params: TP() })).values : r.after, ok: !!(r.valid && r.graph) });
@@ -1025,8 +1090,21 @@
       const why = T.why ? `<div class="xl-why"><b>Good for</b> ${esc(T.why)}</div>` : "";
       const head = why + `${T.what ? `<p class="small" style="margin-top:0">${esc(T.what)}</p>` : ""}${T.book ? `<p class="muted small">Book ${esc(T.book)} · Lean <code>${esc(T.lean)}</code></p>` : ""}`;
       const cta = (ready, label) => `<div class="row"><button id="xl-check"${ready ? "" : " disabled"}>${label}</button> <button id="xl-apply"${st.live && st.live.valid ? "" : " disabled"} title="Enabled once the KB has accepted it">Apply</button></div>${verdict()}`;
+      if (st.tool === "design" && st.problem === "iir" && !st.custom) {
+        const P = st.iir.b.length - 1, cin = (c, i) => `<label class="small"><i>${c}(${i})</i><br><input class="xl-ic" data-c="${c}" data-i="${i}" type="number" step="any" value="${st.iir[c][i]}" style="width:4.5em"></label>`;
+        return `<div class="xl-why"><b>Good for</b> Recursive filters: a sharp response from few coefficients (an order-2 IIR can replace a long FIR). The catch is the feedback loop: its delay sets the iteration bound T∞, a clock limit that pipelining cannot beat (only retiming within the loop, unfolding or look-ahead, Ch. 4 and 10).</div>
+        <div class="row">order P <input id="xl-P" type="number" min="1" max="8" value="${P}" style="width:4em">
+          <button data-form="direct" class="${st.form === "direct" ? "on" : ""}" title="Direct form II (canonical: P delays)">Direct form II</button><button data-form="transposed" class="${st.form === "transposed" ? "on" : ""}" title="Flow-graph reversal of direct form II; same response (SFG.transpose_iirResponse)">Transposed</button></div>
+        <p class="small" style="margin:4px 0">w(n) = x(n) + Σ<sub>k=1..P</sub> a(k)·w(n − k), &nbsp; y(n) = Σ<sub>k=0..P</sub> b(k)·w(n − k)<br>
+          <span class="muted">so H(z) = (b₀ + b₁z⁻¹ + … ) / (1 − a₁z⁻¹ − … ), the book's sign convention y(n) = a·y(n − 1) + x(n).</span></p>
+        <div class="row"><b>Feed-forward b</b></div><div class="row" style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px">${st.iir.b.map((_, i) => cin("b", i)).join("")}</div>
+        <div class="row"><b>Feedback a</b> <span class="muted small">(keep the poles inside the unit circle for a decaying response)</span></div>
+        <div class="row" style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px">${st.iir.a.slice(1).map((_, i) => cin("a", i + 1)).join("")}</div>
+        <p class="muted small">The structure keeps a(k), b(k) symbolic; the values are used by the simulation. Changing P or the form re-applies the whole recipe.
+          Parallel and Fast FIR do not apply to an IIR filter (<code>iir1_not_fir</code>); see <a href="#lean/iir">1.2 IIR</a> for which transformations are valid on loops.</p>`;
+      }
       if (st.tool === "design") return why + `
-        ${st.custom ? `<p class="small">Starting from <b>${esc(st.custom.name || "your graph")}</b> (loaded in the Analyzer). <button id="xl-fir">Back to an FIR</button></p>` : `
+        ${st.custom ? `<p class="small">Starting from <b>${esc(st.custom.name || "your graph")}</b> (loaded in the Analyzer). <button id="xl-fir">Back to ${st.problem === "iir" ? "the IIR filter" : "an FIR"}</button></p>` : `
         <div class="row">taps N <input id="xl-N" type="number" min="1" max="32" value="${N}" style="width:4em">
           <button data-form="direct" class="${st.form === "direct" ? "on" : ""}">Direct</button><button data-form="transposed" class="${st.form === "transposed" ? "on" : ""}">Transposed</button></div>`}
         <div class="row"><b>Coefficients</b> <span class="muted small">(used by the simulation; the structure keeps h₀…h₍N₋₁₎ symbolic)</span></div>
@@ -1089,7 +1167,7 @@
     function cmpHtml() {
       const C = st.cmp; if (!C) return `<p class="muted small">Comparing plain parallel and fast FIR on this design…</p>`;
       const row = (lab, r, on) => r && r.valid && r.after ? `<tr${on ? ' style="background:#eef5ff"' : ""}><td>${lab}</td>${["multipliers", "adders", "delays", "critical_path", "sample_period"].map((k) => `<td>${fmt(r.after[k])}</td>`).join("")}</tr>`
-        : `<tr${on ? ' style="background:#eef5ff"' : ""}><td>${lab}</td><td colspan="5" class="muted small">${esc((r && ((r.checks || []).filter((c) => !c.ok).map((c) => (c.id === "fir_direct" ? "Needs the direct-form FIR: go to ⌂ Start (or the direct-form design) first." : WHY[c.id] || c.detail || c.id)).join(" ") || r.error)) || "n/a")}</td></tr>`;
+        : `<tr${on ? ' style="background:#eef5ff"' : ""}><td>${lab}</td><td colspan="5" class="muted small">${esc((r && ((r.checks || []).filter((c) => !c.ok).map((c) => (c.id === "fir_direct" ? (st.problem === "iir" && !st.custom ? "Not for an IIR filter: block FIR and the FFA realize FIR filters only (Lean iir1_not_fir). Use Unfold for J samples per clock." : "Needs the direct-form FIR: go to ⌂ Start (or the direct-form design) first.") : WHY[c.id] || c.detail || c.id)).join(" ") || r.error)) || "n/a")}</td></tr>`;
       const b = C.plain && C.plain.before;
       return `<table class="mtab small" style="margin:6px 0"><tr><th>L = ${C.p}</th><th>M</th><th>A</th><th>R</th><th>CP</th><th>T_clk/L</th></tr>
         ${b ? `<tr class="muted"><td>now</td>${["multipliers", "adders", "delays", "critical_path", "sample_period"].map((k) => `<td>${fmt(b[k])}</td>`).join("")}</tr>` : ""}
@@ -1198,10 +1276,10 @@
       let simHtml = "", sim = null, L = 1;
       try {
         const rx = (n) => (n >= 0 && n < 512 ? RND[n] : 0);
-        const a = simAny(g, st.h, rx, 64), b0 = simulateSFG(g0, st.h, rx, 64 * a.L);
+        const a = simAny(g, coef(), rx, 64), b0 = simulateSFG(g0, coef(), rx, 64 * a.L);
         let lat = null; for (let d = 0; d < 40 && lat === null; d++) if (a.y.slice(0, 100).every((v, n) => Math.abs(v - (n - d >= 0 ? b0.y[n - d] : 0)) < 1e-9)) lat = d;
-        sim = simAny(g, st.h, xin(), 64); L = sim.L;
-        const r0 = simulateSFG(g0, st.h, xin(), 64 * L).y, yref = sim.y.map((_, n) => (lat !== null && n - lat >= 0 ? r0[n - lat] : 0));
+        sim = simAny(g, coef(), xin(), 64); L = sim.L;
+        const r0 = simulateSFG(g0, coef(), xin(), 64 * L).y, yref = sim.y.map((_, n) => (lat !== null && n - lat >= 0 ? r0[n - lat] : 0));
         simHtml = `<p class="small">${lat !== null ? "✓" : "✗"} <b>Simulated</b> with your coefficients: ${lat !== null ? `same output as the start design${lat ? `, ${lat} sample${lat > 1 ? "s" : ""} later (latency)` : ""}` : "output differs from the start design"}
           (100 samples of a random input).${L > 1 ? ` One clock handles ${L} samples.` : ""}${sim.folded ? ` The folded hardware was run clock by clock: ${g.N} clocks per sample, units shared as in the folding sets.` : ""}</p>${plotHtml(sim.y, yref, L)}`;
       } catch (e) { simHtml = `<p class="bad">Simulation: ${esc(e.message)}</p>`; }
@@ -1231,7 +1309,9 @@
         + grp("Panes", Object.entries(PANES).map(([id, n]) => rb(`data-ptoggle="${id}"`, visible(id), "▣", n, `Show or close the ${n} pane`)).join("")
             + rb('id="xl-resetlay"', false, "⟲", "Reset", "Default pane layout"));
       const ribbon = `<div class="xl-rtabs">${[["transform", "Transform"], ["view", "View"], ...(init.src ? [["lean", "Lean 4 source"]] : [])].map(([k, l]) => `<button data-rtab="${k}" class="${st.rtab === k ? "on" : ""}">${l}</button>`).join("")}
-          ${st.rtab === "lean" ? "" : `<span class="muted small">Panes: drag a pane by its tab to the left, right or bottom, or onto another pane to stack them as tabs; ▾ collapses, ✕ closes (View › Panes reopens).</span>`}</div>
+          ${st.rtab === "lean" ? "" : `<span class="muted small">Panes: drag a pane by its tab to the left, right or bottom; drop it on the middle of another pane (or use ⧉) to make them tabs of one pane; ▾ collapses, ✕ closes (View › Panes reopens).</span>`}
+          <span class="xl-prob"><button id="xl-prob" title="Design problem: ${esc(PROBLEMS[st.problem][1])}. Click to choose another predefined problem.">${esc(PROBLEMS[st.problem][0])} <span class="caret">▾</span></button>
+            <span id="xl-probmenu" class="xl-probmenu" hidden>${Object.entries(PROBLEMS).map(([k, [l, d]]) => `<button data-problem="${k}" class="${k === st.problem ? "on" : ""}" title="${esc(d)}"><b>${esc(l)}</b>${k === "fir" ? ' <span class="muted">(default)</span>' : ""}<br><span class="muted small">${esc(d)}</span></button>`).join("")}</span></span></div>
         ${st.rtab === "lean" ? "" : `<div class="xl-ribbon">${st.rtab === "view" ? viewTab : transformTab}</div>`}`;
       // ---- panes
       const T = TOOLS[st.tool];
@@ -1255,7 +1335,7 @@
           ${res.map((x, i) => `<tr${x === shown ? ' style="background:#eef5ff"' : ""}>
             <td>${i}</td><td>${x.step ? esc(opLabel(x.step)) : esc(x.label)}${x.step && !x.ok ? `<div class="bad small">${esc(x.r.error || (x.r.checks || []).filter((c) => !c.ok).map((c) => c.detail).join("; ") || "invalid")}</div>` : ""}<div class="muted small">${esc((x.r && x.r.relation) || "")}</div></td>
             <td class="small">${x.r ? (x.r.checks || []).map((c) => `<span title="${esc(c.detail)}">${c.ok ? "✓" : "✗"} ${esc(c.id)}</span>`).join("<br>") : ""}</td>
-            <td><div class="fact"><code>${x.r ? (x.r.lean || []).map(esc).join(", ") : st.custom ? "" : "DSP.firDirectSFG_correct"}</code></div></td>
+            <td><div class="fact"><code>${x.r ? (x.r.lean || []).map(esc).join(", ") : st.custom ? "" : st.problem === "iir" ? "DSP.SFG.iirSig_isSol" : "DSP.firDirectSFG_correct"}</code></div></td>
             ${vals(x.values)}<td>${x.graph ? `<a href="#" data-view="${i}">show</a>` : ""}</td></tr>
             ${i > 0 && x.values ? `<tr class="muted small"><td></td><td colspan="3" style="text-align:right">change</td>${delta(res[i - 1].values, x.values)}<td></td></tr>` : ""}`).join("")}
         </table></details>
@@ -1279,11 +1359,17 @@
             <div class="lt-host" style="overflow:auto;max-height:520px">${st.lt.circ ? lifetimeCircularSVG(ltVars, lfg.N) : lifetimeLinearSVG(ltVars, lfg.N, st.lt.per)}</div>
             <p class="muted small">○ produced (not stored in that cycle) · ● last use (stored through it) · a value is live from the cycle after it is produced up to its last use (p. 158 [174]).
               ${st.lt.circ ? "Partition j collects cycles j, j + N, j + 2N, … of every lifetime (Fig. 6.9); the number in brackets is how many values are live there." : st.lt.per ? "Below each dashed line the next iteration starts; a + b = this iteration + later ones (Fig. 6.7(c))." : "One iteration only (Fig. 6.7(a)); tick “all iterations” to see the overlap that decides the register count."}</p>`; })();
-      const body = { tool: sidePane(), metrics: metricsPane(st.gaRes || st.mcache.get(g), res[0].values, st.gaRes ? "the edited JSON" : shownLabel), tech: techPane(), editor: editorPane(), sim: simPane, life: lifePane, recipe: recipePane };
+      // dependence graph pane (app/static/dg.js)
+      const dgCtx = { N: st.h.length, graph: () => g, post, tm: +st.tech.tm, ta: +st.tech.ta, render };
+      const body = { dg: window.DGPane ? DGPane.html(st, dgCtx) : "", tool: sidePane(), metrics: metricsPane(st.gaRes || st.mcache.get(g), res[0].values, st.gaRes ? "the edited JSON" : shownLabel), tech: techPane(), editor: editorPane(), sim: simPane, life: lifePane, recipe: recipePane };
       const title = { ...PANES, tool: `${T.ic} ${T.name}` };
       const stackHtml = (k) => { const vis = k.filter(visible), id = activeOf(k), c = st.layout.collapsed.includes(id);
-        return `<section class="wb-pane${c ? " collapsed" : ""}" data-pane="${id}"><header title="Drag a tab to dock it; drop a pane here to stack it as a tab">
-          <span class="wb-tabs">${vis.map((x) => `<span class="wb-tab${x === id ? " on" : ""}${vis.length > 1 ? "" : " solo"}" data-tabpane="${x}" draggable="true"><span class="grip">⠿</span>${esc(title[x])}</span>`).join("")}</span><span class="wb-acts">
+        const others = Object.keys(PANES).filter((x) => visible(x) && !k.includes(x));
+        const tabMenu = (others.length || vis.length > 1) ? `<select data-tabwith title="Show this pane as a tab of another pane, or take it out of its tab group">
+            <option value="" disabled selected hidden>⧉</option>${others.length ? `<optgroup label="Add as a tab to">${others.map((x) => `<option value="${x}">${esc(title[x])}</option>`).join("")}</optgroup>` : ""}
+            ${vis.length > 1 ? `<option value="-">Take “${esc(title[id])}” out of the tabs</option>` : ""}</select>` : "";
+        return `<section class="wb-pane${c ? " collapsed" : ""}${vis.length > 1 ? " stacked" : ""}" data-pane="${id}"><header draggable="true" title="Drag a tab onto another pane: its middle adds it as a tab, its top or bottom edge places it above or below">
+          <span class="wb-tabs">${vis.map((x) => `<span class="wb-tab${x === id ? " on" : ""}${vis.length > 1 ? "" : " solo"}" data-tabpane="${x}" draggable="true"><span class="grip">⠿</span>${esc(title[x])}</span>`).join("")}</span><span class="wb-acts">${tabMenu}
           <button data-dock="left" title="Dock left">◧</button><button data-dock="bottom" title="Dock at the bottom">⬓</button><button data-dock="right" title="Dock right">◨</button>
           <button data-col title="${c ? "Expand" : "Collapse"}">${c ? "▸" : "▾"}</button><button data-hide title="Close (reopen in View › Panes)">✕</button></span></header><div class="wb-pbody">${body[id]}</div></section>`; };
       const zone = (z) => { const ks = st.layout[z].filter((k) => k.some(visible)); return `<div class="wb-zone wb-${z}${ks.length ? "" : " empty"}" data-zone="${z}">${ks.map(stackHtml).join("")}</div>`; };
@@ -1312,29 +1398,52 @@
       host.querySelectorAll("[data-ptoggle]").forEach((b) => (b.onclick = async () => { const id = b.dataset.ptoggle;
         if (b.dataset.show || !visible(id)) showPane(id); else { st.layout.hidden.push(id); saveLayout(); }
         await render(); const p0 = q(`.wb-pane[data-pane="${id}"]`); if (p0 && b.dataset.show) { p0.scrollIntoView({ block: "nearest" }); const t0 = p0.querySelector("textarea"); if (t0) t0.focus(); } }));
-      // pane title bars: dock buttons, collapse, close, drag and drop onto a zone
-      const endDrag = () => { const wb = q(".wb"); if (wb) wb.classList.remove("dragging"); host.querySelectorAll(".over").forEach((z) => z.classList.remove("over")); };
+      // pane title bars: dock buttons, collapse, close, tab menu, drag and drop onto a pane (as a tab, above or below) or a zone
+      const clearMarks = () => host.querySelectorAll(".over, .drop-tab, .drop-before, .drop-after, .ins-before, .ins-after")
+        .forEach((x) => x.classList.remove("over", "drop-tab", "drop-before", "drop-after", "ins-before", "ins-after"));
+      const endDrag = () => { const wb = q(".wb"); if (wb) wb.classList.remove("dragging"); clearMarks(); st.dragId = null; };
+      // where a drop over pane p0 goes: a tab of its stack (title bar, or the middle of the pane) or its own pane before / after it
+      const dropSpot = (p0, e) => {
+        const tab = e.target.closest && e.target.closest(".wb-tab");
+        if (tab) { const r = tab.getBoundingClientRect(), right = e.clientX > r.left + r.width / 2;
+          const nx = right ? tab.nextElementSibling : tab;
+          return { kind: "tab", tab, right, to: { join: p0.dataset.pane, tabBefore: nx ? nx.dataset.tabpane : null } }; }
+        if (e.target.closest && e.target.closest("header")) return { kind: "tab", to: { join: p0.dataset.pane } };
+        const r = p0.getBoundingClientRect(), horiz = p0.parentElement.dataset.zone === "bottom";
+        const f = horiz ? (e.clientX - r.left) / r.width : (e.clientY - r.top) / r.height, edge = horiz ? 0.25 : Math.min(0.3, 60 / r.height);
+        if (f < edge) return { kind: "before", to: { near: p0.dataset.pane } };
+        if (f > 1 - edge) return { kind: "after", to: { near: p0.dataset.pane, after: true } };
+        return { kind: "tab", to: { join: p0.dataset.pane } }; };
+      const startDrag = (e, tid) => { e.stopPropagation(); st.dragId = tid; e.dataTransfer.setData("text/plain", tid); e.dataTransfer.effectAllowed = "move";
+        setTimeout(() => { const wb = q(".wb"); if (wb) wb.classList.add("dragging"); }, 0); };
       host.querySelectorAll(".wb-pane").forEach((p0) => { const id = p0.dataset.pane;
-        p0.querySelectorAll("[data-dock]").forEach((b) => (b.onclick = () => { movePane(id, b.dataset.dock); render(); }));
+        p0.querySelectorAll("[data-dock]").forEach((b) => (b.onclick = () => { movePane(id, { zone: b.dataset.dock }); render(); }));
         p0.querySelector("[data-col]").onclick = () => { const c = st.layout.collapsed; st.layout.collapsed = c.includes(id) ? c.filter((x) => x !== id) : [...c, id]; saveLayout(); render(); };
         p0.querySelector("[data-hide]").onclick = () => { st.layout.hidden.push(id); saveLayout(); render(); };
+        const tw0 = p0.querySelector("[data-tabwith]");
+        if (tw0) { tw0.onmousedown = tw0.ondragstart = (e) => e.stopPropagation();
+          tw0.onchange = () => { const v = tw0.value; if (!v) return;
+            if (v === "-") movePane(id, { near: id, after: true }); else movePane(id, { join: v }); render(); }; }
         p0.querySelectorAll("[data-tabpane]").forEach((t) => { const tid = t.dataset.tabpane;
           t.onclick = () => { if (tid !== id) { activate(tid); saveLayout(); render(); } };
-          t.ondragstart = (e) => { e.stopPropagation(); e.dataTransfer.setData("text/plain", tid); e.dataTransfer.effectAllowed = "move"; setTimeout(() => { const wb = q(".wb"); if (wb) wb.classList.add("dragging"); }, 0); };
+          t.ondragstart = (e) => startDrag(e, tid);
           t.ondragend = endDrag; });
-        // dropping on a title bar stacks the dragged pane here as a tab
         const hd = p0.querySelector("header");
-        hd.ondragover = (e) => { e.preventDefault(); e.stopPropagation(); hd.classList.add("over"); };
-        hd.ondragleave = (e) => { if (!hd.contains(e.relatedTarget)) hd.classList.remove("over"); };
-        hd.ondrop = (e) => { e.preventDefault(); e.stopPropagation(); endDrag(); const did = e.dataTransfer.getData("text/plain"); if (!PANES[did] || did === id) return; movePane(did, null, null, id); render(); }; });
+        hd.ondragstart = (e) => startDrag(e, id); hd.ondragend = endDrag;
+        p0.ondragover = (e) => { e.preventDefault(); e.stopPropagation(); const sp = dropSpot(p0, e);
+          clearMarks(); p0.classList.add("drop-" + sp.kind); if (sp.tab) sp.tab.classList.add(sp.right ? "ins-after" : "ins-before"); };
+        p0.ondragleave = (e) => { if (!p0.contains(e.relatedTarget)) clearMarks(); };
+        p0.ondrop = (e) => { e.preventDefault(); e.stopPropagation(); const sp = dropSpot(p0, e); endDrag();
+          const did = e.dataTransfer.getData("text/plain"); if (!PANES[did]) return; movePane(did, sp.to); render(); }; });
       host.querySelectorAll(".wb-zone").forEach((z) => {
-        z.ondragover = (e) => { e.preventDefault(); z.classList.add("over"); };
+        z.ondragover = (e) => { e.preventDefault(); clearMarks(); z.classList.add("over"); };
         z.ondragleave = (e) => { if (!z.contains(e.relatedTarget)) z.classList.remove("over"); };
         z.ondrop = (e) => { e.preventDefault(); endDrag(); const id = e.dataTransfer.getData("text/plain"); if (!PANES[id]) return;
-          const horiz = z.dataset.zone === "bottom"; let before = null;
-          for (const p0 of z.querySelectorAll(".wb-pane")) { if (p0.dataset.pane === id) continue; const r0 = p0.getBoundingClientRect();
-            if (horiz ? e.clientY < r0.bottom && e.clientX < r0.left + r0.width / 2 : e.clientY < r0.top + r0.height / 2) { before = p0.dataset.pane; break; } }
-          movePane(id, z.dataset.zone, before); render(); }; });
+          const horiz = z.dataset.zone === "bottom"; let near = null;
+          for (const p0 of z.querySelectorAll(".wb-pane")) { const r0 = p0.getBoundingClientRect();
+            if (horiz ? e.clientY < r0.bottom && e.clientX < r0.left + r0.width / 2 : e.clientY < r0.top + r0.height / 2) { near = p0.dataset.pane; break; } }
+          movePane(id, near ? { near } : { zone: z.dataset.zone }); render(); }; });
+      if (window.DGPane) DGPane.wire(host, st, dgCtx);
       on("#xl-undo", "onclick", () => { if (st.node.parent) goTo(st.node.parent); });
       on("#xl-clear", "onclick", () => goTo(st.tree));
       host.querySelectorAll("[data-node]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); const n = findNode(+a.dataset.node); if (n) { st.clk = 0; goTo(n); } }));
@@ -1397,6 +1506,14 @@
       host.querySelectorAll(".xl-h").forEach((el) => (el.onchange = () => { st.h[+el.dataset.i] = +el.value || 0; render(); }));
       on("#xl-htxt", "onchange", (e) => { const v = e.target.value.split(/[\s,]+/).filter(Boolean).map(Number); st.h = st.h.map((_, i) => (Number.isFinite(v[i]) ? v[i] : 0)); render(); });
       on("#xl-fir", "onclick", () => { st.custom = null; newTree(); reset(); render(); });
+      on("#xl-P", "onchange", (e) => { const P = Math.max(1, Math.min(8, +e.target.value || 1)), I = st.iir;
+        const b = I.b.slice(0, P + 1), a = I.a.slice(0, P + 1); while (b.length < P + 1) b.push(1); while (a.length < P + 1) a.push(0);
+        st.iir = { b, a }; clearValues(); reset(); render(); });
+      host.querySelectorAll(".xl-ic").forEach((el) => (el.onchange = () => { st.iir[el.dataset.c][+el.dataset.i] = +el.value || 0; render(); }));
+      // design-problem menu (▾ at the right of the ribbon tabs)
+      on("#xl-prob", "onclick", (e) => { e.stopPropagation(); const m = q("#xl-probmenu"); m.hidden = !m.hidden;
+        if (!m.hidden) setTimeout(() => document.addEventListener("click", function off() { m.hidden = true; document.removeEventListener("click", off); }), 0); });
+      host.querySelectorAll("[data-problem]").forEach((b) => (b.onclick = () => setProblem(b.dataset.problem)));
       on("#xl-json", "oninput", (e) => { st.gaText = e.target.value; });
       on("#xl-revert", "onclick", () => { st.gaText = null; st.gaRes = null; render(); });
       const parsed = () => { try { return JSON.parse(q("#xl-json").value); } catch (err) { st.gaRes = { error: "JSON: " + err.message }; return null; } };
@@ -1799,7 +1916,7 @@
           if (r !== undefined) mk("text", vert ? { x: cx + (block ? 20 : 8), y: cy + (block ? 22 : 20), class: "val", "text-anchor": "start" }
             : { x: cx, y: cy + (block ? 26 : 20), class: "val", "text-anchor": "middle" }, L).textContent = `[${fmtV(r)}]`;
         }
-        const g = String(e.gain) === "1" && e.multiplier !== true ? "" : String(e.gain).replace(/^\((.*)\)$/, "$1").replace(/h(\d+)/g, (_, k) => "h" + sub(k)).replace(/^-1$/, "−1");
+        const g = String(e.gain) === "1" && e.multiplier !== true ? "" : String(e.gain).replace(/^\((.*)\)$/, "$1").replace(/\b([hab])(\d+)\b/g, (_, c, k) => c + sub(k)).replace(/^-1$/, "−1");
         const dl = e.delay && !block ? (e.delay === 1 ? "z⁻¹" : `z⁻${e.delay}`) : "";
         const part = e.stage ? (e.stage === 1 ? "①" : "②") : "";
         const txt = (e.delay_first ? [dl, e.stage === 2 ? "" : g, part] : [e.stage === 2 ? "" : g, part, dl]).filter(Boolean).join(" ");
@@ -1877,6 +1994,26 @@
     return pos;
   }
 
+  /** Book-style grid for the direct-form-II IIR family (iirGraphJS and what retiming, pipelining, transposition and unfolding
+   *  make of it): the delay line d_k under the loop adder w, feedback accumulators s_k on its left, feed-forward
+   *  accumulators v_k on its right (mirrored when transposed); unfolded copies _j in bands below each other. */
+  function iirPositions(graph) {
+    const splits = graph.nodes.filter((n) => n.split_of);
+    const RE = /^(w|[dsv])(\d*)(?:_(\d+))?$/, IO = /^([xy])(?:_(\d+))?$/, DX = 110, ROW = 90, X0 = 100, Y0 = 60;
+    const inner = graph.nodes.filter((n) => n.op !== "input" && n.op !== "output" && !n.split_of);
+    if (!inner.length || !inner.some((n) => /^w(_\d+)?$/.test(n.id)) || !inner.every((n) => RE.test(n.id) && (RE.exec(n.id)[1] === "w") === !RE.exec(n.id)[2])) return null;
+    const io = graph.nodes.filter((n) => n.op === "input" || n.op === "output");
+    if (!io.every((n) => IO.test(n.id))) return null;
+    const P = Math.max(0, ...inner.map((n) => +RE.exec(n.id)[2] || 0)), BAND = (P + 1) * ROW + 70;
+    const transposed = io.some((n) => n.op === "input" && n.id[0] === "y");
+    const X = (c) => X0 + (transposed ? 4 - c : c) * DX, COL = { s: 1, w: 2, d: 2, v: 3 }, pos = {};
+    for (const n of inner) { const [, r, k, j] = RE.exec(n.id); pos[n.id] = [X(COL[r]), Y0 + (+j || 0) * BAND + (+k || 0) * ROW]; }
+    for (const n of io) { const [, r, j] = IO.exec(n.id); pos[n.id] = [X(r === "x" ? 0 : 4), Y0 + (+j || 0) * BAND]; }
+    for (let k = 0; k < 3; k++) for (const n of splits) { const [a, b] = n.split_of; if (pos[a] && pos[b]) pos[n.id] = [(pos[a][0] + pos[b][0]) / 2, (pos[a][1] + pos[b][1]) / 2]; }
+    if (splits.some((n) => !pos[n.id])) return null;
+    return pos;
+  }
+
   /** DFG as in the book: only operations (× and +) and I/O remain; a branch point or single-input node of the SFG
    *  (t_i, a_0, ...) is contracted into its edges, adding up their delays. */
   function contractDFG(d) {
@@ -1925,8 +2062,8 @@
     if (isDFG) st.mode = "dfg";
     if (isFolded && !o.ctl && st.mode === "sfg") st.mode = "block";
     const big = graph.nodes.length > 420;
-    const ffaLay = graph.nodes.some((n) => /^s\d+[ta]\d+$/.test(n.id)), firPos = ffaLay ? null : firPositions(graph);
-    const bookLay = ffaLay || !!firPos;  // fast-FIR structures and the FIR family have a book-style grid layout
+    const ffaLay = graph.nodes.some((n) => /^s\d+[ta]\d+$/.test(n.id)), firPos = ffaLay ? null : firPositions(graph) || iirPositions(graph);
+    const bookLay = ffaLay || !!firPos;  // fast-FIR structures, the FIR family and the direct-form-II IIR family have a book-style grid layout
     const btn = (cls, v, cur, lab, tip, dis) => `<button class="${cls}${v === cur ? " on" : ""}" data-v="${v}" title="${esc(tip)}"${dis ? " disabled" : ""}>${lab}</button>`;
     wrap.innerHTML = `<div class="sfg-wrap">${o.ctl ? "" : `<div class="sfg-toolbar">
         <span class="muted small">view</span>
@@ -1988,12 +2125,16 @@
       const indeg = {}; graph.edges.forEach((e) => { if (!e.delay) indeg[e.to] = (indeg[e.to] || 0) + 1; });
       const allIn = {}; graph.edges.forEach((e) => { allIn[e.to] = (allIn[e.to] || 0) + 1; });
       let tot = 0;
+      const ins = graph.nodes.filter((x) => x.op === "input"), outs = graph.nodes.filter((x) => x.op === "output");
       const parts = path.map((q) => { const m = /^×\((.+)→(.+?)\)(#\d+)?$/.exec(q);
         if (m) { const e = graph.edges.find((x) => x.from === m[1] && x.to === m[2]), t = e && e.time != null ? +e.time : (o.tp ? +o.tp.t_mult : 2); tot += t;
           return `× ${esc(String(e ? e.gain : "?"))}${e && e.stage ? " ①" : ""} <span class="muted">(${t})</span>`; }
         const m2 = /^×₂\((.+)→(.+?)\)$/.exec(q);
         if (m2) { const e = graph.edges.find((x) => x.from === m2[1] && x.to === m2[2]), t = e && e.time != null ? +e.time : 0; tot += t; return `× ② <span class="muted">(${t})</span>`; }
-        const k = allIn[q] || 0, ta = o.tp ? +o.tp.t_add : 1; if (k >= 2) { tot += (k - 1) * ta; return `${esc(q)} <span class="muted">(+${k > 2 ? `×${k - 1}` : ""}, ${(k - 1) * ta})</span>`; } return esc(q); });
+        const k = allIn[q] || 0, ta = o.tp ? +o.tp.t_add : 1, nd = graph.nodes.find((x) => x.id === q), op = nd && nd.op;
+        // I/O ports are path ends (p. 31-32), labelled by role; an output that sums k branches is also k − 1 adders
+        const nm = op === "input" ? (ins.length > 1 ? `input ${esc(q)}` : "x(n)") : op === "output" ? (outs.length > 1 ? `output ${esc(q)}` : "y(n)") : esc(q);
+        if (k >= 2) { tot += (k - 1) * ta; return `${nm} <span class="muted">(+${k > 2 ? `×${k - 1}` : ""}, ${(k - 1) * ta})</span>`; } return nm; });
       const p = document.createElement("p"); p.className = "small"; p.style.padding = "0 10px 6px";
       p.innerHTML = `<span style="color:#d0312d">critical path</span>: ${parts.join(" → ")} = <b>${tot} u.t.</b> <span class="muted">(times in brackets; a multiplier sits on its branch, so the red path starts at the branch's source node)</span>`;
       wrap.querySelector(".sfg-wrap").appendChild(p);
@@ -2669,7 +2810,7 @@ M ${o(c).mults}, A ${o(c).adds}, R ${o(c).regs}, L ${c.intrinsics.par}; cp ops/s
     svg.innerHTML = "";
     const ops = fg.ops, io = fg.io, unitOf = (v) => (ops[v] ? ops[v].unit : v);
     const sub = (k) => String(k).replace(/\d/g, (d) => "₀₁₂₃₄₅₆₇₈₉"[+d]);
-    const gl = (g) => String(g).replace(/^\((.*)\)$/, "$1").replace(/h(\d+)/g, (_, k) => "h" + sub(k));
+    const gl = (g) => String(g).replace(/^\((.*)\)$/, "$1").replace(/\b([hab])(\d+)\b/g, (_, c, k) => c + sub(k));
     // the chain at each source's output, as long as its longest folded edge
     const chain = {};
     for (const e of fg.folded_edges) { const s = unitOf(e.from); chain[s] = Math.max(chain[s] || 0, e.DF); }

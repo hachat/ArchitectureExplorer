@@ -11,6 +11,7 @@ import json
 from urllib.parse import parse_qs
 
 import api_contract
+import dependence as DGM
 import dse_demo
 import graphs as G
 import ppa as PPA
@@ -56,6 +57,14 @@ def route(method: str, path: str, query: dict, body):
     q = lambda k, d="": (query.get(k) or [d])[0]  # noqa: E731
     if path == "/api/graph/analyze":
         return analyze(body if isinstance(body, dict) else {})
+    if path == "/api/dg":
+        b = body if isinstance(body, dict) else {}
+        try:
+            return 200, DGM.dependence_graph(int(b.get("taps", 4)), int(b.get("samples", 6)), b.get("design") or None, b.get("d"),
+                                             b.get("p"), b.get("s"), b.get("graph"), int(b.get("iterations", 4)),
+                                             float(b.get("t_mult", 2)), float(b.get("t_add", 1)))
+        except (DGM.DGError, G.GraphError, KeyError, TypeError, ValueError) as e:
+            return 400, {"error": str(e)}
     if path == "/api/graph/transform":
         return transform(body if isinstance(body, dict) else {})
     if path == "/api/graph/definitions":

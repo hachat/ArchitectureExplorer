@@ -52,9 +52,11 @@ METRIC_DEFS: list[dict[str, Any]] = [
      "refs": [{"label": "§4.4.3 fan-out implementation with max(w) registers, Fig. 4.11", "pdf_page": 123}],
      "technique": "T025"},
     {"id": "critical_path", "defined_on": "DFG with node times, or SFG annotated with T_M, T_A", "name": "Critical path", "unit": "time units",
-     "definition": "Longest path between storage elements (delay-free path), with path length = computation time. "
-                   "It is the minimum feasible clock period. SFG: each multiplier branch costs T_M, each adder T_A.",
-     "refs": [{"label": "§1.4 definition of critical path", "pdf_page": 49}, {"label": "§3.2 critical path of FIR filters", "pdf_page": 81}],
+     "definition": "Longest delay-free path, with path length = computation time (p. 31-32): between inputs and "
+                   "outputs in combinational logic, between storage elements (delays) in a sequential circuit; a "
+                   "path starts at an input x(n) or a register output and ends at an output y(n) or a register "
+                   "input. It is the minimum feasible clock period. SFG: each multiplier branch costs T_M, each adder T_A.",
+     "refs": [{"label": "§1.4 definition of critical path (p. 31-32)", "pdf_page": 48}, {"label": "§3.2 critical path of FIR filters", "pdf_page": 81}],
      "technique": "T003"},
     {"id": "iteration_bound", "defined_on": "DFG (loops)", "name": "Iteration bound T∞", "unit": "time units",
      "definition": "T∞ = max over loops l of t_l / w_l (loop computation time over loop delays), eq. (2.1). The lower bound "
@@ -182,7 +184,15 @@ def to_dfg(graph: dict, t_mult: float = 2.0, t_add: float = 1.0) -> dict:
 
 
 def _critical_path(nodes: list[dict], edges: list[dict]) -> tuple[float, list[str]]:
-    """Longest delay-free path by computation time (sum of node times on the path)."""
+    """Longest delay-free path by computation time (sum of node times on the path), p. 31-32 [pdf 48-49].
+
+    The book: in combinational logic the critical path runs between inputs and outputs; in a sequential
+    circuit between storage elements. So a path starts at an input port or at a register output and ends at
+    an output port or at a register input; the I/O ports count as path ends (an input is fed from, and an
+    output feeds, the outside registers). Ports cost 0 u.t., so they never change the value, but the
+    reported path must include them: among the paths of maximal time we take the one with the most nodes,
+    which cannot be extended at either end, i.e. it runs from x(n) or a register to y(n) or a register.
+    """
     t = {n["id"]: float(n.get("time", 0) or 0) for n in nodes}
     succ = defaultdict(list)
     indeg = {n["id"]: 0 for n in nodes}
@@ -201,18 +211,21 @@ def _critical_path(nodes: list[dict], edges: list[dict]) -> tuple[float, list[st
     if len(order) != len(indeg):
         bad = [v for v, d in indeg.items() if d > 0]
         raise GraphError("delay-free loop through " + ", ".join(bad[:6]) + ": the graph is not computable")
-    best = {v: t[v] for v in order}
+    # key = (time, nodes): lexicographic, so ties in time prefer the longer (I/O-to-I/O) path
+    best = {v: (t[v], 1) for v in order}
     prev: dict[str, str | None] = {v: None for v in order}
     for v in order:
         for w in succ[v]:
-            if best[v] + t[w] > best[w]:
-                best[w], prev[w] = best[v] + t[w], v
-    end = max(best, key=lambda v: best[v]) if best else None
+            cand = (best[v][0] + t[w], best[v][1] + 1)
+            if cand > best[w]:
+                best[w], prev[w] = cand, v
+    end = max(order, key=lambda v: best[v]) if order else None
+    cp = best[end][0] if end is not None else 0.0
     path = []
     while end is not None:
         path.append(end)
         end = prev[end]
-    return (max(best.values()) if best else 0.0), path[::-1]
+    return cp, path[::-1]
 
 
 def _loops(nodes: list[dict], edges: list[dict], limit: int = 20000) -> tuple[list[list[int]], bool]:
@@ -309,8 +322,9 @@ def analyze(graph: dict, t_mult: float = 2.0, t_add: float = 1.0, unit_ns: float
     am = area_model(word_bits, area_mult, area_add, area_reg)
     values["area"] = am["A_M"] * mults + am["A_A"] * adds + am["A_R"] * delays
     notes = []
-    if ib["value"] and ib["value"] > t_sample:
-        notes.append("Sample period is below the iteration bound: not achievable as drawn; check the graph or the parameters.")
+    # the iteration bound is per iteration of the graph drawn (L samples when it is unfolded or parallel), so it bounds the clock
+    if ib["value"] and ib["value"] > t_clk:
+        notes.append("Clock period is below the iteration bound: not achievable as drawn; check the graph or the parameters.")
     elif ib["value"] and cp > ib["value"]:
         notes.append(f"Critical path {cp:g} u.t. exceeds the iteration bound {ib['value']:g} u.t.: retiming/pipelining can shorten the clock.")
     if not ib["value"] and cp:

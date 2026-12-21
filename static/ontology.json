@@ -578,14 +578,15 @@
       "book": "§1.4 printed p. 32; eq. 3.2 p. 64",
       "pdf_page": 49,
       "facts": [
-        "longest path between storage (delay) elements; its time is the minimum clock period (printed p. 32)",
+        "longest path between inputs and outputs (combinational) or between storage (delay) elements (sequential); a path runs from x(n) or a register output to y(n) or a register input; its time is the minimum clock period (printed p. 31-32)",
+        "CriticalPath.extend_zero, fig31_criticalPath_io: zero-time I/O ports can be added at either end of a path without changing its time; in Fig. 3.1 the critical path is attained by the input-to-output path x(n) → × b(0) → adder chain → y(n) (Lean, proved)",
         "CriticalPath.min_clock, CriticalPath.unique, CriticalPath.feasible_iff: the critical path is the least feasible clock period and is unique (Lean, proved)",
         "clockFeasible_of_arrival: an arrival-time labelling bounds every delay-free path (Lean, proved)",
         "fig31_criticalPath: the direct-form M-tap FIR (Fig. 3.1) has critical path T_M + (M − 1)·T_A for every M ≥ 2 (Lean, proved); 3-tap: T_M + 2T_A (p. 64)",
         "3-tap FIR: T_M + T_A data-broadcast (p. 69) (analyzer test)",
         "transposition: CP(Gᵀ) ≤ CP(G) + T_A·A(Gᵀ) + T_M (argument + 600 random SFGs, tests/test_transpose_metrics.py); FIR: ΔCP = (M − 2)·T_A exactly"
       ],
-      "definition": "The critical path is the longest path between storage (delay) elements, measured in computation time; its time is the minimum feasible clock period (§1.4, p. 32 [49]).",
+      "definition": "The critical path is the longest path, measured in computation time, between inputs and outputs in a combinational circuit and between any two storage (delay) elements in a sequential one; so a path starts at an input x(n) or a register output and ends at an output y(n) or a register input. Its time is the minimum feasible clock period (§1.4, p. 31–32 [48–49]).",
       "aliases": [
         "critical path",
         "clock period"
@@ -2061,6 +2062,149 @@
         "circular chart"
       ],
       "lean": "DSP.Fold.liveAt, DSP.Life.periodicLive_steady"
+    },
+    {
+      "id": "dg",
+      "label": "Dependence graph (DG)",
+      "kind": "representation",
+      "status": "proved",
+      "book": "§1.4.4, printed p. 39",
+      "pdf_page": 56,
+      "technique": "T001",
+      "facts": [
+        "nodes are computations of ALL iterations, edges are precedence constraints, no delays; each computation appears once (DG.DepGraph)",
+        "a schedule with positive computation times satisfying S_Y ≥ S_X + T_X (7.16) proves the DG acyclic (DG.DepGraph.acyclic_of_schedule)",
+        "the DG of a DFG unrolls it over K iterations: edge u → v with w delays becomes (u, n) → (v, n + w) (DG.ofGDFG); a periodic schedule T·n + t(v) respects it iff t(u) + T_u ≤ t(v) + T·w on every DFG edge (DG.ofGDFG_periodic_iff)",
+        "Explorer › View › Panes › Dependence graph: the FIR DG with its systolic mappings, or any design unrolled"
+      ],
+      "definition": "A dependence graph (DG) is a directed graph that shows the dependence of the computations in an algorithm: its nodes are computations and its edges precedence constraints. A new node is created for every computation, so unlike a DFG (one iteration, repeated, with delays) a DG covers all iterations and has no delay elements (§1.4.4, p. 39 [56]). Systolic arrays are derived from DGs (Ch. 7).",
+      "aliases": [
+        "DG",
+        "data dependence graph",
+        "space representation",
+        "dependency graph"
+      ],
+      "techniques": [
+        "T001",
+        "T039"
+      ],
+      "lean": "DSP.DG.DepGraph, DSP.DG.ofGDFG"
+    },
+    {
+      "id": "regular_dg",
+      "label": "Regular dependence graph",
+      "kind": "concept",
+      "status": "proved",
+      "book": "§7.2, printed p. 190",
+      "pdf_page": 205,
+      "technique": "T039",
+      "facts": [
+        "regular: an edge in some direction at one node means an edge in the same direction at every node (DG.Regular: index points + fundamental edges)",
+        "FIR DG (Fig. 7.2): node (i, j) adds w_j·x(i) into y(i + j); fundamental edges weight [1 0], input [0 1], result [1 −1] (DG.firDG, DG.firFund)",
+        "following the result edges from j = N − 1 down to j = 0 computes y(n) = Σ_j w_j x(n − j), for any N (DG.firDG_correct = firSpec)",
+        "reduced dependence graph (RDG, Fig. 7.15): the fundamental edges between the variables W, X, Y of the RIA (7.22)"
+      ],
+      "definition": "A dependence graph is regular if the presence of an edge in a certain direction at any node implies an edge in the same direction at all nodes; it is then described by its index space and a few fundamental edges. The FIR filter y(n) = Σ w_j x(n − j) has the regular 2D DG of Fig. 7.2 with weight, input and result edges [1 0]ᵀ, [0 1]ᵀ, [1 −1]ᵀ (§7.2, Example 7.2.1, p. 190 [205]).",
+      "aliases": [
+        "regular DG",
+        "FIR dependence graph",
+        "fundamental edges",
+        "reduced dependence graph",
+        "RDG",
+        "RIA"
+      ],
+      "techniques": [
+        "T039",
+        "T049"
+      ],
+      "lean": "DSP.DG.Regular, DSP.DG.firDG, DSP.DG.firDG_correct"
+    },
+    {
+      "id": "systolic",
+      "label": "Systolic mapping (linear projection of a DG)",
+      "kind": "transformation",
+      "status": "proved",
+      "book": "§7.2, printed p. 191–192",
+      "pdf_page": 206,
+      "technique": "T039",
+      "facts": [
+        "projection vector d, processor space vector p, scheduling vector s: node I runs on processor pᵀI at time sᵀI (DG.Mapping)",
+        "feasible iff pᵀd = 0 (7.2) and sᵀd ≠ 0 (7.3); then no two nodes share a processor and a time step (DG.Mapping.injective)",
+        "edge mapping: an edge e becomes a link of pᵀe processors with sᵀe delays, the same at every node (DG.Mapping.edge_uniform); sᵀe ≥ T makes the linear schedule respect the DG (DG.Mapping.respects)",
+        "designs B1, B2, F, R1, R2, dual R2, W1, W2, dual W2 and Example 7.4.1: Tables 7.1–7.8 and HUE by decide (DG.table71 … DG.table78, DG.designs_feasible, DG.designs_hue)"
+      ],
+      "definition": "The systolic design methodology maps an N-dimensional regular DG to an (N − 1)-dimensional systolic array by a linear mapping: nodes displaced by the projection vector d run on the same processor, node I runs on processor pᵀI at time sᵀI, with pᵀd = 0 (7.2) and sᵀd ≠ 0 (7.3); each DG edge e becomes a link of pᵀe processors with sᵀe delays, and HUE = 1/|sᵀd| (§7.2, p. 191–192 [206–207]).",
+      "aliases": [
+        "systolic array design",
+        "linear mapping",
+        "space-time mapping",
+        "projection vector",
+        "processor space vector",
+        "scheduling vector",
+        "systolic array",
+        "B1",
+        "B2",
+        "W1",
+        "W2",
+        "R1",
+        "R2"
+      ],
+      "techniques": [
+        "T039",
+        "T040",
+        "T041",
+        "T042",
+        "T043",
+        "T044",
+        "T045",
+        "T046",
+        "T047"
+      ],
+      "lean": "DSP.DG.Mapping.injective, DSP.DG.Mapping.edge_uniform"
+    },
+    {
+      "id": "hue",
+      "label": "Hardware utilization efficiency (HUE)",
+      "kind": "metric",
+      "status": "proved",
+      "book": "§7.2, printed p. 191",
+      "pdf_page": 206,
+      "technique": "T039",
+      "facts": [
+        "HUE = 1/|sᵀd|: two tasks on one processor are |sᵀd| time units apart (DG.Mapping.time_along, DG.Mapping.hueDen)",
+        "FIR designs: 1 for B1, B2, F, R2, dual R2, W2, dual W2; 1/2 for R1 and W1; 1/8 for Example 7.4.1 (DG.designs_hue)"
+      ],
+      "definition": "Hardware utilization efficiency HUE = 1/|sᵀd|: nodes on the same processor differ by multiples of d, so they are executed |sᵀd| time units apart and a processor is busy once every |sᵀd| clocks (§7.2, p. 191 [206]).",
+      "aliases": [
+        "HUE",
+        "processor utilization"
+      ],
+      "lean": "DSP.DG.Mapping.hueDen, DSP.DG.Mapping.time_along"
+    },
+    {
+      "id": "sched_ineq",
+      "label": "Scheduling inequalities",
+      "kind": "concept",
+      "status": "proved",
+      "book": "§7.4.1, printed p. 202",
+      "pdf_page": 217,
+      "technique": "T048",
+      "facts": [
+        "S_Y ≥ S_X + T_X for every dependence X → Y (7.16); linear S = sᵀI or affine S = sᵀI + γ (7.17), (7.18); per RDG edge sᵀe + γ_Y − γ_X ≥ T_X (7.20) (DG.SchedOK)",
+        "Example 7.4.1 (T_mult 5, T_add 2, T_com 1): s = (9, 1) satisfies them (DG.ex741_sched) and every linear solution has s₂ ≥ 1, s₁ ≥ s₂ + 8 (DG.ex741_min); with d = (1, −1), p = (1, 1): HUE = 1/8, Table 7.8 (DG.table78)"
+      ],
+      "definition": "Scheduling inequalities select the scheduling vector: for every dependence X → Y the scheduling time of Y must be at least that of X plus the time to compute X, S_Y ≥ S_X + T_X (7.16); with S = sᵀI + γ this is sᵀe + γ_Y − γ_X ≥ T_X per edge of the reduced dependence graph (7.20) (§7.4.1, p. 202 [217]).",
+      "aliases": [
+        "scheduling vector selection",
+        "linear scheduling",
+        "affine scheduling",
+        "RDG scheduling"
+      ],
+      "techniques": [
+        "T048",
+        "T049"
+      ],
+      "lean": "DSP.DG.SchedOK, DSP.DG.ex741_sched, DSP.DG.ex741_min"
     }
   ],
   "edges": [
@@ -3138,6 +3282,41 @@
       "from": "linear_lifetime_chart",
       "to": "circular_lifetime_chart",
       "rel": "steady state equals"
+    },
+    {
+      "from": "regular_dg",
+      "to": "dg",
+      "rel": "is-a"
+    },
+    {
+      "from": "regular_dg",
+      "to": "fir",
+      "rel": "represents (Fig. 7.2, DG.firDG_correct)"
+    },
+    {
+      "from": "systolic",
+      "to": "regular_dg",
+      "rel": "acts-on"
+    },
+    {
+      "from": "systolic",
+      "to": "hue",
+      "rel": "measured by"
+    },
+    {
+      "from": "systolic",
+      "to": "sched_ineq",
+      "rel": "scheduling vector from"
+    },
+    {
+      "from": "systolic",
+      "to": "retime",
+      "rel": "designs related by cutset retiming (Fig. 7.14)"
+    },
+    {
+      "from": "systolic",
+      "to": "fold",
+      "rel": "time-multiplexes like (nodes along d share a processor)"
     }
   ]
 }

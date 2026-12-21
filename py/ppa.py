@@ -140,15 +140,16 @@ def intrinsics_of_graph(graph: dict, t_mult: float = 2.0, t_add: float = 1.0, pa
     """Algorithmic intrinsics of an SFG/DFG, from analyze_graph (the critical path's composition included)."""
     r = G.analyze(graph, t_mult, t_add, 1.0, 16, parallelism)
     v, det = r["values"], r["details"]
-    ops = {n["id"]: n.get("op", "") for n in graph.get("nodes", [])}
+    # count the operations on the path from the DFG the analyzer used: the path runs port to port or register to
+    # register (p. 31-32), so it also holds I/O ports and plain branch nodes, which are neither × nor +
+    dn = {n["id"]: n for n in G.to_dfg(graph, t_mult, t_add)["nodes"]}
     cpM = cpA = 0
     for n in det.get("critical_path_nodes") or []:
-        if str(n).startswith("×"):
+        d = dn.get(n, {})
+        if d.get("op") in ("mult", "mult2") or str(n).startswith("×"):
             cpM += 1
-        elif ops.get(n) == "mult":
-            cpM += 1
-        elif graph.get("kind") == "sfg" or ops.get(n) == "add":
-            cpA += 1
+        elif d.get("op") == "add":
+            cpA += max(int(d.get("inputs", 2)) - 1, 1)
     x = {"mults": int(v["multipliers"]), "adds": int(v["adders"]), "regs": int(v["delays"]), "par": int(v["parallelism"]),
          "io": len(det.get("inputs", [])) + len(det.get("outputs", [])), "cpM": cpM, "cpA": cpA}
     note = None

@@ -1,8 +1,10 @@
 /-
   Part 11: timing of a DFG: critical path, sample period, sampling frequency, effective critical path.
-  Parhi Ch. 3, printed p. 63–64 [pdf 80–81]; critical path §1.4, p. 32 [49].
+  Parhi Ch. 3, printed p. 63–64 [pdf 80–81]; critical path §1.4, p. 31–32 [48–49].
 
-  Book, p. 32: "the critical path is defined as the longest path between any two storage elements (or
+  Book, p. 31–32: "The critical path of a combinational logic circuit is defined as the longest path
+  between inputs and outputs, where the length of a path is proportional to its computation time. DSP
+  systems generally are implemented using sequential circuits, where the critical path is defined as the longest path between any two storage elements (or
   delay elements). The critical path computation time determines the minimum feasible clock period."
   Book, p. 63–64, for the 3-tap FIR of Fig. 3.1: "the critical path or the minimum time required for
   processing a new sample is limited by 1 multiply and 2 add times … the sample period (T_sample) is
@@ -15,6 +17,11 @@
   * A delay-free path is a list of nodes joined by edges with no delay (no register in between).
   * A clock period T is feasible when every delay-free path computes within T.
   * The critical path is the largest delay-free path time: feasible, and attained by some path.
+    A path's ends are the book's: an input port or a register output at the start, an output port or a
+    register input at the end. Every delay-free path counts, and I/O ports take 0 u.t., so a zero-time
+    port can always be added at either end without changing the time (`CriticalPath.extend_head`,
+    `extend_last`). Fig. 3.1's critical path is attained by the input-to-output path
+    x(n) → × b(0) → adder chain → y(n) (`fig31_criticalPath_io`).
   * An architecture that produces L outputs per clock of period T_clk has sample period T_clk / L and
     sampling frequency L / T_clk. Rationals are avoided: "T_clk / L ≤ T_s" is written T_clk ≤ L·T_s,
     and a rate of s samples per u time units is "s/u".
@@ -58,6 +65,39 @@ theorem CriticalPath.unique {g : DFG} {T T' : Nat} (h : g.CriticalPath T) (h' : 
 /-- Every period at least the critical path is feasible. -/
 theorem CriticalPath.feasible_iff {g : DFG} {T : Nat} (h : g.CriticalPath T) (T' : Nat) : g.ClockFeasible T' ↔ T ≤ T' :=
   ⟨h.min_clock, fun hle p hp => Nat.le_trans (h.1 p hp) hle⟩
+
+/-- Adding a node of time 0 in front of a path does not change its time (an input port). -/
+theorem pathTime_cons_zero (g : DFG) {u : Nat} (p : List Nat) (hu : g.time u = 0) :
+    g.pathTime (u :: p) = g.pathTime p := by
+  simp [pathTime, hu]
+
+/-- Adding a node of time 0 at the end of a path does not change its time (an output port). -/
+theorem pathTime_append_zero (g : DFG) {v : Nat} (p : List Nat) (hv : g.time v = 0) :
+    g.pathTime (p ++ [v]) = g.pathTime p := by
+  simp [pathTime, hv]
+
+/-- A delay-free path extended at its end by a delay-free edge is a delay-free path. -/
+theorem DelayFreePath.snoc (g : DFG) : ∀ (p : List Nat) (u v : Nat),
+    g.DelayFreePath (p ++ [u]) → g.ZeroEdge u v → g.DelayFreePath (p ++ [u, v])
+  | [], _, _, _, huv => ⟨huv, trivial⟩
+  | [_], _, _, h, huv => ⟨h.1, huv, trivial⟩
+  | _ :: b :: p, u, v, h, huv => ⟨h.1, DelayFreePath.snoc g (b :: p) u v h.2 huv⟩
+
+/-- **I/O ends (p. 31–32).** A critical-path witness `u :: p` stays one when a zero-time node `x`
+    feeding `u` without delay (an input port) is put in front: the path from x(n) has the same time. -/
+theorem CriticalPath.extend_head {g : DFG} {T x u : Nat} {p : List Nat} (h : g.DelayFreePath (u :: p))
+    (ht : g.pathTime (u :: p) = T) (hx : g.time x = 0) (hxu : g.ZeroEdge x u) :
+    g.DelayFreePath (x :: u :: p) ∧ g.pathTime (x :: u :: p) = T :=
+  ⟨⟨hxu, h⟩, by rw [pathTime_cons_zero g _ hx, ht]⟩
+
+/-- **I/O ends (p. 31–32).** A critical-path witness `p ++ [u]` stays one when a zero-time node `y`
+    fed by `u` without delay (an output port) is added at the end: the path to y(n) has the same time. -/
+theorem CriticalPath.extend_last {g : DFG} {T u y : Nat} {p : List Nat} (h : g.DelayFreePath (p ++ [u]))
+    (ht : g.pathTime (p ++ [u]) = T) (hy : g.time y = 0) (huy : g.ZeroEdge u y) :
+    g.DelayFreePath (p ++ [u, y]) ∧ g.pathTime (p ++ [u, y]) = T := by
+  refine ⟨DelayFreePath.snoc g p u y h huy, ?_⟩
+  have : p ++ [u, y] = (p ++ [u]) ++ [y] := by simp
+  rw [this, pathTime_append_zero g _ hy, ht]
 
 /-- **Arrival-time bound.** If `arr v ≥ time v` for every node, `arr v ≥ arr u + time v` along every
     delay-free edge u → v, and `arr v ≤ B` everywhere, then every delay-free path takes at most `B`.
@@ -236,6 +276,31 @@ theorem fig31_criticalPath (M tM tA : Nat) (hM : 2 ≤ M) :
   · have := fig31_sum_adders M tM tA (M - 1) (M + 2) (by omega) (by omega)
     simp only [pathTime, List.map_cons, List.sum_cons] at *
     rw [this, fig31_time_mul _ _ _ _ (by omega) (by omega)]
+
+/-- **The critical path of Fig. 3.1 runs from the input to the output** (p. 31–32: between inputs and
+    outputs): x(n) (node 0, 0 u.t.) → × b(0) → A_1 → … → A_{M−1} (the output y(n)) is delay-free and
+    takes exactly the critical-path time T_M + (M − 1)·T_A. -/
+theorem fig31_criticalPath_io (M tM tA : Nat) (hM : 2 ≤ M) :
+    (fig31 M tM tA).time 0 = 0 ∧
+    (fig31 M tM tA).DelayFreePath (0 :: 1 :: List.range' (M + 2) (M - 1)) ∧
+    (fig31 M tM tA).pathTime (0 :: 1 :: List.range' (M + 2) (M - 1)) = tM + (M - 1) * tA := by
+  have hx : (fig31 M tM tA).time 0 = 0 := by simp [fig31]
+  have h01 : (fig31 M tM tA).ZeroEdge 0 1 :=
+    ⟨{ src := 0, dst := 1, delay := 0 }, by
+      simp only [fig31]
+      refine List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_map.mpr ⟨0, ?_, rfl⟩)))
+      exact List.mem_range.mpr (by omega),
+      rfl, rfl, rfl⟩
+  have hd : (fig31 M tM tA).DelayFreePath (1 :: List.range' (M + 2) (M - 1)) := by
+    apply fig31_chain M tM tA hM (M - 1) 1 (M + 2) _ (by omega) (by omega)
+    intro _
+    exact ⟨{ src := 1, dst := M + 2, delay := 0 }, by simp [fig31], rfl, rfl, rfl⟩
+  have ht : (fig31 M tM tA).pathTime (1 :: List.range' (M + 2) (M - 1)) = tM + (M - 1) * tA := by
+    have := fig31_sum_adders M tM tA (M - 1) (M + 2) (by omega) (by omega)
+    simp only [pathTime, List.map_cons, List.sum_cons] at *
+    rw [this, fig31_time_mul _ _ _ _ (by omega) (by omega)]
+  have := CriticalPath.extend_head hd ht hx h01
+  exact ⟨hx, this.1, this.2⟩
 
 /-- **Eq. (3.2)**: the direct form of Fig. 3.1 (one output per clock) can be used for the sample period
     `Ts` exactly when T_sample ≥ T_M + (M − 1)·T_A. -/
