@@ -800,15 +800,16 @@
         ...R(N - 1).map((i) => ({ from: "a" + i, to: "a" + (i + 1), delay: 0, gain: 1 })), { from: "a" + (N - 1), to: "y", delay: 0, gain: 1 }] };
   }
   /** Order-P IIR filter as an SFG, direct form II (Parhi eq. 1.6 with feedback a_k, §1.2.3): w(n) = x(n) + Σ a_k·w(n−k),
-   *  y(n) = Σ b_k·w(n−k). Nodes: w (loop adder), d_k = w(n−k) (delay line), s_k feedback accumulators, v_k feed-forward
-   *  accumulators. Every loop w → d_1 → … → s_1 → w holds a delay, so the IIR semantics SFG.iirSig applies (iirSig_isSol). */
+   *  y(n) = Σ b_k·w(n−k). Nodes: w (loop adder), d_0 its branch point (as in the book's figure: down into the delay line,
+   *  right into b_0), d_k = w(n−k) (delay line), s_k feedback accumulators, v_k feed-forward accumulators. Every loop
+   *  w → d_0 → d_1 → … → s_1 → w holds a delay, so the IIR semantics SFG.iirSig applies (iirSig_isSol). */
   function iirGraphJS(P) {
     const R = (k) => Array.from({ length: k }, (_, i) => i + 1), e = (from, to, delay, gain, m) => ({ from, to, delay, gain, ...(m ? { multiplier: true } : {}) });
     return { kind: "sfg", name: `order-${P} IIR, direct form II`,
-      nodes: [{ id: "x", op: "input" }, { id: "w" }, ...R(P).map((k) => ({ id: "d" + k })), ...R(P).map((k) => ({ id: "s" + k })), { id: "v0" }, ...R(P).map((k) => ({ id: "v" + k })), { id: "y", op: "output" }],
-      edges: [e("x", "w", 0, 1), e("s1", "w", 0, 1), e("w", "d1", 1, 1), ...R(P - 1).map((k) => e("d" + k, "d" + (k + 1), 1, 1)),
+      nodes: [{ id: "x", op: "input" }, { id: "w" }, { id: "d0" }, ...R(P).map((k) => ({ id: "d" + k })), ...R(P).map((k) => ({ id: "s" + k })), { id: "v0" }, ...R(P).map((k) => ({ id: "v" + k })), { id: "y", op: "output" }],
+      edges: [e("x", "w", 0, 1), e("s1", "w", 0, 1), e("w", "d0", 0, 1), ...R(P).map((k) => e("d" + (k - 1), "d" + k, 1, 1)),
         ...R(P).map((k) => e("d" + k, "s" + k, 0, "a" + k, true)), ...R(P - 1).map((k) => e("s" + (k + 1), "s" + k, 0, 1)),
-        e("w", "v0", 0, "b0", true), ...R(P).map((k) => e("d" + k, "v" + k, 0, "b" + k, true)), ...R(P).map((k) => e("v" + k, "v" + (k - 1), 0, 1)), e("v0", "y", 0, 1)] };
+        e("d0", "v0", 0, "b0", true), ...R(P).map((k) => e("d" + k, "v" + k, 0, "b" + k, true)), ...R(P).map((k) => e("v" + k, "v" + (k - 1), 0, 1)), e("v0", "y", 0, 1)] };
   }
   /** Value of a branch gain ("h3", "(h0 + h1)", "−h2", "-1", 2, IIR "a1", "b0") for the coefficients h
    *  (an FIR tap array, or {a, b} for an IIR filter). */
@@ -1997,8 +1998,9 @@
   }
 
   /** Book-style grid for the direct-form-II IIR family (iirGraphJS and what retiming, pipelining, transposition and unfolding
-   *  make of it): the delay line d_k under the loop adder w, feedback accumulators s_k on its left, feed-forward
-   *  accumulators v_k on its right (mirrored when transposed); unfolded copies _j in bands below each other. */
+   *  make of it), as the book draws direct form II: the loop adder w with the feedback accumulators s_k stacked under it
+   *  (left column), the branch point d_0 and the delay line d_k (middle), the feed-forward accumulators v_k (right column),
+   *  so every edge is a straight horizontal or vertical wire; mirrored when transposed; unfolded copies _j in bands. */
   function iirPositions(graph) {
     const splits = graph.nodes.filter((n) => n.split_of);
     const RE = /^(w|[dsv])(\d*)(?:_(\d+))?$/, IO = /^([xy])(?:_(\d+))?$/, DX = 110, ROW = 90, X0 = 100, Y0 = 60;
@@ -2008,7 +2010,7 @@
     if (!io.every((n) => IO.test(n.id))) return null;
     const P = Math.max(0, ...inner.map((n) => +RE.exec(n.id)[2] || 0)), BAND = (P + 1) * ROW + 70;
     const transposed = io.some((n) => n.op === "input" && n.id[0] === "y");
-    const X = (c) => X0 + (transposed ? 4 - c : c) * DX, COL = { s: 1, w: 2, d: 2, v: 3 }, pos = {};
+    const X = (c) => X0 + (transposed ? 4 - c : c) * DX, COL = { s: 1, w: 1, d: 2, v: 3 }, pos = {};
     for (const n of inner) { const [, r, k, j] = RE.exec(n.id); pos[n.id] = [X(COL[r]), Y0 + (+j || 0) * BAND + (+k || 0) * ROW]; }
     for (const n of io) { const [, r, j] = IO.exec(n.id); pos[n.id] = [X(r === "x" ? 0 : 4), Y0 + (+j || 0) * BAND]; }
     for (let k = 0; k < 3; k++) for (const n of splits) { const [a, b] = n.split_of; if (pos[a] && pos[b]) pos[n.id] = [(pos[a][0] + pos[b][0]) / 2, (pos[a][1] + pos[b][1]) / 2]; }
