@@ -2008,22 +2008,59 @@
       "id": "lifetime",
       "label": "Lifetime analysis",
       "kind": "concept",
-      "status": "partial",
+      "status": "proved",
       "book": "§6.3.1, printed p. 157",
       "pdf_page": 173,
       "technique": "T036",
       "facts": [
         "a variable is live from the cycle after it is produced through the cycle it is consumed (p. 158)",
-        "minimum registers = maximum number of live variables in a period (Fold.maxLive); reached by forward-backward allocation (§6.3.2, book)",
-        "biquad lifetimes Table 6.4, 2 registers (Fold.biquad_lifetimes, biquad_min_registers)"
+        "any register allocation needs at least as many registers as live variable instances in a cycle; the cycle-order allocation reaches it (Life.registers_ge_live, Life.registers_achieve, Life.min_registers_at)",
+        "in steady state the periodic linear chart equals the circular chart cycle by cycle (Life.periodicLive_steady), so minimum registers = maxLive (Life.min_registers_eq_maxLive)",
+        "book examples by decide: Fig. 6.7 (2 registers, 3 with N = 6), Table 6.3 / Figs. 6.8–6.9 (4), Table 6.4 / Fig. 6.14 (2) (Life.fig67a, fig67c, fig68, fig614)"
       ],
       "definition": "Lifetime analysis computes the minimum number of registers of a periodic schedule: each variable is live from production to its last use, and the maximum number of simultaneously live variables (over the N time partitions, all iterations) is the minimum register count (§6.3.1, p. 157 [173]).",
       "aliases": [
         "register minimization",
-        "lifetime chart",
+        "lifetime table",
         "forward-backward register allocation"
       ],
-      "lean": "DSP.Fold.maxLive, DSP.Fold.Folding.lifetimes"
+      "lean": "DSP.Life.min_registers_eq_maxLive, DSP.Life.periodicLive_steady, DSP.Fold.maxLive"
+    },
+    {
+      "id": "linear_lifetime_chart",
+      "label": "Linear lifetime chart",
+      "kind": "concept",
+      "status": "proved",
+      "book": "§6.3.1, Fig. 6.7–6.8, printed p. 157–160",
+      "pdf_page": 173,
+      "technique": "T036",
+      "facts": [
+        "one vertical line per variable over the cycles it is live; the number of live variables at the right (Life.linLive)",
+        "with period N the iterations overlap: cycle t adds lin(t − kN) of later iterations (Fig. 6.7(c), Life.periodicLive)"
+      ],
+      "definition": "A linear lifetime chart draws each variable's lifetime as a vertical line over the clock cycles (rows), with the number of live variables per cycle at the right; for a periodic program the counts of later iterations, k·N cycles later, are added (§6.3.1, p. 157–159 [173–175]).",
+      "aliases": [
+        "lifetime chart"
+      ],
+      "lean": "DSP.Life.linLive, DSP.Life.periodicLive"
+    },
+    {
+      "id": "circular_lifetime_chart",
+      "label": "Circular lifetime chart",
+      "kind": "concept",
+      "status": "proved",
+      "book": "§6.3.1, Fig. 6.9, printed p. 160",
+      "pdf_page": 176,
+      "technique": "T036",
+      "facts": [
+        "point j stands for cycles j, j + N, j + 2N, …; the number in brackets is the live count of partition j (Fold.liveAt)",
+        "equals the steady-state linear chart (Life.periodicLive_steady); its maximum is the minimum register count (Life.min_registers_eq_maxLive)"
+      ],
+      "definition": "A circular lifetime chart of period N wraps time around a circle: point i represents all cycles N·l + i, and each variable is an arc from the cycle it is produced to the cycle it is consumed (§6.3.1, p. 160 [176]).",
+      "aliases": [
+        "circular chart"
+      ],
+      "lean": "DSP.Fold.liveAt, DSP.Life.periodicLive_steady"
     }
   ],
   "edges": [
@@ -3086,6 +3123,21 @@
       "from": "fold",
       "to": "unfold",
       "rel": "inverse-direction-of (unfolding the folded biquad by 4 gives Fig. 6.3, p. 155)"
+    },
+    {
+      "from": "lifetime",
+      "to": "linear_lifetime_chart",
+      "rel": "drawn as"
+    },
+    {
+      "from": "lifetime",
+      "to": "circular_lifetime_chart",
+      "rel": "drawn as"
+    },
+    {
+      "from": "linear_lifetime_chart",
+      "to": "circular_lifetime_chart",
+      "rel": "steady state equals"
     }
   ]
 }

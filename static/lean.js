@@ -610,8 +610,28 @@
       <code>biquad_retimed</code>, <code>biquad_eq62</code> (eq. 6.2: 1, 0, 2, 3, 5, 0, 0, 0, 0, 1, 1), <code>biquad_registers</code> (6 registers as drawn in Fig. 6.4, 13 with a chain per edge).</p>
       <p><b>Register minimization</b> (§6.3–6.4, p. 157–166 [173–182]): lifetime table (<code>Folding.lifetimes</code>, node U lives u + P<sub>U</sub> → u + P<sub>U</sub> + max D<sub>F</sub>) and the
       maximum number of live variables (<code>maxLive</code>): <code>biquad_lifetimes</code> (Table 6.4, node 1: 4 → 9) and <code>biquad_min_registers</code> = 2 (Fig. 6.14). That this
-      count is a lower bound and that forward-backward allocation reaches it is the book's argument (§6.3.2), not yet a Lean theorem. Folding of multirate
+      count is the minimum number of registers is proved in general on page <a href="#lean/lifetime">X17</a> (<code>Life.min_registers_eq_maxLive</code>). Folding of multirate
       systems (§6.5) is pending. Try it on any FIR in the Explorer: <a href="#explorer">Fold tool</a>.</p>`,
+    lifetime: `<div class="mathbox">live in cycles T<sub>input</sub> + 1 … T<sub>output</sub> &nbsp;·&nbsp; minimum registers = max<sub>j &lt; N</sub> #live(j) = maxLive (circular chart)</div>
+      <p><b>Book.</b> "A data sample (also called a variable) is live from the time it is produced through the time it is consumed. … A variable occupies one register
+      during each time unit that it is live" (§6.3.1, p. 157 [173]); "a variable is not live during the clock cycle in which it is produced, and the variable is live
+      during the clock cycle in which it is consumed" (p. 158 [174]). The <i>linear lifetime chart</i> draws one vertical line per variable over the cycles; for a periodic
+      program with period N the variables of later iterations overlap, so cycle t also counts cycle t − kN of iteration 0 (Fig. 6.7(c), 6.8). The <i>circular lifetime
+      chart</i> wraps time around N points, point i standing for cycles i, i + N, i + 2N, … (Fig. 6.9, p. 160 [176]).</p>
+      <p><b>In Lean</b> (<code>DspKb/Lifetime.lean</code>, namespace <code>DSP.Life</code>): a variable is a pair (T<sub>input</sub>, T<sub>output</sub>); <code>linLive</code> is the linear chart,
+      <code>liveInst N vars t</code> the instances (variable i of iteration k) live in cycle t, <code>periodicLive</code> their number (the periodic chart), and <code>Fold.liveAt</code> /
+      <code>Fold.maxLive</code> the circular chart and its maximum. A register allocation gives every live instance a register in every cycle (data may move between registers, as in
+      forward-backward allocation, §6.3.2); <code>ValidAt</code>: distinct instances, distinct registers, all below R.</p>
+      <ul>
+        <li><code>registers_ge_live</code>: every valid allocation has R ≥ periodicLive in that cycle (pigeonhole, <code>nodup_length_le</code>).</li>
+        <li><code>registers_achieve</code>, <code>min_registers_at</code>: the cycle-order allocation is valid with exactly that many registers, so the bound is tight.</li>
+        <li><code>periodicLive_steady</code>: once iteration 0's variables are dead, the periodic linear chart equals the circular chart: periodicLive(t) = liveAt(t mod N).</li>
+        <li><code>min_registers_eq_maxLive</code>: an allocation valid in every steady-state cycle needs at least maxLive registers, and maxLive registers suffice.</li>
+        <li>Book examples by <code>decide</code>: <code>fig67a</code> (1, 2, 2, 2, 2, 2, 2 live, 2 registers ignoring periodicity), <code>fig67c</code> (N = 6: 3 registers),
+          <code>fig68</code> (3 × 3 matrix transposer, Table 6.3: 4 live in every partition), <code>fig614</code> (folded biquad, Table 6.4: 2 registers).</li>
+      </ul>
+      <p class="muted">The book's forward-backward scheme (§6.3.2) is one particular allocation that reaches the bound with a fixed register chain; its step-by-step rules are not yet
+      formalized (the proof above uses the simpler cycle-order allocation). Try the charts on any folded FIR: Explorer, Transform › Fold, then the <a href="#explorer">Lifetime chart</a> pane.</p>`,
     ppa: `<div class="mathbox">intrinsics x = (M mults, A adds, R registers, L parallelism, IO words/iteration, cp = cpM·T<sub>M</sub> + cpA·T<sub>A</sub>)</div>
       <div class="mathbox">A = A<sub>M</sub>M + A<sub>A</sub>A + A<sub>R</sub>R + A<sub>IO</sub>IO &nbsp;·&nbsp; C<sub>iter</sub> = C<sub>M</sub>M + C<sub>A</sub>A + C<sub>R</sub>R + C<sub>IO</sub>IO &nbsp;·&nbsp;
         P = C<sub>iter</sub>V² / (L·T<sub>s</sub>) &nbsp;·&nbsp; feasible ⇔ cp·δ(V) ≤ L·T<sub>s</sub></div>
@@ -704,7 +724,7 @@
     if (n.type === "errata") return openErrata(D, n);
 
     const facts = { algrep: ["algorithm", "conv"], firdfg: ["fig124a", "dfg"], dfgprec: ["dfg", "datadriven", "prec", "intra", "inter"], classes: ["c_lsr", "c_lmr", "c_nsr", "c_nmr", "decim", "sq", "sqdec"], primitives: ["delay", "mult", "adder", "lti"], conv: ["conv", "sfg"], fir: ["fir", "direct", "transposed"],
-      form: [n.onto, "transpose"], sfg: ["sfg", "transpose"], transposethm: ["transpose", "pathsum", "lin_dfg", "sqdbl"], commute: ["transpose", "cascade", "conv", "sfg"], tmetrics: ["transpose", "m_ops", "m_delays", "m_cp", "m_tinf", "m_bw", "m_par"], timing: ["m_cp", "m_rate", "m_effcp", "fig31", "fig32", "pipeline", "parallel"], cutset: ["cutset", "ffcutset", "pipeline", "fig34", "fig33"], finegrain: ["t_m", "t_a", "finegrain", "fig38", "nodesplit"], parallel: ["parallel", "s2p", "fig310", "m_par", "blockdelay"], block: ["tiby", "finmem", "polyphase", "lookahead", "unfold", "gdfg", "duality"], power: ["m_power", "m_tpd", "c_charge", "c_total", "vscale", "powerred"], lowpower: ["lowpower", "c_charge", "c_total", "vscale", "powerred", "c_reg", "m_power"], iobound: ["iobound"], converters: ["s2p", "toggle"], fastfir: ["fastfir", "ffa_valid", "m_area", "parallel", "lowpower"], rules: ["rewrite_rule", "fastfir", "transpose", "lti"], iir: ["iir", "loop", "causal_sfg", "transpose", "pipeline", "m_tinf", "lookahead", "unfold"], retiming: ["retime", "loop", "m_tinf", "pipeline", "cutset", "m_cp", "iir"], folding: ["fold", "folding_set", "lifetime", "retime", "unfold", "dfg"], ppa: ["ppa", "intrinsics", "pareto", "m_power", "m_area", "vscale"], runs: ["pareto", "ppa", "rewrite_rule", "transpose", "pipeline", "unfold", "retime"] }[n.type] || [];
+      form: [n.onto, "transpose"], sfg: ["sfg", "transpose"], transposethm: ["transpose", "pathsum", "lin_dfg", "sqdbl"], commute: ["transpose", "cascade", "conv", "sfg"], tmetrics: ["transpose", "m_ops", "m_delays", "m_cp", "m_tinf", "m_bw", "m_par"], timing: ["m_cp", "m_rate", "m_effcp", "fig31", "fig32", "pipeline", "parallel"], cutset: ["cutset", "ffcutset", "pipeline", "fig34", "fig33"], finegrain: ["t_m", "t_a", "finegrain", "fig38", "nodesplit"], parallel: ["parallel", "s2p", "fig310", "m_par", "blockdelay"], block: ["tiby", "finmem", "polyphase", "lookahead", "unfold", "gdfg", "duality"], power: ["m_power", "m_tpd", "c_charge", "c_total", "vscale", "powerred"], lowpower: ["lowpower", "c_charge", "c_total", "vscale", "powerred", "c_reg", "m_power"], iobound: ["iobound"], converters: ["s2p", "toggle"], fastfir: ["fastfir", "ffa_valid", "m_area", "parallel", "lowpower"], rules: ["rewrite_rule", "fastfir", "transpose", "lti"], iir: ["iir", "loop", "causal_sfg", "transpose", "pipeline", "m_tinf", "lookahead", "unfold"], retiming: ["retime", "loop", "m_tinf", "pipeline", "cutset", "m_cp", "iir"], folding: ["fold", "folding_set", "lifetime", "retime", "unfold", "dfg"], lifetime: ["lifetime", "linear_lifetime_chart", "circular_lifetime_chart", "fold", "folding_set"], ppa: ["ppa", "intrinsics", "pareto", "m_power", "m_area", "vscale"], runs: ["pareto", "ppa", "rewrite_rule", "transpose", "pipeline", "unfold", "retime"] }[n.type] || [];
     const hasSfg = n.type === "form" || n.type === "fir";
     const hasFig = n.type === "fastfir", hasRules = n.type === "rules", hasIir = n.type === "iir", hasPpa = n.type === "ppa", hasRuns = n.type === "runs";
     const tabs = [...(hasSfg ? [["sfg", "Interactive SFG"]] : []), ...(hasFig ? [["cfg", "Configure taps & parallelism"], ["fig", "Fig. 3.18 graphs"]] : []), ...(hasRules ? [["rs", "Rule set"]] : []), ...(hasIir ? [["iv", "Transformation validity on IIR"]] : []), ...(hasPpa ? [["px", "Pareto explorer"]] : []), ...(hasRuns ? [["rv", "Run viewer"]] : []), ["math", "Definition & proofs"], ["lean", "Lean 4 source"]];
@@ -794,13 +814,68 @@
   }
   const simAny = (g, h, x, T) => (g.kind === "folded" ? simulateFolded(g, h, x, T) : simulateSFG(g, h, x, T));
 
+  /** Lifetime charts (Parhi §6.3.1, DSP.Life in Lean). vars: [{id, tin, tout, label, title}], a variable is live in cycles
+      tin+1 … tout (not in the cycle it is produced, p. 158). Linear chart (Fig. 6.7, 6.8): one column per variable, one row per
+      cycle; with `periodic`, later iterations add lin(t − kN) (Fig. 6.7(c), DSP.Life.periodicLive). Circular chart (Fig. 6.9):
+      N time partitions; partition j counts every live cycle ≡ j (mod N) (DSP.Fold.liveAt); its maximum is the minimum
+      number of registers (DSP.Fold.maxLive, DSP.Life.min_registers_at). */
+  function lifetimeData(vars, N) {
+    const T = Math.max(0, ...vars.map((v) => v.tout));
+    const lin = (t) => vars.filter((v) => v.tin < t && t <= v.tout).length;
+    const prev = (t) => { let s = 0; for (let k = 1; t - k * N >= 0; k++) s += lin(t - k * N); return s; };
+    const circ = Array.from({ length: N }, (_, j) => vars.reduce((a, v) => { let c = 0; for (let t = v.tin + 1; t <= v.tout; t++) if (t % N === j) c++; return a + c; }, 0));
+    return { T, lin, prev, circ, max: Math.max(0, ...circ) };
+  }
+  function lifetimeLinearSVG(vars, N, periodic) {
+    const D = lifetimeData(vars, N), CW = 30, RH = 17, X0 = 46, Y0 = 70, W = X0 + vars.length * CW + 96, H = Y0 + (D.T + 1) * RH + 10;
+    const y = (t) => Y0 + t * RH + RH / 2;
+    const rows = Array.from({ length: D.T + 1 }, (_, t) => { const l = D.lin(t), p = periodic ? D.prev(t) : 0, tot = l + p, mx = periodic ? D.max : Math.max(...Array.from({ length: D.T + 1 }, (_, u) => D.lin(u)));
+      return `<g data-cycle="${t}" data-part="${t % N}"><rect class="lt-row" x="0" y="${Y0 + t * RH}" width="${W}" height="${RH}" fill="${tot === mx && tot ? "#fff3d6" : t % 2 ? "#fafafa" : "#fff"}"/>
+        <text x="${X0 - 10}" y="${y(t) + 4}" text-anchor="end" font-size="11" fill="#555">${t}</text>
+        <text x="${X0 + vars.length * CW + 10}" y="${y(t) + 4}" font-size="11"${tot === mx && tot ? ' font-weight="bold"' : ""}>${periodic && p ? `${l}+${p}=${tot}` : tot}</text></g>`; }).join("");
+    const sep = periodic ? Array.from({ length: Math.floor(D.T / N) }, (_, k) => `<line x1="0" x2="${W}" y1="${Y0 + (k + 1) * N * RH}" y2="${Y0 + (k + 1) * N * RH}" stroke="#1f6fb2" stroke-dasharray="4 3"/>`).join("") : "";
+    const cols = vars.map((v, i) => { const x = X0 + i * CW + CW / 2;
+      return `<g class="lt-var" data-var="${esc(v.id)}" style="cursor:pointer"><title>${esc(v.title)}</title>
+        <rect x="${x - CW / 2 + 2}" y="${Y0 - 66}" width="${CW - 4}" height="${H - Y0 + 62}" fill="transparent"/>
+        <text transform="translate(${x + 4},${Y0 - 6}) rotate(-60)" font-size="11">${esc(v.label)}</text>
+        ${v.tout > v.tin ? `<line class="lt-bar" x1="${x}" x2="${x}" y1="${y(v.tin) + 3}" y2="${y(v.tout)}" stroke="#1f6fb2" stroke-width="3"/>` : ""}
+        <circle cx="${x}" cy="${y(v.tin)}" r="3.5" fill="#fff" stroke="#1f6fb2" stroke-width="1.5"/>
+        ${v.tout > v.tin ? `<circle cx="${x}" cy="${y(v.tout)}" r="3.5" fill="#1f6fb2"/>` : ""}</g>`; }).join("");
+    return `<svg class="lt-svg" width="${W}" height="${H}" style="display:block;background:#fff">
+      <text x="${X0 - 10}" y="${Y0 - 8}" text-anchor="end" font-size="11" font-weight="bold">cycle</text>
+      <text x="${X0 + vars.length * CW + 10}" y="${Y0 - 8}" font-size="11" font-weight="bold"># live</text>${rows}${sep}${cols}</svg>`;
+  }
+  function lifetimeCircularSVG(vars, N) {
+    const D = lifetimeData(vars, N), turns = vars.map((v) => Math.max(1, Math.ceil((v.tout - v.tin) / N)));
+    const ringsN = turns.reduce((a, b) => a + b, 0), R0 = 34, gap = Math.max(5, Math.min(14, 120 / Math.max(1, ringsN))), RMAX = R0 + ringsN * gap;
+    const S = 2 * (RMAX + 46), c = S / 2, ang = (t) => -Math.PI / 2 + 2 * Math.PI * (t / N);
+    const pt = (r, t) => `${(c + r * Math.cos(ang(t))).toFixed(1)} ${(c + r * Math.sin(ang(t))).toFixed(1)}`;
+    let ring = 0;
+    const arcs = vars.map((v, i) => { const r0 = R0 + ring * gap + gap / 2; ring += turns[i];
+      let d = "";
+      if (v.tout > v.tin) { const steps = Math.max(8, Math.ceil((v.tout - v.tin) * Math.max(12, 96 / N)));
+        for (let s = 0; s <= steps; s++) { const t = v.tin + ((v.tout - v.tin) * s) / steps, r = r0 + Math.floor(Math.max(0, t - v.tin - 1e-9) / N) * gap; d += (s ? " L" : "M") + pt(r, t); } }
+      const rEnd = r0 + Math.floor(Math.max(0, v.tout - v.tin - 1e-9) / N) * gap;
+      return `<g class="lt-var" data-var="${esc(v.id)}" style="cursor:pointer"><title>${esc(v.title)}</title>
+        ${d ? `<path d="${d}" fill="none" stroke="transparent" stroke-width="${gap}"/><path class="lt-bar" d="${d}" fill="none" stroke="#1f6fb2" stroke-width="2.6"/>` : ""}
+        <circle cx="${pt(r0, v.tin).split(" ")[0]}" cy="${pt(r0, v.tin).split(" ")[1]}" r="3" fill="#fff" stroke="#1f6fb2" stroke-width="1.4"/>
+        ${d ? `<circle cx="${pt(rEnd, v.tout).split(" ")[0]}" cy="${pt(rEnd, v.tout).split(" ")[1]}" r="3" fill="#1f6fb2"/>` : ""}
+        ${d ? `<text x="${pt(r0, v.tin + Math.min(0.5, (v.tout - v.tin) / 2)).split(" ")[0]}" y="${pt(r0, v.tin + Math.min(0.5, (v.tout - v.tin) / 2)).split(" ")[1]}" font-size="9" fill="#333" dy="-3">${esc(v.label)}</text>` : ""}</g>`; }).join("");
+    const parts = Array.from({ length: N }, (_, j) => { const [x, yv] = pt(RMAX + 22, j).split(" "), [x1, y1] = pt(R0 - 6, j).split(" "), [x2, y2] = pt(RMAX + 6, j).split(" ");
+      return `<g data-part="${j}"><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#ccc"/>
+        <text x="${x}" y="${+yv + 4}" text-anchor="middle" font-size="11"${D.circ[j] === D.max ? ' font-weight="bold" fill="#b35c00"' : ""}>${j} (${D.circ[j]})</text></g>`; }).join("");
+    return `<svg class="lt-svg" width="${S}" height="${S}" style="display:block;background:#fff">
+      <circle cx="${c}" cy="${c}" r="${R0 - 6}" fill="none" stroke="#ddd"/><circle cx="${c}" cy="${c}" r="${RMAX + 6}" fill="none" stroke="#ddd"/>
+      ${parts}${arcs}<text x="${c}" y="${c + 4}" text-anchor="middle" font-size="11">N = ${N}</text></svg>`;
+  }
+
   function initTransformLab(host, init, wire) {
     const st = { h: init.h, form: init.form, custom: null, steps: [], tool: "design", cut: new Set(), split: new Set(), m1: 0.5, gpos: "before", FN: 2, fpip: true, fsets: null, cmp: null, k: 1, r: {}, J: 2, L: 2, F: "2",
       results: null, nb: null, view: -1, live: null, inp: "impulse", clk: 0, vals: true, playing: null, gaText: null, gaRes: null,
-      gv: { mode: "sfg", lay: "grid", cp: true }, rtab: "transform", mcache: new Map() };
+      gv: { mode: "sfg", lay: "grid", cp: true }, lt: { circ: false, per: true }, rtab: "transform", mcache: new Map() };
     // dockable panes: left / right column or the bottom row; drag a title bar or use its dock buttons; kept in localStorage
-    const PANES = { tool: "Tool", metrics: "Graph metrics", tech: "Technology & spec", editor: "JSON editor", sim: "Simulation", recipe: "Recipe" };
-    const DEF_LAYOUT = { left: [["editor"]], right: [["tool"], ["metrics", "tech"]], bottom: [["sim"], ["recipe"]], hidden: [], collapsed: [], act: {} };
+    const PANES = { tool: "Tool", metrics: "Graph metrics", tech: "Technology & spec", editor: "JSON editor", sim: "Simulation", life: "Lifetime chart", recipe: "Recipe" };
+    const DEF_LAYOUT = { left: [["editor"]], right: [["tool"], ["metrics", "tech"]], bottom: [["sim", "life"], ["recipe"]], hidden: [], collapsed: [], act: {} };
     const ZONES = ["left", "right", "bottom"];
     // each zone is a list of stacks; a stack with several panes shows them as tabs (drop a pane on another pane's title bar to stack it)
     st.layout = (() => { try { const l = JSON.parse(localStorage.getItem("xl-layout-v1"));
@@ -1151,7 +1226,7 @@
         + grp("Layout", rb('data-glay="grid"', st.gv.lay === "grid" && bookOK, "▦", "Book grid", "Book-style layout on a snap grid (taps over accumulators, Fig. 1.22 and 3.18)", bookOK && st.gv.mode !== "dfg" ? "" : " disabled")
             + rb('data-glay="elk"', st.gv.lay === "elk" || !bookOK, "⌘", bookOK ? "Auto (ELK)" : "Reset layout", "Layered layout (Eclipse Layout Kernel) snapped to the grid", st.gv.mode !== "dfg" ? "" : " disabled"))
         + grp("Zoom", rb('id="xl-zin"', false, "＋", "In") + rb('id="xl-zout"', false, "－", "Out") + rb('id="xl-fit"', false, "⤢", "Fit", "Fit the whole graph"))
-        + grp("Show", rb('id="xl-tcp"', st.gv.cp, "⚑", "Critical path", "Longest zero-delay path at T_M = 2, T_A = 1 u.t., in red") + rb('id="xl-tvals"', st.vals, "#", "Values", "Signal values at clock k on the graph (Simulation pane)")
+        + grp("Show", rb('id="xl-tcp"', st.gv.cp, "⚑", "Critical path", "Longest zero-delay path at T_M = 2, T_A = 1 u.t., in red") + rb('id="xl-tdiff"', st.gv.diff !== false, "✚", "Changes", "Mark in green what the latest step added or changed (new nodes, new or moved delays, switches)") + rb('id="xl-tvals"', st.vals, "#", "Values", "Signal values at clock k on the graph (Simulation pane)")
           + (g.kind === "folded" ? rb('id="xl-tframe"', st.gv.frame !== false, "⬚", "Fold frame", "Dotted frame around the folded datapath in the block diagram (as Fig. 6.1(b), 6.4); off: as Fig. 6.12") : ""))
         + grp("Panes", Object.entries(PANES).map(([id, n]) => rb(`data-ptoggle="${id}"`, visible(id), "▣", n, `Show or close the ${n} pane`)).join("")
             + rb('id="xl-resetlay"', false, "⟲", "Reset", "Default pane layout"));
@@ -1185,7 +1260,26 @@
             ${i > 0 && x.values ? `<tr class="muted small"><td></td><td colspan="3" style="text-align:right">change</td>${delta(res[i - 1].values, x.values)}<td></td></tr>` : ""}`).join("")}
         </table></details>
         ${broken ? `<p class="bad">This branch stops at a step that no longer applies (for example after you changed N); go up or pick another branch.</p>` : ""}`;
-      const body = { tool: sidePane(), metrics: metricsPane(st.gaRes || st.mcache.get(g), res[0].values, st.gaRes ? "the edited JSON" : shownLabel), tech: techPane(), editor: editorPane(), sim: simPane, recipe: recipePane };
+      // lifetime charts of the folded design shown, or of the fold the Fold tool has checked (Parhi §6.3.1, DSP.Life)
+      const lfg = g.kind === "folded" ? g : st.live && st.live.preview && st.live.preview.kind === "folded" ? st.live.preview : null;
+      const ltVars = lfg && lfg.lifetimes ? Object.entries(lfg.lifetimes).map(([id, [tin, tout]]) => { const o = (lfg.ops || {})[id];
+          const label = o ? (o.op === "mult" ? "×" + String(o.gain ?? "").replace(/^\((.*)\)$/, "$1") : id) : id;
+          return { id, tin, tout, label, title: `${id}${o ? ` on ${o.unit}, slot ${o.order}` : " (input sample)"}: produced in cycle ${tin}, last used in cycle ${tout}; live in ${tout > tin ? `cycles ${tin + 1}…${tout}` : "no cycle (used at once)"}` }; })
+          .sort((a, b) => a.tin - b.tin || a.tout - b.tout || a.id.localeCompare(b.id)) : null;
+      const lifePane = !ltVars ? `<p class="muted small" style="margin-top:0">Lifetime charts show how long each intermediate value must be stored in a folded design, and so how many registers it needs (Parhi §6.3).
+          Fold the design first: Transform › Fold, then Check (or Apply).</p>`
+        : (() => { const D = lifetimeData(ltVars, lfg.N);
+          return `<div class="row small" style="margin-top:0;gap:10px;flex-wrap:wrap">
+            <label><input type="radio" name="xl-ltm" value="lin"${st.lt.circ ? "" : " checked"}> Linear chart</label>
+            <label><input type="radio" name="xl-ltm" value="circ"${st.lt.circ ? " checked" : ""}> Circular chart</label>
+            ${st.lt.circ ? "" : `<label title="Add the variables of later iterations, k·N cycles later (Fig. 6.7(c), 6.8)"><input type="checkbox" id="xl-ltper"${st.lt.per ? " checked" : ""}> all iterations (period N = ${lfg.N})</label>`}</div>
+            <p class="small" style="margin:4px 0">${g.kind === "folded" ? "" : '<span class="badge partial">preview of the checked fold</span> '}
+              Minimum registers = most values alive at once = <b>${D.max}</b> (circular chart maximum, <code>Fold.maxLive</code>; a lower bound for any allocation and reached, <code>Life.min_registers_at</code>);
+              the folded drawing uses ${lfg.unit_registers} (one chain per unit). Hover a variable to find it in the graph.</p>
+            <div class="lt-host" style="overflow:auto;max-height:520px">${st.lt.circ ? lifetimeCircularSVG(ltVars, lfg.N) : lifetimeLinearSVG(ltVars, lfg.N, st.lt.per)}</div>
+            <p class="muted small">○ produced (not stored in that cycle) · ● last use (stored through it) · a value is live from the cycle after it is produced up to its last use (p. 158 [174]).
+              ${st.lt.circ ? "Partition j collects cycles j, j + N, j + 2N, … of every lifetime (Fig. 6.9); the number in brackets is how many values are live there." : st.lt.per ? "Below each dashed line the next iteration starts; a + b = this iteration + later ones (Fig. 6.7(c))." : "One iteration only (Fig. 6.7(a)); tick “all iterations” to see the overlap that decides the register count."}</p>`; })();
+      const body = { tool: sidePane(), metrics: metricsPane(st.gaRes || st.mcache.get(g), res[0].values, st.gaRes ? "the edited JSON" : shownLabel), tech: techPane(), editor: editorPane(), sim: simPane, life: lifePane, recipe: recipePane };
       const title = { ...PANES, tool: `${T.ic} ${T.name}` };
       const stackHtml = (k) => { const vis = k.filter(visible), id = activeOf(k), c = st.layout.collapsed.includes(id);
         return `<section class="wb-pane${c ? " collapsed" : ""}" data-pane="${id}"><header title="Drag a tab to dock it; drop a pane here to stack it as a tab">
@@ -1211,6 +1305,7 @@
       on("#xl-zout", "onclick", () => { const s0 = q("#xl-gv svg"); if (s0 && s0._zoom) s0._zoom(1.3); });
       on("#xl-fit", "onclick", () => { const w0 = q("#xl-gv"); if (w0 && w0._gv) w0._gv.view = {}; gvRedraw(); });
       on("#xl-tcp", "onclick", () => { st.gv.cp = !st.gv.cp; render(); });
+      on("#xl-tdiff", "onclick", () => { st.gv.diff = st.gv.diff === false; render(); });
       on("#xl-tvals", "onclick", () => { st.vals = !st.vals; render(); });
       on("#xl-resetlay", "onclick", () => { st.layout = JSON.parse(JSON.stringify(DEF_LAYOUT)); saveLayout(); render(); });
       on("#xl-mback", "onclick", (e) => { e.preventDefault(); st.gaRes = null; render(); });
@@ -1254,6 +1349,25 @@
       on("#xl-clearsel", "onclick", () => { st.cut.clear(); st.split.clear(); st.r = {}; st.live = null; render(); });
       host.querySelectorAll('input[name="xl-gpos"]').forEach((el) => (el.onchange = () => { st.gpos = el.value; st.live = null; render(); }));
       on("#xl-tframe", "onclick", () => { st.gv.frame = st.gv.frame === false; render(); });
+      host.querySelectorAll('input[name="xl-ltm"]').forEach((el) => (el.onchange = () => { st.lt.circ = el.value === "circ"; render(); }));
+      on("#xl-ltper", "onchange", (e) => { st.lt.per = e.target.checked; render(); });
+      // cross-highlighting: a variable in the lifetime chart ↔ its operation in the graph (and any other view listening on
+      // the document event "dspkb:highlight", e.g. the dependence graph): keys are node ids, "×(a→b)" multipliers, "e:a>b" edges, units
+      const ltKeys = (v) => { const o = lfg && lfg.ops && lfg.ops[v], m = /^×\((.+)→(.+?)\)/.exec(v), k = [v];
+        if (o) k.push(o.unit); if (m) k.push(m[1], "e:" + m[1] + ">" + m[2]); if (lfg && !o) { k.push("input"); } return k; };
+      const applyHl = (keys) => { const K = new Set(keys || []);
+        host.querySelectorAll("#xl-gv [data-hl]").forEach((el) => el.classList.toggle("hl", K.has(el.dataset.hl)));
+        host.querySelectorAll(".lt-var[data-var]").forEach((el) => el.classList.toggle("hl", K.has(el.dataset.var))); };
+      const hl = (keys) => { applyHl(keys); document.dispatchEvent(new CustomEvent("dspkb:highlight", { detail: { source: "explorer", keys: keys || [] } })); };
+      host.querySelectorAll(".lt-var[data-var]").forEach((el) => { el.onmouseenter = () => hl(ltKeys(el.dataset.var)); el.onmouseleave = () => hl([]); });
+      const gvw = q("#xl-gv");
+      if (gvw) { gvw.onmouseover = (e) => { const t = e.target.closest && e.target.closest("[data-hl]"); if (!t) return;
+          const k = t.dataset.hl, vs = ltVars ? ltVars.filter((v) => ltKeys(v.id).includes(k)).map((v) => v.id) : [];
+          hl([k, ...vs.flatMap(ltKeys)]); };
+        gvw.onmouseleave = () => hl([]); }
+      if (!host._hlBound) { host._hlBound = true;
+        document.addEventListener("dspkb:highlight", (e) => { if (e.detail && e.detail.source !== "explorer" && document.body.contains(host)) host._applyHl(e.detail.keys); }); }
+      host._applyHl = applyHl;
       on("#xl-FN", "onchange", (e) => { st.FN = +e.target.value || 2; st.fsets = null; st.live = null; render(); });
       on("#xl-fpip", "onchange", (e) => { st.fpip = e.target.checked; st.live = null; render(); });
       on("#xl-fauto", "onclick", () => { st.fsets = null; st.live = null; render(); });
@@ -1301,7 +1415,8 @@
       const editing = (st.tool === "pipeline" || st.tool === "retime" || st.tool === "finegrain") && g === cur;
       const val = st.vals && sim && sim.val ? { val: (id) => (sim.val[id] ? sim.val[id][st.clk] : undefined), reg: (e) => (sim.val[e.from] && st.clk - e.delay >= 0 ? sim.val[e.from][st.clk - e.delay] : 0) } : {};
       const drawIt = (gr, note) => { const w = q("#xl-gv");
-        return graphView(w, gr, { tp: TP(), ctl: st.gv, extra: gr === g ? val : {}, note, pick: editing && gr === cur ? (st.tool === "finegrain"
+        const k0 = res.indexOf(shown), prevG = gr === g && k0 > 0 ? res[k0 - 1].graph : null;
+        return graphView(w, gr, { tp: TP(), ctl: st.gv, base: prevG, prev: st.gv.diff !== false ? prevG : null, extra: gr === g ? val : {}, note, pick: editing && gr === cur ? (st.tool === "finegrain"
           ? { selEdges: st.split, onEdge: (e) => { const k = e.from + ">" + e.to;
               if (!e.multiplier && (e.gain === 1 || e.gain === "1" || e.gain === undefined) || e.stage) { popup({ valid: false, checks: [{ id: "multipliers", ok: false, detail: `${e.from} → ${e.to}` }] }); return; }
               st.split.has(k) ? st.split.delete(k) : st.split.add(k); st.live = null; popup(null); keepView(); render(); } }
@@ -1650,7 +1765,7 @@
         const onCP = opts.cp && opts.cp.edges.has(e.from + ">" + e.to), isSel = opts.selEdges && opts.selEdges.has(e.from + ">" + e.to);
         const dPath = "M" + P.map((q) => q.join(" ")).join(" L");
         if (isSel) mk("path", { d: dPath, fill: "none", stroke: "#e07b00", "stroke-width": 9, "stroke-opacity": 0.45 }, E);
-        mk("path", { d: dPath, class: "edge", ...(onCP ? { style: "stroke:#d0312d;stroke-width:3" } : {}) }, E);
+        mk("path", { d: dPath, class: "edge", "data-hl": "e:" + e.from + ">" + e.to, ...(onCP ? { style: "stroke:#d0312d;stroke-width:3" } : {}) }, E);
         if (opts.onEdge) { const hit = mk("path", { d: dPath, fill: "none", stroke: "transparent", "stroke-width": 12, style: "cursor:pointer;pointer-events:stroke", class: "ehit" }, Hg);
           mk("title", {}, hit).textContent = `${e.from} → ${e.to}${e.delay ? `, ${e.delay} delay(s)` : ""}: click to ${isSel ? "remove from" : "add to"} the cutset`;
           hit.addEventListener("pointerdown", (ev) => ev.stopPropagation());
@@ -1662,13 +1777,13 @@
         if (block && e.stage) {
           // a split multiplier: the two parts of one triangle, one on each half of the branch, and the register (if any) after part 1
           const at2 = (t) => `translate(${x1 + (x2 - x1) * t},${y1 + (y2 - y1) * t})`;
-          mk("path", { d: e.stage === 1 ? "M -12 -11 L 2 -4.6 L 2 4.6 L -12 11 Z" : "M -2 -4.6 L 12 0 L -2 4.6 Z", class: "box", transform: `${at2(e.delay ? 0.3 : 0.5)} rotate(${ang})` }, E);
+          mk("path", { d: e.stage === 1 ? "M -12 -11 L 2 -4.6 L 2 4.6 L -12 11 Z" : "M -2 -4.6 L 12 0 L -2 4.6 Z", class: "box", "data-hl": `×(${e.from}→${e.to})`, transform: `${at2(e.delay ? 0.3 : 0.5)} rotate(${ang})` }, E);
           if (e.delay) { const c = mk("g", { transform: at2(0.72) }, E); mk("rect", { x: -14, y: -11, width: 28, height: 22, class: "box" }, c);
             mk("text", { x: 0, y: 5, class: "lbl small", "text-anchor": "middle" }, c).textContent = e.delay === 1 ? "D" : e.delay + "D"; }
         } else if (block && e.delay && mult) {
           // a multiplier and its registers on one branch, in their order: gain then D (default) or D then gain (delay_first)
           const at2 = (t) => `translate(${x1 + (x2 - x1) * t},${y1 + (y2 - y1) * t})`, tm = e.delay_first ? 0.7 : 0.3, td = e.delay_first ? 0.3 : 0.7;
-          mk("path", { d: "M -12 -11 L 12 0 L -12 11 Z", class: "box", transform: `${at2(tm)} rotate(${ang})` }, E);
+          mk("path", { d: "M -12 -11 L 12 0 L -12 11 Z", class: "box", "data-hl": `×(${e.from}→${e.to})`, transform: `${at2(tm)} rotate(${ang})` }, E);
           const c = mk("g", { transform: at2(td) }, E); mk("rect", { x: -14, y: -11, width: 28, height: 22, class: "box" }, c);
           mk("text", { x: 0, y: 5, class: "lbl small", "text-anchor": "middle" }, c).textContent = e.delay === 1 ? "D" : e.delay + "D";
         } else if (block && e.delay) {
@@ -1677,7 +1792,7 @@
           mk("text", { x: 0, y: 5, class: "lbl small", "text-anchor": "middle" }, c).textContent = e.delay === 1 ? "D" : e.delay + "D";
 
         } else if (block && mult) {
-          mk("path", { d: "M -12 -11 L 12 0 L -12 11 Z", class: "box", transform: `translate(${(x1 + x2) / 2},${(y1 + y2) / 2}) rotate(${ang})` }, E);
+          mk("path", { d: "M -12 -11 L 12 0 L -12 11 Z", class: "box", "data-hl": `×(${e.from}→${e.to})`, transform: `translate(${(x1 + x2) / 2},${(y1 + y2) / 2}) rotate(${ang})` }, E);
         } else mk("path", { d: "M 6 0 L -5 -4.5 L -5 4.5 Z", class: "arrow", transform: `translate(${mx},${my}) rotate(${ang})` }, E);
         if (opts.reg && e.delay) {
           const r = opts.reg(e), vert = Math.abs(px) > 0.7, cx = (x1 + x2) / 2, cy = (y1 + y2) / 2;
@@ -1696,7 +1811,7 @@
       }
       for (const [x, y] of dots) mk("circle", { cx: x, cy: y, r: 2.6, fill: "#111" }, E);
       for (const n of nodes) {
-        const g = mk("g", { class: "n", transform: `translate(${n.x},${n.y})`, style: "cursor:grab" }, Nd);
+        const g = mk("g", { class: "n", "data-hl": n.id, transform: `translate(${n.x},${n.y})`, style: "cursor:grab" }, Nd);
         mk("circle", { r: 14, fill: "transparent" }, g);
         if (n.op) {
           mk("circle", { r: 7, class: "ring" }, g);
@@ -1845,7 +1960,7 @@
     if (isFolded) {
       // block diagram: the folded datapath as in Parhi Fig. 6.4 (units, register chains, switches with their times);
       // SFG / DFG: the unit graph with the folded edges (D_F registers, switch time)
-      if (st.mode === "block") await drawFoldedBlock(svg, graph, { frame: o.ctl ? o.ctl.frame !== false : true });
+      if (st.mode === "block") await drawFoldedBlock(svg, graph, { frame: o.ctl ? o.ctl.frame !== false : true, base: o.base, diff: !!o.prev });
       else await drawGraph(svg, contractDFG(graph), {});
       if (st.view.w) svg.setAttribute("viewBox", `${st.view.x} ${st.view.y} ${st.view.w} ${st.view.h}`);
       svgPanZoom(svg, st.view);
@@ -1855,6 +1970,7 @@
     if (st.mode === "dfg") {
       const d = contractDFG(isDFG ? graph : GM.toDFG(graph));
       await drawGraph(svg, d, { cp: st.cp ? new Set(st.cpInfo.path || []) : null });
+      markAdded(svg, graph, o.prev);
       if (st.view.w) svg.setAttribute("viewBox", `${st.view.x} ${st.view.y} ${st.view.w} ${st.view.h}`);
       svgPanZoom(svg, st.view);
       return;
@@ -1864,6 +1980,7 @@
       else if (firPos) Object.assign(st.pos, firPos);
     }
     drawGridSFG(svg, graph, [], { mode: st.mode, pos: st.pos, view: st.view, cp: st.cp ? st.cpInfo.sets : null, ...(o.extra || {}), ...(o.pick || {}) });
+    markAdded(svg, graph, o.prev);
     if (o.note) { const p = document.createElement("p"); p.className = "muted small"; p.style.padding = "0 10px"; p.textContent = o.note; wrap.querySelector(".sfg-wrap").appendChild(p); }
     // the critical path spelled out with each operation's time (T_M = 2, T_A = 1 u.t.), so the number can be checked by hand
     const path = st.cpInfo.path || [];
@@ -1881,6 +1998,24 @@
       p.innerHTML = `<span style="color:#d0312d">critical path</span>: ${parts.join(" → ")} = <b>${tot} u.t.</b> <span class="muted">(times in brackets; a multiplier sits on its branch, so the red path starts at the branch's source node)</span>`;
       wrap.querySelector(".sfg-wrap").appendChild(p);
     }
+  }
+
+  /** What the latest step added: nodes that are new, and edges that are new or whose delays / pipeline stage changed
+      (marked by the data-hl keys the drawers put on nodes "id", edges "e:a>b" and multipliers "×(a→b)"). */
+  function addedKeys(graph, prev) {
+    if (!prev || prev.kind === "folded") return null;
+    const pn = new Set(prev.nodes.map((n) => n.id)), pe = new Map(prev.edges.map((e) => [e.from + ">" + e.to, e])), K = new Set();
+    // copy 0 of an unfolded / parallel node ("a1_0") is the original node; the other copies are new
+    const nm = (id) => (pn.has(id) ? id : /_0$/.test(id) && pn.has(id.slice(0, -2)) ? id.slice(0, -2) : id);
+    for (const n of graph.nodes) if (!pn.has(nm(n.id))) K.add(n.id);
+    for (const e of graph.edges) { const q = pe.get(nm(e.from) + ">" + nm(e.to));
+      if (!q) { K.add("e:" + e.from + ">" + e.to); K.add(`×(${e.from}→${e.to})`); }
+      else if ((q.delay || 0) !== (e.delay || 0) || (q.stage || 0) !== (e.stage || 0) || !!q.delay_first !== !!e.delay_first) K.add("e:" + e.from + ">" + e.to); }
+    return K;
+  }
+  function markAdded(svg, graph, prev) {
+    const K = addedKeys(graph, prev); if (!K || !K.size) return;
+    svg.querySelectorAll("[data-hl]").forEach((el) => { if (K.has(el.dataset.hl)) el.classList.add("added"); });
   }
 
   /** Critical path from the analyzer (details.critical_path_nodes, multipliers appear as "×(a→b)") → {nodes, edges} sets. */
@@ -2460,6 +2595,74 @@ M ${o(c).mults}, A ${o(c).adds}, R ${o(c).regs}, L ${c.intrinsics.par}; cp ops/s
   /** A folded architecture drawn like Parhi Fig. 6.4: each unit with a switch (multiplexer) per input, the register chain at
       each unit's output (one tapped chain per unit, its length the longest D_F of the edges leaving it), and on every switch
       input the time N·l + v at which it is selected. Optional dotted frame around the folded datapath (Fig. 6.1(b)). */
+  /** Positions for the folded block diagram that follow the drawing of the design before folding, and orthogonal edge
+      routes; returns an ELK-like result {children, edges, width, height, x0, y0} or null when the base has no layout. */
+  function foldedPlaces(base, fg, nodes, lab, edges) {
+    const B0 = firPositions(base);
+    if (!B0) return null;
+    const ops = fg.ops, at = {}, RW = 40;   // RW: room per register in a chain
+    const opPos0 = (v) => { const m = /^×\((.+)→(.+?)\)/.exec(v);
+      if (m && B0[m[1]] && B0[m[2]]) return [(B0[m[1]][0] + B0[m[2]][0]) / 2, (B0[m[1]][1] + B0[m[2]][1]) / 2];
+      return B0[v] || null; };
+    // the input's register chain replaces the original delay line: the register that feeds an operation sits in that
+    // operation's column. Stretch the whole drawing evenly (never reshuffle it) until the registers fit between columns.
+    const anchors = {};
+    for (const e of fg.folded_edges) if (fg.io[e.from] === "input") { const q = opPos0(e.to); if (q) (anchors[e.from] = anchors[e.from] || []).push([e.DF, q[0]]); }
+    let S = 1.5;
+    for (const [src, A] of Object.entries(anchors)) {
+      const pts = [[0, B0[src][0]], ...A].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+      anchors[src] = pts.filter((p, i) => !i || p[0] !== pts[i - 1][0]);
+      for (let i = 1; i < anchors[src].length; i++) { const [d1, x1] = anchors[src][i - 1], [d2, x2] = anchors[src][i];
+        if (x2 > x1) S = Math.max(S, ((d2 - d1) * RW + 10) / (x2 - x1)); else { delete anchors[src]; break; } } }
+    S = Math.min(S, 6);
+    const B = Object.fromEntries(Object.entries(B0).map(([k, [x, y]]) => [k, [x * S, y * 1.5]]));
+    const opPos = (v) => { const q = opPos0(v); return q && [q[0] * S, q[1] * 1.5]; };
+    const chainX = (src, d) => { const A = anchors[src]; if (!A) return null;
+      for (let i = 1; i < A.length; i++) if (d <= A[i][0]) { const [d1, x1] = A[i - 1], [d2, x2] = A[i]; return (x1 + (x2 - x1) * (d - d1) / (d2 - d1)) * S; }
+      const [dl, xl] = A[A.length - 1]; return xl * S + (d - dl) * RW; };
+    const box = (id, cx, cy) => { const n = nodes.find((q) => q.id === id); at[id] = { id, x: cx - n.width / 2, y: cy - n.height / 2, width: n.width, height: n.height }; };
+    // 1. fixed: input/output and the units (at the operation they run in their first time slot)
+    for (const n of nodes) if (lab[n.id].kind === "io") { const q = B[n.id]; if (!q) return null; box(n.id, q[0], q[1]); }
+    for (const n of nodes) if (lab[n.id].kind === "mult" || lab[n.id].kind === "add") {
+      const first = Object.entries(ops).filter(([, o]) => o.unit === n.id).sort((a, b) => a[1].order - b[1].order)[0];
+      const q = first && opPos(first[0]); if (!q) return null; box(n.id, q[0], q[1]); }
+    // 2. the rest, each placed by its anchor and moved down (only) until it is free
+    const placed = () => Object.values(at);
+    const hit = (a, b) => a.x < b.x + b.width + 6 && b.x < a.x + a.width + 6 && a.y < b.y + b.height + 6 && b.y < a.y + a.height + 6;
+    const put = (id, cx, cy) => { box(id, cx, cy); const me = at[id]; let k = 0;
+      while (placed().some((o) => o !== me && hit(me, o)) && k++ < 60) me.y += 14; };
+    for (const n of nodes) if (lab[n.id].kind === "coef") { const u = at[n.id.slice(2)]; put(n.id, u.x - n.width / 2 - 12, u.y + u.height / 2); }
+    const muxes = nodes.filter((n) => lab[n.id].kind === "mux");
+    for (const n of muxes) { const [u, i] = n.id.slice(2).split("|"), U = at[u], k = muxes.filter((m) => m.id.slice(2).split("|")[0] === u).length;
+      put(n.id, U.x - 30, U.y + U.height / 2 + (+i - (k - 1) / 2) * (n.height + 8)); }
+    const regs = nodes.filter((n) => lab[n.id].kind === "reg");
+    for (const n of regs) { const [, src, d] = n.id.split(":"), S = at[src];
+      const prev = +d === 1 ? S : at[`R:${src}:${+d - 1}`];
+      const isIo = lab[src] && lab[src].kind === "io";
+      const cx = isIo && chainX(src, +d) !== null ? chainX(src, +d) : prev.x + prev.width + 14 + n.width / 2;
+      put(n.id, cx, +d === 1 && !isIo ? S.y + S.height + 26 : prev.y + prev.height / 2); }
+    // 3. orthogonal routes: leave the source on the right, enter the target from the left; backward edges go round below
+    const all = placed(), yMax = Math.max(...all.map((c) => c.y + c.height));
+    const inCount = {}, inIdx = {}; edges.forEach((e, i) => { inIdx[i] = inCount[e.to] = (inCount[e.to] || 0) + 1; });
+    let back = 0;
+    const R = edges.map((e, i) => { const a = at[e.from], b = at[e.to], k = inCount[e.to], j = inIdx[i] - 1;
+      const sx = a.x + a.width, sy = a.y + a.height / 2, tx = b.x, ty = b.y + (k > 1 ? (b.height * (j + 1)) / (k + 1) : b.height / 2);
+      let pts;
+      if (lab[e.from].kind === "coef") pts = [{ x: a.x + a.width / 2, y: a.y + a.height }, { x: a.x + a.width / 2, y: b.y + b.height / 2 }, { x: b.x, y: b.y + b.height / 2 }];
+      else if (tx >= sx + 12) { const mx = Math.max(sx + 6, tx - 10 - 5 * j);
+        pts = Math.abs(sy - ty) < 0.5 ? [{ x: sx, y: sy }, { x: tx, y: ty }] : [{ x: sx, y: sy }, { x: mx, y: sy }, { x: mx, y: ty }, { x: tx, y: ty }]; }
+      else if (a.y + a.height < b.y - 4) {   // source above and to the right (a tap of the delay line): drop down in front of the target
+        const yc = b.y - 10 - 6 * j, xc = tx - 12 - 5 * j;
+        pts = [{ x: a.x + a.width / 2, y: a.y + a.height }, { x: a.x + a.width / 2, y: yc }, { x: xc, y: yc }, { x: xc, y: ty }, { x: tx, y: ty }]; }
+      else { const yb = yMax + 18 + 9 * back++;
+        pts = [{ x: sx, y: sy }, { x: sx + 8, y: sy }, { x: sx + 8, y: yb }, { x: tx - 12, y: yb }, { x: tx - 12, y: ty }, { x: tx, y: ty }]; }
+      const lt = e.label ? [{ text: e.label, width: e.label.length * 6.2 + 6, height: 12, x: pts[pts.length - 2].x - (e.label.length * 6.2 + 6) - 2, y: ty - 13 }] : [];
+      return { id: "e" + i, sections: [{ startPoint: pts[0], bendPoints: pts.slice(1, -1), endPoint: pts[pts.length - 1] }], labels: lt }; });
+    const xs = all.map((c) => c.x), ys = all.map((c) => c.y);
+    const x0 = Math.min(...xs) - 40, y0 = Math.min(...ys) - 30;
+    return { children: all, edges: R, x0, y0, width: Math.max(...all.map((c) => c.x + c.width)) - x0 + 20, height: yMax + 18 + 9 * back - y0 + 10 };
+  }
+
   async function drawFoldedBlock(svg, fg, opts = {}) {
     const NS = "http://www.w3.org/2000/svg", N = fg.N;
     const mk = (t, a, p) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); p.appendChild(e); return e; };
@@ -2503,11 +2706,14 @@ M ${o(c).mults}, A ${o(c).adds}, R ${o(c).regs}, L ${c.intrinsics.par}; cp ops/s
     }
     for (const o of outs) edges.push({ from: o.src, to: o.to, label: fmtSlots([o.slot]) });
     const tw = (t) => t.length * 6.2 + 6;
-    const res = await new window.ELK().layout({ id: "f", layoutOptions: { "elk.algorithm": "layered", "elk.direction": "RIGHT", "elk.edgeRouting": "ORTHOGONAL",
+    // Layout. With the design before folding (opts.base) every unit stays where its first operation was drawn (book grid or
+    // ELK), the input/output keep their places, register chains run along the row of their source and switches sit just
+    // in front of their unit; anything that would overlap moves down only, one step at a time. Without a base: ELK.
+    const res = (opts.base && foldedPlaces(opts.base, fg, nodes, lab, edges)) || await new window.ELK().layout({ id: "f", layoutOptions: { "elk.algorithm": "layered", "elk.direction": "RIGHT", "elk.edgeRouting": "ORTHOGONAL",
         "elk.spacing.nodeNode": "26", "elk.layered.spacing.nodeNodeBetweenLayers": "44", "elk.edgeLabels.placement": "CENTER", "elk.layered.feedbackEdges": "true" },
       children: nodes, edges: edges.map((e, i) => ({ id: "e" + i, sources: [e.from], targets: [e.to], labels: e.label ? [{ text: e.label, width: tw(e.label), height: 12 }] : [] })) });
     const W = res.width + 60, H = res.height + 70;
-    svg.setAttribute("viewBox", `-30 -40 ${W} ${H}`); svg.style.width = "100%"; svg.style.maxWidth = W * 1.25 + "px"; svg.style.height = "auto";
+    svg.setAttribute("viewBox", `${(res.x0 || 0) - 30} ${(res.y0 || 0) - 40} ${W} ${H}`); svg.style.width = "100%"; svg.style.maxWidth = W * 1.25 + "px"; svg.style.height = "auto";
     const m = mk("marker", { id: "farr", viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" }, mk("defs", {}, svg));
     mk("path", { d: "M0 0 L10 5 L0 10 z", fill: "#111" }, m);
     const C = Object.fromEntries(res.children.map((c) => [c.id, c]));
@@ -2527,7 +2733,7 @@ M ${o(c).mults}, A ${o(c).adds}, R ${o(c).regs}, L ${c.intrinsics.par}; cp ops/s
       }
     });
     for (const n of nodes) {
-      const c = C[n.id], L = lab[n.id], g = mk("g", { transform: `translate(${c.x},${c.y})` }, svg), w = c.width, h = c.height;
+      const c = C[n.id], L = lab[n.id], g = mk("g", { transform: `translate(${c.x},${c.y})`, "data-hl": /^(R|C):/.test(n.id) ? n.id.split(":")[1] : /^M:/.test(n.id) ? n.id.slice(2).split("|")[0] : n.id }, svg), w = c.width, h = c.height;
       if (L.kind === "io") { mk("circle", { cx: w / 2, cy: h / 2, r: w / 2, fill: "#fff", stroke: "#111" }, g); mk("text", { x: w / 2, y: -6, "text-anchor": "middle", "font-size": 12, "font-style": "italic", "font-family": "Times New Roman, serif" }, g).textContent = L.text; }
       else if (L.kind === "mult" || L.kind === "add") {
         mk("circle", { cx: w / 2, cy: h / 2, r: w / 2, fill: L.kind === "mult" ? "#fff6dc" : "#eef3fb", stroke: "#111", "stroke-width": 1.3 }, g);
@@ -2539,6 +2745,7 @@ M ${o(c).mults}, A ${o(c).adds}, R ${o(c).regs}, L ${c.intrinsics.par}; cp ops/s
         mk("rect", { width: w, height: h, fill: "#fff", stroke: "#999", "stroke-dasharray": "2 2", rx: 3 }, g);
         L.text.forEach((t, i) => { mk("text", { x: 7, y: 15 + 14 * i, "font-size": 11, "font-family": "Times New Roman, serif", "font-style": "italic" }, g).textContent = t; });
       }
+      if (opts.diff && (L.kind === "mux" || L.kind === "coef")) g.classList.add("added");
       mk("title", {}, g).textContent = L.kind === "reg" ? `register ${n.id.split(":")[2]} of the chain at ${n.id.split(":")[1]}` : L.kind === "mux" ? "switch: selects the input labelled with the current time N·l + v" : L.kind === "coef" ? "coefficient switch (time slot of each multiplication)" : n.id;
     }
   }
@@ -2580,7 +2787,7 @@ M ${o(c).mults}, A ${o(c).adds}, R ${o(c).regs}, L ${c.intrinsics.par}; cp ops/s
     });
     for (const c of res.children) {
       const n = nodes.find((x) => String(x.id) === c.id);
-      const g = mk("g", { transform: `translate(${c.x + c.width / 2},${c.y + c.height / 2})`, class: "gnode", "data-id": c.id }, svg);
+      const g = mk("g", { transform: `translate(${c.x + c.width / 2},${c.y + c.height / 2})`, class: "gnode", "data-id": c.id, "data-hl": c.id }, svg);
       const r = c.width / 2;
       if (isIO(n)) mk("circle", { r, fill: "#fff", stroke: "#111", "stroke-width": 1.2 }, g);
       else if (n.op === "node" || !n.op) mk("circle", { r: 4, fill: "#111" }, g);

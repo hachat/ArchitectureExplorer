@@ -106,6 +106,12 @@ def _bellman_ford(nodes: list[str], cons: list[tuple[str, str, int]]) -> dict | 
     return None
 
 
+def circular_chart(lifetimes, N: int) -> list[int]:
+    """Circular lifetime chart (Fig. 6.9, DSP.Fold.liveAt): live variables in each time partition j < N, counting cycles
+    T_in + 1 … T_out of every lifetime modulo N. Its maximum is the minimum register count (DSP.Life.min_registers_eq_maxLive)."""
+    return [sum(sum(1 for t in range(a + 1, b + 1) if t % N == j) for a, b in lifetimes) for j in range(N)]
+
+
 def plan(graph: dict, N: int, sets: dict | None = None, pipelined: bool = True, t_mult: float = 2.0,
          t_add: float = 1.0) -> dict:
     """Check a folding and compute everything for the folded architecture (without building it)."""
@@ -181,7 +187,7 @@ def plan(graph: dict, N: int, sets: dict | None = None, pipelined: bool = True, 
         chain[unit(t["from"])] = max(chain[unit(t["from"])], t["DF_r"])
         longest[t["from"]] = max(longest[t["from"]], t["DF_r"])
     life = {v: (order(v) + Pof(v), order(v) + Pof(v) + longest[v]) for v in ops + ins}
-    live = [sum(sum(1 for i in range(b - a) if (a + 1 + i) % N == j) for a, b in life.values()) for j in range(N)]
+    live = circular_chart(life.values(), N)
     units = sorted({sets[v][0] for v in ops}, key=lambda h: (h[0] != "M", int(h[1:]) if h[1:].isdigit() else 0, h))
     return {"checks": checks, "valid": True, "N": N, "P": P, "clock": clock, "pipelined": pipelined, "sets": sets,
             "r": {v: x for v, x in r.items() if x}, "table": table, "latency": lat, "units": units,

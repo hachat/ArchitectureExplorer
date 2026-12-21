@@ -1424,11 +1424,13 @@
      }
     },
     "registers": {
-     "formula": "minimum = max over the N time partitions of the live variables, lifetimes [u + P_U, u + P_U + max_V D_F(U → V)] (§6.3.1, Table 6.4); reached by forward-backward allocation (§6.3.2)",
-     "status": "book",
+     "formula": "minimum = maxLive = max over the N time partitions of the live variables (circular lifetime chart), lifetimes [u + P_U, u + P_U + max_V D_F(U → V)] (§6.3.1, Table 6.4); a lower bound for every allocation and reached (§6.3.2)",
+     "status": "proved-general",
      "lean": [
       "Fold.Folding.lifetimes",
-      "Fold.maxLive"
+      "Fold.maxLive",
+      "Life.min_registers_eq_maxLive",
+      "Life.periodicLive_steady"
      ],
      "example": {
       "value": "biquad: 2 registers (Fig. 6.14–6.16)",

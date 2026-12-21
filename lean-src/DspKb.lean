@@ -28,5 +28,6 @@ import DspKb.Area
 import DspKb.IIR
 import DspKb.Retiming
 import DspKb.Folding
+import DspKb.Lifetime
 import DspKb.PPA
 import DspKb.CatalogCheck

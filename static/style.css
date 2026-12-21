@@ -341,6 +341,16 @@ nav .menu.shut .menu-items { display: none; }
 .spec { margin-top: 6px; padding: 4px 8px; border-radius: 4px; font-size: 12px; }
 .spec.ok { background: #eef7ee; border: 1px solid #bfe0bf; } .spec.bad { background: #fbeeee; border: 1px solid #ecc4c4; }
 .mc i { font-style: normal; color: #777; font-size: 10px; }
+/* cross-highlighting between the lifetime charts, the graph canvas and other views (event "dspkb:highlight") */
+#xl-gv [data-hl].hl { filter: drop-shadow(0 0 3px #ff8a00) drop-shadow(0 0 2px #ff8a00); }
+#xl-gv path.edge.hl { stroke: #ff8a00 !important; stroke-width: 3.5 !important; }
+.lt-var.hl .lt-bar { stroke: #ff8a00; stroke-width: 5; }
+.lt-var.hl text { font-weight: bold; fill: #b35c00; }
+.lt-var:hover .lt-bar { stroke-width: 5; }
+/* what the latest transformation added (View › Changes) */
+#xl-gv .added:not(path) { filter: drop-shadow(0 0 2px #19a35b) drop-shadow(0 0 2px #19a35b); }
+#xl-gv path.added { stroke: #19a35b !important; }
+#xl-gv path.edge.added { stroke-width: 2.6 !important; }
 
 .py-toast { position: fixed; right: 16px; bottom: 16px; z-index: 50; max-width: 420px; padding: 10px 14px; border-radius: 8px;
   background: #1d1d1b; color: #fff; font-size: 13.5px; box-shadow: 0 4px 14px rgba(0,0,0,.25); display: none; }

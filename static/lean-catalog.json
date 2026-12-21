@@ -540,6 +540,19 @@
      "onto": "fold"
     },
     {
+     "id": "lifetime",
+     "num": "X17",
+     "title": "Lifetime analysis: linear and circular lifetime charts, minimum registers (§6.3)",
+     "status": "done",
+     "type": "lifetime",
+     "book": {
+      "section": "6.3.1–6.3.2",
+      "pdf_page": 173
+     },
+     "file": "DspKb/Lifetime.lean",
+     "onto": "lifetime"
+    },
+    {
      "id": "ppa",
      "num": "X14",
      "title": "PPA cost model and Pareto optimality (power, performance, area)",

@@ -18,6 +18,7 @@ import DspKb.IIR
 import DspKb.Retiming
 import DspKb.PPA
 import DspKb.Folding
+import DspKb.Lifetime
 
 #check @DSP.Area.area
 #check @DSP.Area.ffa22_area_W16
@@ -107,6 +108,8 @@ import DspKb.Folding
 #check @DSP.GDFG.unfold
 #check @DSP.GDFG.unfold_delayCount
 #check @DSP.GDFG.unfold_edgeCount
+#check @DSP.Life.min_registers_eq_maxLive
+#check @DSP.Life.periodicLive_steady
 #check @DSP.LowPower.breakEven
 #check @DSP.LowPower.eq315
 #check @DSP.LowPower.eq323
