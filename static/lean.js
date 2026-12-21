@@ -1826,10 +1826,14 @@
       const t = succs(n.id).find((q) => q.s !== undefined); n.x = XF - 1.4 * DX; n.y = t ? t.y : Y0;
     }
     const used = new Set();
+    const indeg = {}; for (const e of edges) indeg[e.to] = (indeg[e.to] || 0) + 1;
+    const pos = opts.pos || {}, mode = opts.mode || "sfg", block = mode === "block";
+    // an output fed by several branches is a sum: in the block diagram it gets its own adder just in front of the terminal
+    const outAdd = (n) => block && n.op === "output" && (indeg[n.id] || 0) >= 2, OA = 2 * GRID;
     const postN = nodes.filter((n) => after.has(n.id)).sort((a, b) => dep(a) - dep(b));
     for (const n of postN) {
       const isOut = n.op === "output", maxD = Math.max(0, ...postN.map(dep));
-      n.x = xEnd + DX * (isOut ? maxD + 1.6 : dep(n) + 1);
+      n.x = xEnd + DX * (isOut ? maxD + 1.6 : dep(n) + 1) + (outAdd(n) ? OA : 0);
       const ps = preds(n.id).filter((q) => q.y !== undefined);
       // an output sits level with its zero-delay contribution from the lowest-numbered sub-filter
       const p0 = ps.find((q, i) => !edges.find((e) => e.from === q.id && e.to === n.id).delay) || ps[0];
@@ -1837,9 +1841,7 @@
       y = snap(y); while (used.has(n.x + ":" + y)) y += GRID * 2; used.add(n.x + ":" + y); n.y = y;
     }
     for (const n of nodes) { n.x = snap(n.x ?? 0); n.y = snap(n.y ?? 0); }
-    const pos = opts.pos || {}, mode = opts.mode || "sfg", block = mode === "block";
     for (const n of nodes) if (pos[n.id]) [n.x, n.y] = pos[n.id];
-    const indeg = {}; for (const e of edges) indeg[e.to] = (indeg[e.to] || 0) + 1;
     const isAdd = (n) => block && !n.op && (indeg[n.id] || 0) >= 2;
     const fmtV = (v) => (Number.isInteger(v) ? String(v) : v.toFixed(2));
 
@@ -1871,15 +1873,16 @@
       const preSrc = [...new Set(edges.filter((e) => !after.has(e.to) && by[e.from].s === undefined).map((e) => e.from))];
       const dots = [];
       for (const e of edges) {
-        const s = by[e.from], d = by[e.to];
+        const s = by[e.from], d0 = by[e.to], oa = outAdd(d0);
+        const d = oa ? { ...d0, x: d0.x - OA } : d0;   // branches into a summing output end at its adder
         let pts;
         if (s.x === d.x || s.y === d.y) pts = [[s.x, s.y], [d.x, d.y]];
         else if (!ffaLay) {  // any other graph: a short vertical run just before the target (one bus column per incoming edge)
           const ps = preds(e.to).filter((q) => q.x !== d.x && q.y !== d.y).map((q) => q.id);
           const bx = d.x - (s.x < d.x ? 1 : -1) * GRID * (1 + Math.max(0, ps.indexOf(e.from))); pts = [[s.x, s.y], [bx, s.y], [bx, d.y], [d.x, d.y]]; }
         else if (!after.has(e.to)) { const bx = s.x + GRID * (2 + 2 * rank(preSrc, e.from)); pts = [[s.x, s.y], [bx, s.y], [bx, d.y], [d.x, d.y]]; dots.push([bx, s.y]); }
-        else { const ps = preds(e.to).map((q) => q.id); const bx = d.x - GRID * (2 + 2 * (ps.length - 1 - rank(ps, e.from))); pts = [[s.x, s.y], [bx, s.y], [bx, d.y], [d.x, d.y]]; dots.push([bx, d.y]); }
-        const rS = s.op ? 7 : isAdd(s) ? 11 : 0, rD = d.op ? 7 : isAdd(d) ? 11 : 0, P = pts.map((q) => q.slice());
+        else { const ps = preds(e.to).map((q) => q.id); const bx = d.x - GRID * (2 + 2 * (ps.length - 1 - rank(ps, e.from))); pts = [[s.x, s.y], [bx, s.y], [bx, d.y], [d.x, d.y]]; if (!oa) dots.push([bx, d.y]); }
+        const rS = s.op ? 7 : isAdd(s) ? 11 : 0, rD = oa || isAdd(d) ? 11 : d.op ? 7 : 0, P = pts.map((q) => q.slice());
         const sh = (i, j, r) => { const dx = P[j][0] - P[i][0], dy = P[j][1] - P[i][1], l = Math.hypot(dx, dy) || 1; P[i][0] += dx / l * r; P[i][1] += dy / l * r; };
         sh(0, 1, rS); sh(P.length - 1, P.length - 2, rD);
         const onCP = opts.cp && opts.cp.edges.has(e.from + ">" + e.to), isSel = opts.selEdges && opts.selEdges.has(e.from + ">" + e.to);
@@ -1930,6 +1933,14 @@
         t.textContent = txt;
       }
       for (const [x, y] of dots) mk("circle", { cx: x, cy: y, r: 2.6, fill: "#111" }, E);
+      for (const n of nodes) if (outAdd(n)) {      // the output's adder and the wire from it to the terminal
+        const ax = n.x - OA, onCP = opts.cp && opts.cp.nodes.has(n.id);
+        mk("path", { d: `M ${ax + 11} ${n.y} L ${n.x - 7} ${n.y}`, class: "edge", ...(onCP ? { style: "stroke:#d0312d;stroke-width:3" } : {}) }, E);
+        const g = mk("g", { transform: `translate(${ax},${n.y})`, "data-hl": n.id }, E);
+        mk("circle", { r: 11, fill: "#fff", stroke: onCP ? "#d0312d" : "#111", "stroke-width": onCP ? 2.4 : 1.4 }, g);
+        mk("path", { d: "M -5 0 H 5 M 0 -5 V 5", stroke: "#111", "stroke-width": 1.4 }, g);
+        mk("title", {}, g).textContent = `adder: ${n.id} is the sum of its ${indeg[n.id]} incoming branches`;
+      }
       for (const n of nodes) {
         const g = mk("g", { class: "n", "data-hl": n.id, transform: `translate(${n.x},${n.y})`, style: "cursor:grab" }, Nd);
         mk("circle", { r: 14, fill: "transparent" }, g);
