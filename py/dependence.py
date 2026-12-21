@@ -9,6 +9,11 @@ tests/test_dependence.py checks this module against the Lean tables and against 
                              linear mapping: processor pᵀI, time sᵀI, feasibility (7.2)/(7.3), HUE = 1/|sᵀd|, edge
                              mapping (pᵀe, sᵀe) with edge reversal where sᵀe < 0, and the systolic array it gives.
 * unrolled(graph, K)         the DG of any SFG/DFG over K iterations: (u, n) → (v, n + w), no delays; ASAP schedule.
+* matmul(R, C, K, solution | d, P, s, A, B)
+                             §7.5: the 3D DG of C = A·B mapped to a 2D array by (d, Pᵀ, s) (Systolic.lean, Mapping3), run
+                             clock by clock as the Lean `Exec.Run` semantics prescribes (DG.matArray_correct).
+* delay_schedule(d, p, s, edges, N1)
+                             §7.6: DGs with delays, link delay sᵀe + w·N′·|sᵀd| ≥ T_x per edge, eq. (7.24) (DG.delaySched_iff).
 """
 from __future__ import annotations
 
@@ -51,7 +56,7 @@ DESIGNS = {
 
 LEAN = ["DG.DepGraph.acyclic_of_schedule", "DG.ofGDFG_periodic_iff", "DG.firDG_correct", "DG.Mapping.injective",
         "DG.Mapping.edge_uniform", "DG.Mapping.proc_along", "DG.Mapping.time_along", "DG.Mapping.respects", "DG.designs_feasible",
-        "DG.designs_hue"]
+        "DG.designs_hue", "DG.Exec.run_correct", "DG.firArray_correct", "DG.designs_compute_fir"]
 
 
 class DGError(ValueError):
@@ -214,6 +219,152 @@ def unrolled(graph: dict, K: int = 4, t_mult: float = 2.0, t_add: float = 1.0) -
             "nodes": dg_nodes, "edges": dg_edges, "asap_span": span,
             "note": "one node per operation and iteration; a DFG edge with w delays links iteration n to iteration n + w",
             "lean": ["DG.ofGDFG", "DG.ofGDFG_periodic_iff", "DG.DepGraph.acyclic_of_schedule"], "book": [BOOK["dg"]]}
+
+
+# ------------------------------------------------------------------------------------------------ §7.5 matrix product
+MAT_EDGES = [{"id": "a", "e": (0, 1, 0), "label": "A(i, t) moves along j"},
+             {"id": "b", "e": (1, 0, 0), "label": "B(t, j) moves along i"},
+             {"id": "c", "e": (0, 0, 1), "label": "C(i, j) accumulates along t"}]
+
+# Solutions 1–6 of §7.5 as in Systolic.lean (Solution 2 with the corrected Pᵀ row (0 1 1); see errata)
+MAT_SOLUTIONS = {
+    "sol1": {"d": (0, 0, 1), "P": ((1, 0, 0), (0, 1, 0)), "s": (1, 1, 1), "name": "Solution 1 (Fig. 7.19)"},
+    "sol2": {"d": (1, 1, -1), "P": ((1, 0, 1), (0, 1, 1)), "s": (1, 1, 1), "name": "Solution 2, Pᵀ row 2 corrected to (0 1 1) (Fig. 7.20)"},
+    "sol3": {"d": (1, 0, 1), "P": ((1, 0, -1), (0, 1, 0)), "s": (1, 1, 1), "name": "Solution 3"},
+    "sol4": {"d": (1, 1, 1), "P": ((1, 0, -1), (0, 1, -1)), "s": (1, 1, 1), "name": "Solution 4 (hexagonal)"},
+    "sol5": {"d": (0, 1, -1), "P": ((0, 1, 1), (1, 0, 0)), "s": (1, 2, 1), "name": "Solution 5"},
+    "sol6": {"d": (2, 1, 1), "P": ((1, -1, -1), (0, 1, -1)), "s": (1, 1, 1), "name": "Solution 6"},
+    "sol2_printed": {"d": (1, 1, -1), "P": ((1, 0, 1), (1, 1, 1)), "s": (1, 1, 1), "name": "Solution 2 as printed (p. 208): infeasible"},
+    "sol7_printed": {"d": (-1, -1, 2), "P": ((1, 1, 0), (1, -1, 0)), "s": (1, 2, 1), "name": "Solution 7 as printed (p. 210): infeasible"},
+}
+BOOK["matmul"] = {"what": "§7.5 2D systolic arrays for matrix multiplication, Solutions 1–7, Table 7.9", "printed": 205, "pdf": 220}
+BOOK["delays"] = {"what": "§7.6 systolic design for DGs with delays, (7.24), Example 7.6.1, Table 7.10", "printed": 210, "pdf": 225}
+
+
+def dot3(a, b) -> int:
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+
+def cross(a, b):
+    return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+
+
+def _vec3(v, name: str):
+    try:
+        a, b, c = v
+        return int(a), int(b), int(c)
+    except (TypeError, ValueError):
+        raise DGError(f"{name} must be three integers [a, b, c]")
+
+
+def matmul(R: int = 3, C: int = 3, K: int = 3, solution: str | None = "sol1", d=None, P=None, s=None, A=None, B=None) -> dict:
+    """2D systolic array for C = A·B (R × K times K × C) from the 3D DG node (i, j, t): c += a·b (§7.5).
+    Checks Pᵀd = 0, sᵀd ≠ 0, rank Pᵀ = 2 (Mapping3.Feasible), maps every node to processor Pᵀ(i, j, t) and clock sᵀ(i, j, t),
+    and runs the array: a cell reads each input from the neighbour Pᵀe away, sᵀe clocks earlier, or from the host when that
+    neighbour is idle (Exec.Run). DG.matArray_correct proves the result is A·B for every feasible mapping."""
+    if not (1 <= R <= 12 and 1 <= C <= 12 and 1 <= K <= 12):
+        raise DGError("R, C and K must be 1…12")
+    if d is None or P is None or s is None:
+        if (solution or "sol1") not in MAT_SOLUTIONS:
+            raise DGError("unknown solution; one of " + ", ".join(MAT_SOLUTIONS))
+        S = MAT_SOLUTIONS[solution or "sol1"]
+        d, P, s = S["d"], S["P"], S["s"]
+    else:
+        solution = None
+    d, s = _vec3(d, "d"), _vec3(s, "s")
+    if not isinstance(P, (list, tuple)) or len(P) != 2:
+        raise DGError("P must be two rows [[..3..], [..3..]] (Pᵀ, the processor space matrix)")
+    P1, P2 = _vec3(P[0], "P row 1"), _vec3(P[1], "P row 2")
+    sd = dot3(s, d)
+    checks = [
+        {"id": "P_orthogonal_d", "ok": dot3(P1, d) == 0 and dot3(P2, d) == 0,
+         "detail": f"Pᵀd = ({dot3(P1, d)}, {dot3(P2, d)}) (must be 0: nodes along d share a processor)"},
+        {"id": "s_not_orthogonal_d", "ok": sd != 0, "detail": f"sᵀd = {sd} (must be ≠ 0)"},
+        {"id": "P_rank_2", "ok": cross(P1, P2) != (0, 0, 0), "detail": f"P₁ × P₂ = {cross(P1, P2)} (must be ≠ 0: a 2D processor array)"},
+    ]
+    feasible = all(c["ok"] for c in checks)
+    edges = []
+    for e in MAT_EDGES:
+        pe, se = (dot3(P1, e["e"]), dot3(P2, e["e"])), dot3(s, e["e"])
+        edges.append({"id": e["id"], "label": e["label"], "e": list(e["e"]), "pe": list(pe), "se": se,
+                      "role": "stays" if pe == (0, 0) else "broadcast/fan-in (0 clocks)" if se == 0 else f"moves {pe} per {se} D"})
+    checks.append({"id": "causal", "ok": all(e["se"] >= 0 for e in edges), "detail": "sᵀe ≥ 0 on every edge (a link needs ≥ 0 registers)"})
+    out = {"R": R, "C": C, "K": K, "solution": solution, "name": MAT_SOLUTIONS[solution]["name"] if solution else "custom mapping",
+           "mapping": {"d": list(d), "P": [list(P1), list(P2)], "s": list(s)}, "checks": checks, "feasible": feasible,
+           "edges": edges, "lean": ["DG.Mapping3.injective", "DG.matArray_correct", "DG.matSols_feasible", "DG.matSols_hue",
+                                    "DG.table79", "DG.sol2_printed_bad", "DG.sol7_printed_bad"], "book": [BOOK["matmul"]]}
+    if not feasible:
+        return out
+    A = [[int(v) for v in r] for r in A] if A is not None else [[i + t + 1 for t in range(K)] for i in range(R)]
+    B = [[int(v) for v in r] for r in B] if B is not None else [[(t - j) % 3 - 1 for j in range(C)] for t in range(K)]
+    if len(A) != R or any(len(r) != K for r in A) or len(B) != K or any(len(r) != C for r in B):
+        raise DGError(f"A must be {R} × {K} and B {K} × {C}")
+    nodes = [(i, j, t) for i in range(R) for j in range(C) for t in range(K)]
+    proc = {I: (dot3(P1, I), dot3(P2, I)) for I in nodes}
+    time = {I: dot3(s, I) for I in nodes}
+    slot = defaultdict(list)
+    for I in nodes:
+        slot[(proc[I], time[I])].append(I)
+    conflicts = [v for v in slot.values() if len(v) > 1]       # always empty: Mapping3.injective
+    # Exec.Run: each input comes from the processor Pᵀe away, sᵀe clocks earlier, if that slot runs a node; else from the host
+    arr: dict = {}
+    hosted = 0
+    # evaluate in a DG order (each edge raises i + j + t by 1); with sᵀe ≥ 0 (causal) this is also clock order. Exec.Run is a
+    # fixed-point equation, so the order does not change the values; it only has to put producers first.
+    for I in sorted(nodes, key=lambda I: (sum(I), I)):
+        ins = []
+        for k, e in enumerate(MAT_EDGES):
+            pe = edges[k]["pe"]
+            src = ((proc[I][0] - pe[0], proc[I][1] - pe[1]), time[I] - edges[k]["se"])
+            prev = (I[0] - e["e"][0], I[1] - e["e"][1], I[2] - e["e"][2])
+            if src in arr and slot[src] == [prev]:
+                ins.append(arr[src][k])
+            else:  # host feed of the DG boundary (Exec.Feeds): a(i, t), b(t, j), c = 0
+                hosted += 1
+                ins.append(A[I[0]][I[2]] if k == 0 else B[I[2]][I[1]] if k == 1 else 0)
+        a, b, c = ins
+        arr[(proc[I], time[I])] = (a, b, c + a * b)
+    Cres = [[arr[(proc[(i, j, K - 1)], time[(i, j, K - 1)])][2] for j in range(C)] for i in range(R)]
+    ref = [[sum(A[i][t] * B[t][j] for t in range(K)) for j in range(C)] for i in range(R)]
+    pes = sorted(set(proc.values()))
+    times = sorted(set(time.values()))
+    out.update({"hue": 1 / abs(sd), "hue_den": abs(sd), "pe_count": len(pes), "pes": [list(q) for q in pes],
+                "time_span": [times[0], times[-1]], "conflicts": [[list(I) for I in v] for v in conflicts],
+                "schedule": [{"node": list(I), "pe": list(proc[I]), "t": time[I]} for I in sorted(nodes, key=lambda I: (time[I], I))],
+                "A": A, "B": B, "product": Cres, "reference": ref, "correct": Cres == ref and not conflicts,
+                "host_inputs": hosted})
+    return out
+
+
+def delay_schedule(d=(0, 1), p=(1, 0), s=(1, 1), edges=None, N1: int = 4) -> dict:
+    """§7.6: iteration l of node I runs at sᵀI + l·N′·|sᵀd|. An edge e with w delays and producer time T_x is met in every
+    iteration iff sᵀe + w·N′·|sᵀd| ≥ T_x, eq. (7.24) (DG.delaySched_iff). Default: Example 7.6.1 (Table 7.10)."""
+    d, p, s = _vec(d, "d"), _vec(p, "p"), _vec(s, "s")
+    if edges is None:
+        edges = [{"id": "a", "e": [0, 1], "w": 0, "T": 1}, {"id": "b", "e": [1, 0], "w": 0, "T": 1},
+                 {"id": "c", "e": [-1, -1], "w": 4, "T": 1}]
+    if not isinstance(edges, list) or not edges:
+        raise DGError("edges must be a list of {id, e: [a, b], w: delays, T: producer time}")
+    N1 = int(N1)
+    if N1 < 1:
+        raise DGError("N1 (N′, nodes per projection line) must be ≥ 1")
+    sd = dot(s, d)
+    period = N1 * abs(sd)
+    rows = []
+    for k, e in enumerate(edges):
+        v = _vec(e.get("e"), f"edge {k}")
+        w, T = int(e.get("w", 0)), int(e.get("T", 1))
+        if w < 0:
+            raise DGError("delays w must be ≥ 0")
+        link = dot(s, v) + w * period
+        rows.append({"id": str(e.get("id", k)), "e": list(v), "w": w, "T": T, "pe": dot(p, v), "se": dot(s, v),
+                     "link": link, "ok": link >= T})
+    checks = [{"id": "p_orthogonal_d", "ok": dot(p, d) == 0, "detail": f"pᵀd = {dot(p, d)} (must be 0)"},
+              {"id": "s_not_orthogonal_d", "ok": sd != 0, "detail": f"sᵀd = {sd} (must be ≠ 0)"},
+              {"id": "eq_7_24", "ok": all(r["ok"] for r in rows), "detail": "sᵀe + w·N′·|sᵀd| ≥ T_x on every edge (7.24)"}]
+    return {"mapping": {"d": list(d), "p": list(p), "s": list(s)}, "N1": N1, "iteration_period": period, "hue": (1 / abs(sd)) if sd else None,
+            "edges": rows, "checks": checks, "feasible": all(c["ok"] for c in checks),
+            "lean": ["DG.delaySched_iff", "DG.delayLink", "DG.ex761_ineq", "DG.table710"], "book": [BOOK["delays"]]}
 
 
 def dependence_graph(N: int | None = None, K: int | None = None, design: str | None = None, d=None, p=None, s=None,

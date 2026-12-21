@@ -12,6 +12,7 @@ from urllib.parse import parse_qs
 
 import api_contract
 import dependence as DGM
+import fastconv as FCM
 import dse_demo
 import graphs as G
 import ppa as PPA
@@ -64,6 +65,28 @@ def route(method: str, path: str, query: dict, body):
                                              b.get("p"), b.get("s"), b.get("graph"), int(b.get("iterations", 4)),
                                              float(b.get("t_mult", 2)), float(b.get("t_add", 1)))
         except (DGM.DGError, G.GraphError, KeyError, TypeError, ValueError) as e:
+            return 400, {"error": str(e)}
+    if path == "/api/fastconv":
+        b = body if isinstance(body, dict) else {}
+        try:
+            return 200, FCM.fast_convolution(b.get("method") or "cook_toom", int(b.get("N", 2)), int(b.get("L", 2)), b.get("points"),
+                                             b.get("moduli"), b.get("n"), b.get("inner") or None, int(b.get("block", 2)),
+                                             b.get("instance") or None, b.get("h"), b.get("x"))
+        except (FCM.FCError, KeyError, TypeError, ValueError, ZeroDivisionError) as e:
+            return 400, {"error": str(e)}
+    if path == "/api/systolic/matmul":
+        b = body if isinstance(body, dict) else {}
+        try:
+            return 200, DGM.matmul(int(b.get("R", 3)), int(b.get("C", 3)), int(b.get("K", 3)), b.get("solution") or "sol1", b.get("d"),
+                                   b.get("P"), b.get("s"), b.get("A"), b.get("B"))
+        except (DGM.DGError, KeyError, TypeError, ValueError) as e:
+            return 400, {"error": str(e)}
+    if path == "/api/systolic/delays":
+        b = body if isinstance(body, dict) else {}
+        try:
+            return 200, DGM.delay_schedule(b.get("d") or (0, 1), b.get("p") or (1, 0), b.get("s") or (1, 1), b.get("edges"),
+                                           int(b.get("N1", 4)))
+        except (DGM.DGError, KeyError, TypeError, ValueError) as e:
             return 400, {"error": str(e)}
     if path == "/api/graph/transform":
         return transform(body if isinstance(body, dict) else {})

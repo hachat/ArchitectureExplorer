@@ -1,5 +1,5 @@
 {
- "api_version": "2.7.0",
+ "api_version": "2.8.0",
  "endpoint": "/mcp (streamable HTTP, stateless, JSON responses)",
  "auth": "Authorization: Bearer <ACCESS_TOKEN>",
  "tools": [
@@ -1790,6 +1790,514 @@
        },
        "array": {
         "type": "object"
+       },
+       "lean": {
+        "type": "array"
+       },
+       "book": {
+        "type": "array"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "required": [
+       "error"
+      ],
+      "properties": {
+       "error": {
+        "type": "string"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "fast_convolution",
+   "description": "Fast convolution (Parhi Ch. 8; Lean DspKb/FastConv.lean) in the bilinear normal form s = C·diag(A h)·(D x): A (mults × N) pre-adds the coefficients, D (mults × L) pre-adds the data, C (n × mults) post-adds. method cook_toom (L + N − 1 distinct points, FastConv.cookToom_valid), modified_cook_toom (L + N − 2 points, modCookToom_valid), winograd (pairwise coprime moduli such as ['p', 'p - 1', 'p^2 + 1'] with total degree ≥ N + L − 1, winograd_correct), modified_winograd (degree N + L − 2, modWinograd_correct), cyclic (n-point, cyclotomic factors of pⁿ − 1 by default, crt_poly), iterated (N, L multiples of block, nest_valid); or instance = a book example (complex, ex821, ex822, ex823, ex824, ex833, ex834, ex841, ex851, ex852, ex861). Returns exact rational matrices, the trilinear check FC.Valid (valid, failures), multiplication and addition counts, and with h, x the evaluated output against the reference convolution.",
+   "inputSchema": {
+    "properties": {
+     "method": {
+      "default": "cook_toom",
+      "title": "Method",
+      "type": "string"
+     },
+     "N": {
+      "default": 2,
+      "title": "N",
+      "type": "integer"
+     },
+     "L": {
+      "default": 2,
+      "title": "L",
+      "type": "integer"
+     },
+     "points": {
+      "anyOf": [
+       {
+        "items": {},
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Points"
+     },
+     "moduli": {
+      "anyOf": [
+       {
+        "items": {},
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Moduli"
+     },
+     "n": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "N"
+     },
+     "inner": {
+      "default": "",
+      "title": "Inner",
+      "type": "string"
+     },
+     "block": {
+      "default": 2,
+      "title": "Block",
+      "type": "integer"
+     },
+     "instance": {
+      "default": "",
+      "title": "Instance",
+      "type": "string"
+     },
+     "h": {
+      "anyOf": [
+       {
+        "items": {},
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "H"
+     },
+     "x": {
+      "anyOf": [
+       {
+        "items": {},
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "X"
+     }
+    },
+    "title": "fast_convolutionArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "oneOf": [
+     {
+      "type": "object",
+      "required": [
+       "algorithm",
+       "valid",
+       "costs"
+      ],
+      "properties": {
+       "algorithm": {
+        "type": "object",
+        "required": [
+         "N",
+         "L",
+         "n",
+         "mults",
+         "A",
+         "D",
+         "C",
+         "target"
+        ],
+        "properties": {
+         "N": {
+          "type": "integer"
+         },
+         "L": {
+          "type": "integer"
+         },
+         "n": {
+          "type": "integer"
+         },
+         "mults": {
+          "type": "integer"
+         },
+         "A": {
+          "type": "array",
+          "description": "mults × N, exact rationals as strings"
+         },
+         "D": {
+          "type": "array",
+          "description": "mults × L"
+         },
+         "C": {
+          "type": "array",
+          "description": "n × mults"
+         },
+         "target": {
+          "enum": [
+           "linear",
+           "cyclic",
+           "negacyclic"
+          ]
+         },
+         "method": {
+          "type": [
+           "string",
+           "null"
+          ]
+         },
+         "points": {
+          "type": "array"
+         },
+         "moduli": {
+          "type": "array"
+         },
+         "crt": {
+          "type": "array"
+         }
+        }
+       },
+       "valid": {
+        "type": "boolean"
+       },
+       "failures": {
+        "type": "array"
+       },
+       "costs": {
+        "type": "object"
+       },
+       "normal_form": {
+        "type": "string"
+       },
+       "lean": {
+        "type": "object"
+       },
+       "book": {
+        "type": "object"
+       },
+       "evaluation": {
+        "type": "object"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "required": [
+       "error"
+      ],
+      "properties": {
+       "error": {
+        "type": "string"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "systolic_matmul",
+   "description": "2D systolic array for matrix multiplication C = A·B (Parhi §7.5; Lean DspKb/Systolic.lean). The 3D DG node (i, j, t) does c += a·b; edges a = (0,1,0), b = (1,0,0), c = (0,0,1). Give solution (sol1 … sol6; sol2 with the corrected Pᵀ row (0 1 1); sol2_printed and sol7_printed are the book's misprints and come back infeasible) or d, P (two rows), s. Checks Pᵀd = 0, sᵀd ≠ 0, rank Pᵀ = 2, gives HUE, the edge mapping (Table 7.9), processors and clock of every node, and runs the array clock by clock on A (R × K) and B (K × C), returning product (what the array computes), reference (A·B) and correct: DG.matArray_correct proves they agree for every feasible mapping.",
+   "inputSchema": {
+    "properties": {
+     "R": {
+      "default": 3,
+      "title": "R",
+      "type": "integer"
+     },
+     "C": {
+      "default": 3,
+      "title": "C",
+      "type": "integer"
+     },
+     "K": {
+      "default": 3,
+      "title": "K",
+      "type": "integer"
+     },
+     "solution": {
+      "default": "sol1",
+      "title": "Solution",
+      "type": "string"
+     },
+     "d": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "integer"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "D"
+     },
+     "P": {
+      "anyOf": [
+       {
+        "items": {},
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "P"
+     },
+     "s": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "integer"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "S"
+     },
+     "A": {
+      "anyOf": [
+       {
+        "items": {},
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "A"
+     },
+     "B": {
+      "anyOf": [
+       {
+        "items": {},
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "B"
+     }
+    },
+    "title": "systolic_matmulArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "oneOf": [
+     {
+      "type": "object",
+      "required": [
+       "mapping",
+       "checks",
+       "feasible",
+       "edges"
+      ],
+      "properties": {
+       "mapping": {
+        "type": "object"
+       },
+       "checks": {
+        "type": "array"
+       },
+       "feasible": {
+        "type": "boolean"
+       },
+       "edges": {
+        "type": "array"
+       },
+       "hue": {
+        "type": "number"
+       },
+       "pe_count": {
+        "type": "integer"
+       },
+       "schedule": {
+        "type": "array"
+       },
+       "C": {
+        "type": "integer"
+       },
+       "product": {
+        "type": "array",
+        "description": "A·B as computed by the array"
+       },
+       "reference": {
+        "type": "array"
+       },
+       "correct": {
+        "type": "boolean"
+       },
+       "conflicts": {
+        "type": "array"
+       },
+       "R": {
+        "type": "integer"
+       },
+       "K": {
+        "type": "integer"
+       },
+       "lean": {
+        "type": "array"
+       },
+       "book": {
+        "type": "array"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "required": [
+       "error"
+      ],
+      "properties": {
+       "error": {
+        "type": "string"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "systolic_delays",
+   "description": "Systolic design for dependence graphs with delays (Parhi §7.6; Lean DG.delaySched_iff). Iteration l of node I runs at sᵀI + l·N′·|sᵀd|; an edge e with w delays and producer time T is met in every iteration iff sᵀe + w·N′·|sᵀd| ≥ T (7.24). Give d, p, s, N1 (= N′) and edges [{id, e: [a, b], w, T}]; default Example 7.6.1 / Table 7.10.",
+   "inputSchema": {
+    "properties": {
+     "d": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "integer"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "D"
+     },
+     "p": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "integer"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "P"
+     },
+     "s": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "integer"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "S"
+     },
+     "edges": {
+      "anyOf": [
+       {
+        "items": {},
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Edges"
+     },
+     "N1": {
+      "default": 4,
+      "title": "N1",
+      "type": "integer"
+     }
+    },
+    "title": "systolic_delaysArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "oneOf": [
+     {
+      "type": "object",
+      "required": [
+       "mapping",
+       "edges",
+       "checks",
+       "feasible"
+      ],
+      "properties": {
+       "mapping": {
+        "type": "object"
+       },
+       "N1": {
+        "type": "integer"
+       },
+       "iteration_period": {
+        "type": "integer"
+       },
+       "edges": {
+        "type": "array"
+       },
+       "checks": {
+        "type": "array"
+       },
+       "feasible": {
+        "type": "boolean"
        },
        "lean": {
         "type": "array"

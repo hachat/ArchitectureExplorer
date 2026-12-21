@@ -30,5 +30,7 @@ import DspKb.Retiming
 import DspKb.Folding
 import DspKb.Lifetime
 import DspKb.Dependence
+import DspKb.Systolic
+import DspKb.FastConv
 import DspKb.PPA
 import DspKb.CatalogCheck

@@ -732,8 +732,51 @@
       Example 7.4.1 (1/8) (<code>designs_hue</code>); broadcast inputs in B1/B2 and fan-in results in F (<code>broadcast_fanin</code>).
       <b>Scheduling inequalities</b> (§7.4, p. 202–205 [217–220]): sᵀe + γ<sub>Y</sub> − γ<sub>X</sub> ≥ T<sub>X</sub> per RDG edge (7.20, <code>SchedOK</code>); Example 7.4.1 with T<sub>mult</sub> = 5, T<sub>add</sub> = 2,
       T<sub>com</sub> = 1: s = (9, 1) works (<code>ex741_sched</code>) and every linear schedule has s₂ ≥ 1, s₁ ≥ s₂ + 8 (<code>ex741_min</code>).</p>
-      <p>Not yet formalized: DGs with delays (§7.6), 2D arrays for matrix multiplication (§7.5), and the claim that the derived array computes the filter clock by clock (the DG proof above
-      plus <code>injective</code>/<code>edge_uniform</code> are its ingredients). Try it: Explorer › View › Panes › <a href="#explorer">Dependence graph</a>.</p>`,
+      <p>The array itself, clock by clock, 2D arrays for matrix multiplication (§7.5) and DGs with delays (§7.6) are on <a href="#lean/systolic">X19</a>.
+      Try it: Explorer › View › Panes › <a href="#explorer">Dependence graph</a>.</p>`,
+    systolic: `<div class="mathbox">run: arr(q, t) = f(arr(q − Pᵀe<sub>k</sub>, t − sᵀe<sub>k</sub>) or host feed, k = 1…K) &nbsp;·&nbsp; every run ⇒ arr(PᵀI, sᵀI) = DG value of I
+        &nbsp;·&nbsp; delays: sᵀe + w·N′·|sᵀd| ≥ T<sub>x</sub> (7.24)</div>
+      <p><b>Book.</b> The systolic designs of §7.3 are "derived" by drawing the array that the mapping gives (p. 192–201 [207–216]); §7.5 maps the 3D DG of matrix multiplication to
+      2D arrays, Solutions 1–7 (p. 205–210 [220–225]); §7.6 adds delays to the space representation, eq. (7.24) and Example 7.6.1 (p. 210–212 [225–227]).</p>
+      <p><b>Execution of a projected DG</b> (<code>DG.Exec</code>): node I runs on processor proc I at clock time I; input link k of a processor comes from the processor that link
+      points back to, through lat k registers (lat = sᵀe; 0 = broadcast or fan-in). <code>Exec.Run arr</code>: at every scheduled (processor, clock) the cell applies its operation to what
+      its links carry, and a link whose producer is idle at that clock carries what the host feeds. <code>Exec.run_correct</code>: if the space-time map is one-to-one, the links are
+      uniform, the host feeds the DG boundary values and the DG is acyclic, then <i>every</i> run outputs at (proc I, time I) the value of DG node I; <code>Exec.run_exists</code>: such a run exists.
+      The theorem does not depend on the dimension: the same proof serves 1D (FIR) and 2D (matrix) arrays.</p>
+      <p><b>FIR arrays</b> (§7.3): the FIR DG in each edge orientation the book uses (input or result edge reversed, p. 198) has closed-form node values (<code>firNode_solves</code>);
+      <code>firArray_correct</code>: every run of the array of a feasible design outputs y(n) = Σ w<sub>j</sub>x(n − j) for any taps; <code>designs_compute_fir</code>: B1, B2, F, R1, R2, dual R2, W1, W2,
+      dual W2 and Example 7.4.1 all compute the filter.</p>
+      <p><b>Matrix multiplication</b> (§7.5): node (i, j, t) does c += a·b with edges a = (0,1,0), b = (1,0,0), c = (0,0,1). A mapping (d, Pᵀ, s) with Pᵀd = 0, sᵀd ≠ 0 and rank Pᵀ = 2 makes
+      [Pᵀ; sᵀ] nonsingular (<code>Mapping3.det_ne_zero</code>, by Cramer's rule), so no two nodes share a processor and a clock (<code>Mapping3.injective</code>); <code>matArray_correct</code>: every
+      feasible mapping gives a 2D array that computes C = AB. Solutions 1–6 are feasible with HUE 1, 1, 1/2, 1/3, 1, 1/4 (<code>matSols_feasible</code>, <code>matSols_hue</code>) and Table 7.9 holds
+      (<code>table79</code>). The printed Solutions 2 and 7 have Pᵀd ≠ 0 (<code>sol2_printed_bad</code>, <code>sol7_printed_bad</code>, <a href="#lean/errata">E15, E16</a>); Solution 2 with Pᵀ row (0 1 1) matches Table 7.9.</p>
+      <p><b>DGs with delays</b> (§7.6): iteration l of node I runs at sᵀI + l·N′·|sᵀd|. An edge e with w delays is met in every iteration iff sᵀe + w·N′·|sᵀd| ≥ T<sub>x</sub> (<code>delaySched_iff</code>, (7.24)).
+      Example 7.6.1 (d = (0, 1), N′ = 4, T = 1): the inequalities are s₂ ≥ 1, s₁ ≥ 1, 15s₂ − s₁ ≥ 1 (<code>ex761_ineq</code>); s = (1, 1), p = (1, 0) give link delays 1, 1, 14 (<code>table710</code>; the header
+      |sᵀe| of Table 7.10 should read |sᵀd|, <a href="#lean/errata">E17</a>).</p>
+      <p><b>Tools.</b> MCP <code>systolic_matmul</code> / POST /api/systolic/matmul runs any mapping clock by clock on A and B and compares with A·B; MCP <code>systolic_delays</code> /
+      POST /api/systolic/delays evaluates (7.24). Not yet in Lean: the clock-level theorem for DGs with loops (the schedule condition above is proved).</p>`,
+    fastconv: `<div class="mathbox">s = C · diag(A h) · (D x) &nbsp;·&nbsp; valid ⇔ Σ<sub>i</sub> C[k][i]·A[i][a]·D[i][b] = τ(k, a, b) &nbsp;·&nbsp; Cook–Toom: L + N − 1 mults &nbsp;·&nbsp;
+        Winograd: s ≡ Σ s<sub>i</sub>N<sub>i</sub>M<sub>i</sub> (mod m)</div>
+      <p><b>Book.</b> "the general form of these fast convolution algorithms" is s = C H D x (8.19), with the coefficient pre-additions precomputed (Ch. 8, p. 227–251 [242–266]).
+      Cook–Toom evaluates h and x at L + N − 1 points and interpolates (Algorithm 8.2.1, p. 229 [244]); Winograd reduces modulo coprime factors of m(p) and reconstructs with the
+      Chinese remainder theorem (Theorem 8.3.2, p. 238 [253]; Algorithm 8.3.1, p. 240 [255]).</p>
+      <p><b>Normal form</b> (<code>FastConv.FC</code>): A (mults × N), D (mults × L), C (n × mults) with rational entries; <code>FC.Valid τ</code> is the finite trilinear identity above, where τ is the
+      target: linear [a + b = k], cyclic [a + b ≡ k mod n], or the product mod pⁿ + 1. <code>FC.eval_correct</code>: a valid algorithm computes the target for <i>all</i> h and x.
+      A concrete algorithm is checked by <code>FC.check</code> in exact rationals (<code>decide +kernel</code>).</p>
+      <p><b>Cook–Toom</b> (§8.2): <code>cookToom N L β</code> builds A, D from the Vandermonde rows βᵢᵃ and C from the Lagrange basis polynomials. <code>cookToom_valid</code>: for every N, L and
+      every L + N − 1 distinct points the algorithm is valid, with L + N − 1 multiplications (<code>cookToom_mults</code>). The proof is the Lagrange identity Σᵢ βᵢᵉ·Lᵢ(p) = pᵉ (e &lt; n), from
+      "a polynomial of degree &lt; n with n distinct roots is zero" (<code>coeff_zero_of_roots</code>). <code>modCookToom_valid</code>: Algorithm 8.2.2, L + N − 2 points plus h<sub>N−1</sub>x<sub>L−1</sub>.</p>
+      <p><b>Winograd</b> (§8.3): polynomials over ℚ (<code>RPoly</code>) form a commutative ring in Lean. <code>crt_poly</code> is Theorem 8.3.2 for any number of pairwise coprime moduli with Bézout
+      NᵢMᵢ + nᵢmᵢ = 1 (8.37); <code>winograd_correct</code>: with m monic of degree ≥ N + L − 1, the CRT reconstruction equals h·x; <code>modWinograd_correct</code> (Algorithm 8.3.2): with deg m = N + L − 2,
+      h·x = r + h<sub>N−1</sub>x<sub>L−1</sub>·m.</p>
+      <p><b>Iterated and cyclic convolution</b> (§8.4, §8.5): <code>nest_valid</code>: nesting two valid linear-convolution algorithms is valid for all sizes (multiplication counts multiply);
+      Example 8.4.1 is 2 × 2 inside 2 × 2, 9 multiplications for 4 × 4 (<code>ex841_valid</code>). Example 8.5.1, the 4-point cyclic convolution over (p − 1)(p + 1)(p² + 1), needs 5 (<code>ex851_valid</code>).</p>
+      <p><b>Book instances, all checked</b>: (8.2) complex multiplication, Examples 8.2.1–8.2.4, 8.3.3, 8.3.4 (with their CRT tables), 8.4.1, 8.5.1, 8.5.2 and 8.6.1 (<code>ex821_valid</code> … <code>ex861_valid</code>);
+      the general constructions reproduce Examples 8.2.1–8.2.4 (<code>ex821_general</code> … <code>ex824_general</code>).</p>
+      <p><b>Normalization and tools.</b> <code>lake exe dspkb-rules fastconv</code> renders every instance, sample constructions, the CRT tables and the §7.5/§7.6 tables from these Lean values into
+      <a href="static/api/fastconv.json">fastconv.json</a> (checked at /healthz). MCP <code>fast_convolution</code> / POST /api/fastconv builds Cook–Toom, Winograd, cyclic or iterated algorithms of any size
+      with the same construction, checks FC.Valid in exact rationals and reports the multiplication and addition counts; tests/test_fastconv.py compares it with the Lean export.
+      The same bilinear form underlies the fast parallel FIR filters of <a href="#lean/fastfir">X11</a>.</p>`,
   };
 
   async function open(id) {
@@ -758,6 +801,8 @@
     const facts = { algrep: ["algorithm", "conv"], firdfg: ["fig124a", "dfg"], dfgprec: ["dfg", "datadriven", "prec", "intra", "inter"], classes: ["c_lsr", "c_lmr", "c_nsr", "c_nmr", "decim", "sq", "sqdec"], primitives: ["delay", "mult", "adder", "lti"], conv: ["conv", "sfg"], fir: ["fir", "direct", "transposed"],
       form: [n.onto, "transpose"], sfg: ["sfg", "transpose"], transposethm: ["transpose", "pathsum", "lin_dfg", "sqdbl"], commute: ["transpose", "cascade", "conv", "sfg"], tmetrics: ["transpose", "m_ops", "m_delays", "m_cp", "m_tinf", "m_bw", "m_par"], timing: ["m_cp", "m_rate", "m_effcp", "fig31", "fig32", "pipeline", "parallel"], cutset: ["cutset", "ffcutset", "pipeline", "fig34", "fig33"], finegrain: ["t_m", "t_a", "finegrain", "fig38", "nodesplit"], parallel: ["parallel", "s2p", "fig310", "m_par", "blockdelay"], block: ["tiby", "finmem", "polyphase", "lookahead", "unfold", "gdfg", "duality"], power: ["m_power", "m_tpd", "c_charge", "c_total", "vscale", "powerred"], lowpower: ["lowpower", "c_charge", "c_total", "vscale", "powerred", "c_reg", "m_power"], iobound: ["iobound"], converters: ["s2p", "toggle"], fastfir: ["fastfir", "ffa_valid", "m_area", "parallel", "lowpower"], rules: ["rewrite_rule", "fastfir", "transpose", "lti"], iir: ["iir", "loop", "causal_sfg", "transpose", "pipeline", "m_tinf", "lookahead", "unfold"], retiming: ["retime", "loop", "m_tinf", "pipeline", "cutset", "m_cp", "iir"], folding: ["fold", "folding_set", "lifetime", "retime", "unfold", "dfg"], lifetime: ["lifetime", "linear_lifetime_chart", "circular_lifetime_chart", "fold", "folding_set"], ppa: ["ppa", "intrinsics", "pareto", "m_power", "m_area", "vscale"], runs: ["pareto", "ppa", "rewrite_rule", "transpose", "pipeline", "unfold", "retime"] }[n.type] || [];
     if (n.type === "dependence" && !facts.length) facts.push("dg", "regular_dg", "systolic", "hue", "sched_ineq", "dfg", "fold");
+    if (n.type === "systolic" && !facts.length) facts.push("systolic_exec", "systolic", "systolic_2d", "dg_delays", "hue", "sched_ineq", "dg");
+    if (n.type === "fastconv" && !facts.length) facts.push("fast_conv", "cook_toom", "mod_cook_toom", "crt_poly", "winograd", "mod_winograd", "iterated_conv", "cyclic_conv", "conv_inspection", "fastfir");
     const hasSfg = n.type === "form" || n.type === "fir";
     const hasFig = n.type === "fastfir", hasRules = n.type === "rules", hasIir = n.type === "iir", hasPpa = n.type === "ppa", hasRuns = n.type === "runs";
     const tabs = [...(hasSfg ? [["sfg", "Interactive SFG"]] : []), ...(hasFig ? [["cfg", "Configure taps & parallelism"], ["fig", "Fig. 3.18 graphs"]] : []), ...(hasRules ? [["rs", "Rule set"]] : []), ...(hasIir ? [["iv", "Transformation validity on IIR"]] : []), ...(hasPpa ? [["px", "Pareto explorer"]] : []), ...(hasRuns ? [["rv", "Run viewer"]] : []), ["math", "Definition & proofs"], ["lean", "Lean 4 source"]];

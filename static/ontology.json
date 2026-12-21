@@ -2205,6 +2205,301 @@
         "T049"
       ],
       "lean": "DSP.DG.SchedOK, DSP.DG.ex741_sched, DSP.DG.ex741_min"
+    },
+    {
+      "id": "fast_conv",
+      "label": "Fast convolution (bilinear normal form)",
+      "kind": "transformation",
+      "status": "proved",
+      "book": "Ch. 8, printed p. 227–251",
+      "pdf_page": 242,
+      "definition": "A fast convolution algorithm computes the N × L convolution s = h ∗ x with fewer multiplications than the N·L of direct convolution by trading multiplications for pre- and post-additions (Ch. 8, p. 227 [242]); \"the general form of these fast convolution algorithms is s = C H D x\" (8.19). In the KB every such algorithm is one normal form s = C·diag(A h)·(D x): A (mults × N) pre-adds the fixed coefficients, D (mults × L) pre-adds the data, C (n × mults) post-adds, and it is valid iff the finite trilinear identity Σᵢ C[k][i]·A[i][a]·D[i][b] = τ(k, a, b) holds for the target convolution τ.",
+      "aliases": [
+        "fast convolution",
+        "bilinear algorithm",
+        "s = CHDx",
+        "strength reduction",
+        "normal form",
+        "minimal multiplication convolution"
+      ],
+      "facts": [
+        "FC.eval_correct: a valid algorithm computes the target convolution for ALL h and x (Lean, proved)",
+        "FC.check / valid_of_check: validity of a concrete algorithm is decided in exact rationals (decide +kernel)",
+        "every book algorithm of Ch. 8 (complex multiplication (8.2), Examples 8.2.1–8.6.1) is checked in Lean and exported to fastconv.json by `lake exe dspkb-rules fastconv`",
+        "MCP fast_convolution / POST /api/fastconv builds and checks algorithms of any size"
+      ],
+      "techniques": [
+        "T052",
+        "T053",
+        "T054",
+        "T055",
+        "T056",
+        "T057",
+        "T058",
+        "T059"
+      ],
+      "lean": "DSP.FastConv.FC.eval_correct, DSP.FastConv.FC.valid_of_check"
+    },
+    {
+      "id": "cook_toom",
+      "label": "Cook–Toom algorithm",
+      "kind": "transformation",
+      "status": "proved",
+      "book": "§8.2, Algorithm 8.2.1, printed p. 229",
+      "pdf_page": 244,
+      "definition": "Cook–Toom computes the N × L linear convolution from the values of h(p) and x(p) at L + N − 1 distinct points βᵢ: s(βᵢ) = h(βᵢ)x(βᵢ) costs one multiplication each, and s(p) follows by Lagrange interpolation (8.3), (8.5), so L + N − 1 multiplications replace N·L (Algorithm 8.2.1, p. 229 [244]).",
+      "aliases": [
+        "Cook-Toom",
+        "Toom-Cook",
+        "Toom–Cook",
+        "Lagrange interpolation convolution",
+        "Algorithm 8.2.1"
+      ],
+      "facts": [
+        "cookToom_valid: for ANY N, L and ANY L + N − 1 distinct rational points the algorithm is valid (Lean, proved)",
+        "cookToom_mults: L + N − 1 multiplications",
+        "the proof is the Lagrange identity Σᵢ βᵢᵉ·Lᵢ(p) = pᵉ for e < n, from coeff_zero_of_roots (a polynomial of degree < n with n distinct roots is zero)",
+        "Examples 8.2.1 (2 × 2, 3 mults) and 8.2.2 (2 × 3, 4 mults): ex821_valid, ex822_valid, and the general construction reproduces them (ex821_general, ex822_general)"
+      ],
+      "techniques": [
+        "T053"
+      ],
+      "lean": "DSP.FastConv.cookToom_valid, DSP.FastConv.cookToom_correct"
+    },
+    {
+      "id": "mod_cook_toom",
+      "label": "Modified Cook–Toom algorithm",
+      "kind": "transformation",
+      "status": "proved",
+      "book": "§8.2, Algorithm 8.2.2, printed p. 234",
+      "pdf_page": 249,
+      "definition": "The modified Cook–Toom algorithm uses L + N − 2 points for s′(p) = s(p) − h_{N−1}x_{L−1}p^{L+N−2} (8.20) and adds the product h_{N−1}x_{L−1} back; it has the same multiplication count with one point fewer, so the pre/post-additions use smaller values (Algorithm 8.2.2, p. 234 [249]).",
+      "aliases": [
+        "modified Cook-Toom",
+        "Algorithm 8.2.2"
+      ],
+      "facts": [
+        "modCookToom_valid: for any N, L ≥ 1 and any L + N − 2 distinct points (Lean, proved)",
+        "Examples 8.2.3 (2 × 2, 3 mults) and 8.2.4 (2 × 3, 4 mults): ex823_valid, ex824_valid"
+      ],
+      "techniques": [
+        "T054"
+      ],
+      "lean": "DSP.FastConv.modCookToom_valid"
+    },
+    {
+      "id": "crt_poly",
+      "label": "Chinese remainder theorem for polynomials",
+      "kind": "property",
+      "status": "proved",
+      "book": "Theorem 8.3.2, printed p. 238",
+      "pdf_page": 253,
+      "definition": "If m(p) = Π mᵢ(p) with pairwise coprime mᵢ, Mᵢ = m/mᵢ and NᵢMᵢ + nᵢmᵢ = 1 (8.37), then a polynomial with residues sᵢ = s mod mᵢ is s ≡ Σᵢ sᵢNᵢMᵢ (mod m) (Theorem 8.3.2, p. 238 [253]). It is the reconstruction step of the Winograd algorithm.",
+      "aliases": [
+        "CRT",
+        "Chinese remainder theorem",
+        "polynomial CRT",
+        "Theorem 8.3.2",
+        "Bezout"
+      ],
+      "facts": [
+        "RPoly: polynomials over ℚ form a commutative ring in Lean (Lean.Grind.CommRing instance)",
+        "crt_idem: Σᵢ NᵢMᵢ ≡ 1 (mod m); crt_poly: Theorem 8.3.2 for any number of moduli (Lean, proved)",
+        "integer CRT of Example 8.3.1 (moduli 3, 4, 5): crt_int_345, ex831",
+        "the CRT tables of Examples 8.3.3, 8.3.4 and 8.5.1: ex833_bezout, ex834_bezout, ex851_bezout"
+      ],
+      "techniques": [
+        "T055"
+      ],
+      "lean": "DSP.FastConv.RPoly.crt_poly, DSP.FastConv.RPoly.crt_idem"
+    },
+    {
+      "id": "winograd",
+      "label": "Winograd algorithm",
+      "kind": "transformation",
+      "status": "proved",
+      "book": "§8.3, Algorithm 8.3.1, printed p. 240",
+      "pdf_page": 255,
+      "definition": "The Winograd algorithm chooses a polynomial m(p) of degree > deg s factored into pairwise coprime mᵢ(p), computes the short products sᵢ = hᵢxᵢ mod mᵢ of the residues, and reconstructs s by the CRT; the multiplication count is the sum of the short-product counts, so linear and small factors give the cheapest algorithms (Algorithm 8.3.1, p. 240 [255]).",
+      "aliases": [
+        "Winograd fast convolution",
+        "CRT-based convolution",
+        "Algorithm 8.3.1",
+        "Winograd minimal filtering"
+      ],
+      "facts": [
+        "winograd_correct: with m monic of degree d ≥ N + L − 1, any r of degree < d with r ≡ Σᵢ sᵢNᵢMᵢ (mod m) equals h·x (Lean, proved)",
+        "Example 8.3.3 (2 × 3, m = p(p − 1)(p² + 1), 5 mults): ex833_valid, ex833_bezout, ex833_modulus"
+      ],
+      "techniques": [
+        "T055"
+      ],
+      "lean": "DSP.FastConv.RPoly.winograd_correct"
+    },
+    {
+      "id": "mod_winograd",
+      "label": "Modified Winograd algorithm",
+      "kind": "transformation",
+      "status": "proved",
+      "book": "§8.3, Algorithm 8.3.2, printed p. 243",
+      "pdf_page": 258,
+      "definition": "The modified Winograd algorithm takes deg m = N + L − 2 = deg s: the CRT gives s′ = s − h_{N−1}x_{L−1}m(p), and s = s′ + h_{N−1}x_{L−1}m(p) (Algorithm 8.3.2, p. 243 [258]).",
+      "aliases": [
+        "modified Winograd",
+        "Algorithm 8.3.2"
+      ],
+      "facts": [
+        "modWinograd_correct: h·x = r + h_{N−1}x_{L−1}·m (Lean, proved)",
+        "Example 8.3.4 (2 × 3, m = p(p − 1)(p + 1), 4 mults): ex834_valid, ex834_bezout"
+      ],
+      "techniques": [
+        "T056"
+      ],
+      "lean": "DSP.FastConv.RPoly.modWinograd_correct"
+    },
+    {
+      "id": "iterated_conv",
+      "label": "Iterated (nested) convolution",
+      "kind": "transformation",
+      "status": "proved",
+      "book": "§8.4, printed p. 244",
+      "pdf_page": 259,
+      "definition": "Iterated convolution builds a long convolution from short ones: split h and x into blocks of b, run an outer short algorithm on the block polynomials and an inner b × b algorithm for every block product, so the multiplication counts multiply (§8.4, p. 244 [259]).",
+      "aliases": [
+        "nested convolution",
+        "iterated convolution",
+        "Agarwal–Cooley",
+        "Example 8.4.1"
+      ],
+      "facts": [
+        "nest_valid: nesting two valid linear-convolution algorithms is valid, for all sizes (Lean, proved)",
+        "Example 8.4.1: 4 × 4 from two 2 × 2 modified Cook–Toom algorithms, 9 multiplications (ex841_valid, ex841_mults)"
+      ],
+      "techniques": [
+        "T057"
+      ],
+      "lean": "DSP.FastConv.nest_valid"
+    },
+    {
+      "id": "cyclic_conv",
+      "label": "Cyclic convolution",
+      "kind": "system",
+      "status": "proved",
+      "book": "§8.5, printed p. 246",
+      "pdf_page": 261,
+      "definition": "The n-point cyclic convolution is s(p) = h(p)x(p) mod (pⁿ − 1); fast algorithms use the CRT over the factors of pⁿ − 1 (cyclotomic polynomials), e.g. (p − 1)(p + 1)(p² + 1) for n = 4 (§8.5, p. 246 [261]). A linear convolution can be computed from a longer cyclic one (Example 8.5.2).",
+      "aliases": [
+        "circular convolution",
+        "periodic convolution",
+        "Example 8.5.1",
+        "Example 8.5.2"
+      ],
+      "facts": [
+        "Example 8.5.1: 4-point cyclic convolution with 5 multiplications (ex851_valid, ex851_bezout, ex851_modulus)",
+        "Example 8.5.2: 3 × 3 linear convolution from the 4-point cyclic one, 6 multiplications (ex852_valid)"
+      ],
+      "techniques": [
+        "T058"
+      ],
+      "lean": "DSP.FastConv.ex851_valid, DSP.FastConv.RPoly.crt_poly"
+    },
+    {
+      "id": "conv_inspection",
+      "label": "Fast convolution by inspection",
+      "kind": "transformation",
+      "status": "proved",
+      "book": "§8.6, printed p. 250",
+      "pdf_page": 265,
+      "definition": "Small fast convolution algorithms can be found by inspection, combining Karatsuba-like identities such as (h₀ + h₁)(x₀ + x₁) − h₀x₀ − h₁x₁ directly instead of choosing points or moduli (§8.6, p. 250 [265]).",
+      "aliases": [
+        "design by inspection",
+        "Example 8.6.1",
+        "Karatsuba identity"
+      ],
+      "facts": [
+        "Example 8.6.1: 3 × 3 linear convolution with 6 multiplications (ex861_valid)",
+        "(8.2): complex multiplication with 3 real multiplications is the product mod p² + 1 (complexMul_valid)"
+      ],
+      "techniques": [
+        "T059"
+      ],
+      "lean": "DSP.FastConv.ex861_valid"
+    },
+    {
+      "id": "systolic_exec",
+      "label": "Systolic array execution (clock-level correctness)",
+      "kind": "property",
+      "status": "proved",
+      "book": "§7.3–7.5, printed p. 192–210",
+      "pdf_page": 207,
+      "definition": "The execution of a projected DG: node I runs on processor pᵀI at clock sᵀI, and each input link of a processor comes from the neighbour pᵀe away through sᵀe registers, or from the host where that neighbour is idle. The array is correct when every run outputs, at processor pᵀI and clock sᵀI, the value of DG node I (the claim behind every systolic design of Ch. 7).",
+      "aliases": [
+        "systolic array semantics",
+        "clock-level array correctness",
+        "Exec.Run"
+      ],
+      "facts": [
+        "Exec.run_correct: one-to-one space-time map + uniform links + host feeding the DG boundary + acyclic DG ⇒ every run equals the DG values; Exec.run_exists: such a run exists (Lean, proved, any dimension)",
+        "firArray_correct / designs_compute_fir: the arrays of B1, B2, F, R1, R2, dual R2, W1, W2, dual W2 and Example 7.4.1 compute the FIR filter for any taps",
+        "matArray_correct: every feasible 3D mapping gives a 2D array that computes C = AB"
+      ],
+      "techniques": [
+        "T039",
+        "T051"
+      ],
+      "lean": "DSP.DG.Exec.run_correct, DSP.DG.firArray_correct, DSP.DG.matArray_correct"
+    },
+    {
+      "id": "systolic_2d",
+      "label": "2D systolic arrays for matrix multiplication",
+      "kind": "transformation",
+      "status": "proved",
+      "book": "§7.5, printed p. 205–210",
+      "pdf_page": 220,
+      "definition": "The 3D DG of C = AB (node (i, j, t): c += a·b; edges a = (0,1,0), b = (1,0,0), c = (0,0,1)) is mapped to a 2D processor array by a projection vector d, a 2 × 3 processor space matrix Pᵀ with Pᵀd = 0 and a scheduling vector s with sᵀd ≠ 0; Solutions 1–7 give the Kung, Weiser–Davis, Schreiber–Rao, Kung–Leiserson and other arrays (§7.5, p. 205–210 [220–225]).",
+      "aliases": [
+        "matrix-matrix multiplication array",
+        "2-D systolic array",
+        "Kung–Leiserson array",
+        "hexagonal array",
+        "Table 7.9",
+        "Solution 1"
+      ],
+      "facts": [
+        "Mapping3.injective: Pᵀd = 0, sᵀd ≠ 0 and rank Pᵀ = 2 make the space-time map one-to-one (det [Pᵀ; sᵀ] ≠ 0) (Lean, proved)",
+        "matSols_feasible, matSols_hue = [1, 1, 2, 3, 1, 4], table79 (Lean, decide)",
+        "the printed Solutions 2 and 7 have Pᵀd ≠ 0 (sol2_printed_bad, sol7_printed_bad; errata E15, E16)",
+        "MCP systolic_matmul runs any mapping clock by clock"
+      ],
+      "techniques": [
+        "T051"
+      ],
+      "lean": "DSP.DG.Mapping3.injective, DSP.DG.matArray_correct"
+    },
+    {
+      "id": "dg_delays",
+      "label": "Systolic design for DGs with delays",
+      "kind": "transformation",
+      "status": "proved",
+      "book": "§7.6, printed p. 210–212",
+      "pdf_page": 225,
+      "definition": "When the space representation contains delays (inter-iteration precedence), iteration l of node I runs at sᵀI + l·N′·|sᵀd|; an edge e with w delays then needs sᵀe + w·N′·|sᵀd| ≥ T_x (7.24), and its link carries sᵀe + w·N′·|sᵀd| registers (§7.6, p. 210–212 [225–227]).",
+      "aliases": [
+        "space representation with delays",
+        "multilevel systolic mapping",
+        "(7.24)",
+        "Example 7.6.1",
+        "Table 7.10"
+      ],
+      "facts": [
+        "delaySched_iff: (7.24) holds iff the edge is respected in every iteration (Lean, proved)",
+        "Example 7.6.1: the three inequalities are s₂ ≥ 1, s₁ ≥ 1, 15s₂ − s₁ ≥ 1 (ex761_ineq); s = (1, 1), p = (1, 0) give Table 7.10 with link delays 1, 1, 14 (table710)",
+        "MCP systolic_delays evaluates (7.24) for any mapping and edges"
+      ],
+      "techniques": [
+        "T050"
+      ],
+      "lean": "DSP.DG.delaySched_iff"
     }
   ],
   "edges": [
@@ -3317,6 +3612,101 @@
       "from": "systolic",
       "to": "fold",
       "rel": "time-multiplexes like (nodes along d share a processor)"
+    },
+    {
+      "from": "fast_conv",
+      "to": "conv",
+      "rel": "speeds up"
+    },
+    {
+      "from": "fast_conv",
+      "to": "fastfir",
+      "rel": "same bilinear form as (Parhi 2025: fast parallel FIR = fast convolution)"
+    },
+    {
+      "from": "fast_conv",
+      "to": "m_ops",
+      "rel": "reduces multiplications of"
+    },
+    {
+      "from": "cook_toom",
+      "to": "fast_conv",
+      "rel": "is a"
+    },
+    {
+      "from": "mod_cook_toom",
+      "to": "cook_toom",
+      "rel": "modifies"
+    },
+    {
+      "from": "winograd",
+      "to": "fast_conv",
+      "rel": "is a"
+    },
+    {
+      "from": "winograd",
+      "to": "crt_poly",
+      "rel": "uses"
+    },
+    {
+      "from": "mod_winograd",
+      "to": "winograd",
+      "rel": "modifies"
+    },
+    {
+      "from": "cyclic_conv",
+      "to": "crt_poly",
+      "rel": "computed by"
+    },
+    {
+      "from": "cyclic_conv",
+      "to": "conv",
+      "rel": "variant of"
+    },
+    {
+      "from": "iterated_conv",
+      "to": "fast_conv",
+      "rel": "composes"
+    },
+    {
+      "from": "conv_inspection",
+      "to": "fast_conv",
+      "rel": "is a"
+    },
+    {
+      "from": "cook_toom",
+      "to": "winograd",
+      "rel": "special case of (linear moduli p − βᵢ)"
+    },
+    {
+      "from": "systolic_exec",
+      "to": "systolic",
+      "rel": "proves correct"
+    },
+    {
+      "from": "systolic_2d",
+      "to": "systolic",
+      "rel": "extends to 3D DGs"
+    },
+    {
+      "from": "systolic_2d",
+      "to": "systolic_exec",
+      "rel": "proved by"
+    },
+    {
+      "from": "dg_delays",
+      "to": "systolic",
+      "rel": "extends"
+    },
+    {
+      "from": "dg_delays",
+      "to": "sched_ineq",
+      "rel": "generalizes (7.24)"
+    },
+    {
+      "from": "dg_delays",
+      "to": "dg",
+      "rel": "acts-on"
     }
   ]
 }

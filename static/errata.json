@@ -548,6 +548,122 @@
     "fastfir",
     "m_area"
    ]
+  },
+  {
+   "id": "E15",
+   "title": "§7.5 Solution 2: printed Pᵀ does not satisfy Pᵀd = 0",
+   "kind": "erratum",
+   "status": "resolved-in-kb",
+   "book": [
+    {
+     "printed": 208,
+     "pdf": 223,
+     "section": "7.5",
+     "quote": "Solution 2: Consider the projection vector, scheduling vector, and processor space vector shown below: sᵀ = (1, 1, 1), d = (1, 1, −1)ᵀ, Pᵀ = (1 0 1; 1 1 1) … Therefore, HUE = 1. The edge mapping of the DG is summarized in Table 7.9."
+    }
+   ],
+   "claim": "The printed processor space matrix Pᵀ = [1 0 1; 1 1 1] with d = (1, 1, −1)ᵀ is a valid mapping with Pᵀd = 0 and the edge mapping of Table 7.9.",
+   "concern": "With the printed second row, Pᵀd = (0, 1)ᵀ ≠ 0, so nodes along d do not share a processor, and the c edge would map to (1, 1) through row 2 = (1 1 1) while a maps to (0, 1) and b to (1, 1), not the (0, 1), (1, 0) of Table 7.9.",
+   "resolution": "The second row must be (0 1 1) (the Weiser–Davis array of Fig. 7.20): then Pᵀd = 0, sᵀd = 1, HUE = 1 and the edge mapping is exactly Table 7.9 (a (0,1)/1, b (1,0)/1, c (1,1)/1). The KB uses the corrected row; the printed one is kept as sol2Printed and proved infeasible.",
+   "evidence": [
+    {
+     "lean": "DG.sol2_printed_bad",
+     "what": "printed Pᵀd = (0, 1) ≠ 0"
+    },
+    {
+     "lean": "DG.table79",
+     "what": "corrected Solution 2 reproduces Table 7.9"
+    },
+    {
+     "lean": "DG.matSols_feasible",
+     "what": "corrected Solutions 1–6 are feasible"
+    }
+   ],
+   "concepts": [
+    "systolic_2d"
+   ]
+  },
+  {
+   "id": "E16",
+   "title": "§7.5 Solution 7: printed mapping has Pᵀd ≠ 0",
+   "kind": "erratum",
+   "status": "open",
+   "book": [
+    {
+     "printed": 210,
+     "pdf": 225,
+     "section": "7.5",
+     "quote": "Solution 7: sᵀ = (1, 2, 1), d = (−1, −1, 2)ᵀ, Pᵀ = (1 1 0; 1 −1 0)."
+    }
+   ],
+   "claim": "Solution 7 is a feasible 2D systolic mapping of the matrix-product DG.",
+   "concern": "Pᵀd = (−2, 0)ᵀ ≠ 0, so the printed mapping violates the projection condition; the OCR of the matrices is poor, but the scanned page shows these entries. No correction is evident from the text (no figure or table for Solution 7).",
+   "resolution": "Not used in the KB. The printed mapping is kept as sol7Printed and proved infeasible; MCP systolic_matmul reports it as infeasible. Which mapping was intended is open.",
+   "evidence": [
+    {
+     "lean": "DG.sol7_printed_bad",
+     "what": "printed Pᵀd = (−2, 0) ≠ 0"
+    }
+   ],
+   "concepts": [
+    "systolic_2d"
+   ]
+  },
+  {
+   "id": "E17",
+   "title": "Table 7.10 column header |sᵀe| should be |sᵀd|",
+   "kind": "erratum",
+   "status": "resolved-in-kb",
+   "book": [
+    {
+     "printed": 212,
+     "pdf": 227,
+     "section": "7.6",
+     "quote": "Table 7.10 Edge Mapping for Systolic Array Design in Example 7.6.1 … sᵀe + wN′|sᵀe|"
+    }
+   ],
+   "claim": "The link delay of an edge with w delays is sᵀe + w·N′·|sᵀe| (column header of Table 7.10).",
+   "concern": "Equation (7.24) (p. 211) and the table's own values use the iteration period N′·|sᵀd|: for c = (−1, −1) with 4 delays, sᵀc + 4·4·|sᵀd| = −2 + 16 = 14 (the printed value), while |sᵀe| would give −2 + 4·4·2 = 30.",
+   "resolution": "The KB uses sᵀe + w·N′·|sᵀd| (DG.delayLink), which reproduces the printed values 1, 1, 14.",
+   "evidence": [
+    {
+     "lean": "DG.delaySched_iff",
+     "what": "(7.24) with |sᵀd|"
+    },
+    {
+     "lean": "DG.table710",
+     "what": "link delays 1, 1, 14 of Table 7.10"
+    }
+   ],
+   "concepts": [
+    "dg_delays"
+   ]
+  },
+  {
+   "id": "E18",
+   "title": "Fig. 7.23 caption names the wrong figure",
+   "kind": "erratum",
+   "status": "resolved-in-kb",
+   "book": [
+    {
+     "printed": 212,
+     "pdf": 227,
+     "section": "7.6",
+     "quote": "The block diagram of this systolic array is shown in Fig. 7.23. … Fig. 7.23 Reduced DG of the FIR filtering example."
+    }
+   ],
+   "claim": "Fig. 7.23 is the reduced DG of the FIR filtering example.",
+   "concern": "The text introduces Fig. 7.23 as the block diagram of the systolic array of Example 7.6.1, and the figure shows processors linked by 14D registers (the c link of Table 7.10), not a DG.",
+   "resolution": "The KB refers to Fig. 7.23 as the systolic array of Example 7.6.1, with the link delays of Table 7.10.",
+   "evidence": [
+    {
+     "lean": "DG.table710",
+     "what": "the 14D links in the figure are the c-edge link delay"
+    }
+   ],
+   "concepts": [
+    "dg_delays"
+   ]
   }
  ]
 }

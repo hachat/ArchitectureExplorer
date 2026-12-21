@@ -1537,7 +1537,7 @@
    ],
    "precondition": "a regular DG (index points + fundamental edges, §7.2); pᵀd = 0 (7.2), sᵀd ≠ 0 (7.3), p ≠ 0 (DG.Mapping.Feasible); sᵀe ≥ 0 on every edge, reversing an edge that carries no precedence constraint (or the result edge, by associativity) when sᵀe < 0 (p. 198); with computation times, sᵀe + γ_Y − γ_X ≥ T_X per RDG edge (7.20)",
    "preserves": {
-    "function": "every DG computation is placed exactly once, on processor pᵀI at time sᵀI, and no two share a processor and a time step (DG.Mapping.injective); every DG edge becomes the same link (pᵀe processors, sᵀe delays) everywhere (DG.Mapping.edge_uniform); the FIR DG computes the FIR filter (DG.firDG_correct). A clock-by-clock semantics of the array itself is not yet in Lean."
+    "function": "every DG computation is placed exactly once, on processor pᵀI at time sᵀI, and no two share a processor and a time step (DG.Mapping.injective); every DG edge becomes the same link (pᵀe processors, sᵀe delays) everywhere (DG.Mapping.edge_uniform); the FIR DG computes the FIR filter (DG.firDG_correct). Clock by clock: every run of the array (cells applying their operation to what their links carry, the host feeding the DG boundary) outputs the DG values (DG.Exec.run_correct), so every FIR design computes the filter for any taps (DG.firArray_correct, DG.designs_compute_fir)."
    },
    "metrics": {
     "dg_function": {
@@ -1549,13 +1549,19 @@
      ]
     },
     "array_function": {
-     "formula": "the systolic array computes the same outputs as the DG (clock-by-clock array semantics)",
-     "status": "book",
+     "formula": "every run of the array outputs, at processor pᵀI and clock sᵀI, the value of DG node I; for the FIR DG that is y(n) = Σ_j w_j x(n − j) at the end of the result chain",
+     "status": "proved-general",
      "lean": [
-      "DG.Mapping.injective",
-      "DG.Mapping.edge_uniform"
+      "DG.Exec.run_correct",
+      "DG.Exec.run_exists",
+      "DG.firArray_correct"
      ],
-     "note": "ingredients proved; the array simulation theorem is open"
+     "example": {
+      "value": "all ten designs B1 … dual W2 and Example 7.4.1 compute the FIR filter for any taps",
+      "lean": [
+       "DG.designs_compute_fir"
+      ]
+     }
     },
     "processors": {
      "formula": "number of distinct pᵀI over the index space; FIR with p = (0, 1): N processors (one per tap); with p = (1, 1): one per output index i + j (K + N − 1 for K samples)",
@@ -1625,7 +1631,10 @@
     "DG.Mapping.respects",
     "DG.firDG_correct",
     "DG.designs_feasible",
-    "DG.ofGDFG_periodic_iff"
+    "DG.ofGDFG_periodic_iff",
+    "DG.Exec.run_correct",
+    "DG.firArray_correct",
+    "DG.designs_compute_fir"
    ],
    "book": [
     {
@@ -1681,9 +1690,10 @@
    "examples": [],
    "iir": {
     "verdict": "open",
-    "note": "recursive algorithms need DGs with delays (§7.6, T050), not yet formalized; the DG of any DFG with loops is DG.ofGDFG, whose periodic schedules are characterized by DG.ofGDFG_periodic_iff",
+    "note": "recursive algorithms need DGs with delays: the scheduling condition (7.24) is proved (DG.delaySched_iff, catalogue entry systolic_delays), the clock-level array theorem for loops is not yet in Lean; the DG of any DFG with loops is DG.ofGDFG, whose periodic schedules are characterized by DG.ofGDFG_periodic_iff",
     "lean": [
-     "DG.ofGDFG_periodic_iff"
+     "DG.ofGDFG_periodic_iff",
+     "DG.delaySched_iff"
     ]
    }
   },
@@ -1790,6 +1800,574 @@
      "unfold_sol",
      "fold_sol",
      "unfold_determinate"
+    ]
+   }
+  },
+  {
+   "id": "systolic2d",
+   "name": "2D systolic array for matrix multiplication (3D DG, mapping d, Pᵀ, s)",
+   "onto": "systolic_2d",
+   "status": "proved",
+   "level": [
+    "DG (regular, 3D index space)",
+    "architecture (2D systolic array)"
+   ],
+   "parameters": [
+    {
+     "name": "d",
+     "meaning": "projection vector (3D)"
+    },
+    {
+     "name": "P",
+     "meaning": "processor space matrix Pᵀ (2 × 3): node I runs on processor PᵀI"
+    },
+    {
+     "name": "s",
+     "meaning": "scheduling vector (3D): node I runs at clock sᵀI"
+    },
+    {
+     "name": "R, C, K",
+     "meaning": "A is R × K, B is K × C"
+    }
+   ],
+   "precondition": "Pᵀd = 0, sᵀd ≠ 0, rank Pᵀ = 2 (DG.Mapping3.Feasible); sᵀe ≥ 0 on the edges a = (0,1,0), b = (1,0,0), c = (0,0,1) for a physical array",
+   "preserves": {
+    "function": "C = A·B: every run of the 2D array outputs Σ_t A(i,t)·B(t,j) at processor Pᵀ(i, j, K − 1), clock sᵀ(i, j, K − 1) (DG.matArray_correct)"
+   },
+   "metrics": {
+    "array_function": {
+     "formula": "C(i, j) = Σ_t A(i, t)·B(t, j) for every feasible (d, Pᵀ, s), all R, C, K",
+     "status": "proved-general",
+     "lean": [
+      "DG.matArray_correct",
+      "DG.matNode_solves"
+     ],
+     "example": {
+      "value": "Solutions 1–6 of §7.5",
+      "lean": [
+       "DG.matSols_compute"
+      ]
+     }
+    },
+    "conflicts": {
+     "formula": "0: det [Pᵀ; sᵀ] ≠ 0 follows from feasibility, so the space-time map is one-to-one",
+     "status": "proved-general",
+     "lean": [
+      "DG.Mapping3.injective",
+      "DG.Mapping3.det_ne_zero"
+     ]
+    },
+    "hue": {
+     "formula": "HUE = 1/|sᵀd|",
+     "status": "construction",
+     "lean": [
+      "DG.Mapping3.hueDen"
+     ],
+     "example": {
+      "value": "Solutions 1–6: 1, 1, 1/2, 1/3, 1, 1/4",
+      "lean": [
+       "DG.matSols_hue"
+      ]
+     }
+    },
+    "delays": {
+     "formula": "edge e becomes a link of Pᵀe processors with sᵀe registers, at every node",
+     "status": "construction",
+     "lean": [
+      "DG.Mapping3.edgeMap"
+     ],
+     "example": {
+      "value": "Table 7.9: Solution 1 a (0,1)/1, b (1,0)/1, c (0,0)/1; Solution 2 c (1,1)/1",
+      "lean": [
+       "DG.table79"
+      ]
+     }
+    }
+   },
+   "lean": [
+    "DG.matArray_correct",
+    "DG.Mapping3.injective",
+    "DG.matSols_feasible",
+    "DG.matSols_hue",
+    "DG.table79",
+    "DG.sol2_printed_bad",
+    "DG.sol7_printed_bad"
+   ],
+   "book": [
+    {
+     "what": "§7.5 2D systolic array design for matrix-matrix multiplication, Solutions 1–7",
+     "printed": 205,
+     "pdf": 220
+    },
+    {
+     "what": "Table 7.9, Fig. 7.19, Solution 2",
+     "printed": 208,
+     "pdf": 223
+    }
+   ],
+   "techniques": [
+    "T051"
+   ],
+   "examples": [],
+   "iir": {
+    "verdict": "not-applicable",
+    "note": "the matrix-product DG has no recursion and no delays; for recursive DGs see systolic_delays",
+    "lean": [
+     "DG.matArray_correct"
+    ]
+   }
+  },
+  {
+   "id": "systolic_delays",
+   "name": "Systolic mapping of a DG with delays (§7.6)",
+   "onto": "dg_delays",
+   "status": "proved",
+   "level": [
+    "DG with delays (space representation)",
+    "architecture (systolic array)"
+   ],
+   "parameters": [
+    {
+     "name": "d, p, s",
+     "meaning": "projection, processor space and scheduling vectors"
+    },
+    {
+     "name": "N′",
+     "meaning": "nodes per projection line: iteration period N′·|sᵀd|"
+    },
+    {
+     "name": "w",
+     "meaning": "delays on an edge"
+    }
+   ],
+   "precondition": "pᵀd = 0, sᵀd ≠ 0; every edge e with w delays and producer time T_x satisfies sᵀe + w·N′·|sᵀd| ≥ T_x (7.24)",
+   "preserves": {
+    "function": "every intra- and inter-iteration precedence of the DG is met in every iteration, iff (7.24) holds on each edge (DG.delaySched_iff)"
+   },
+   "metrics": {
+    "schedule": {
+     "formula": "edge e is met in all iterations ⇔ sᵀe + w·N′·|sᵀd| ≥ T_x",
+     "status": "proved-general",
+     "lean": [
+      "DG.delaySched_iff"
+     ],
+     "example": {
+      "value": "Example 7.6.1: s₂ ≥ 1, s₁ ≥ 1, 15s₂ − s₁ ≥ 1",
+      "lean": [
+       "DG.ex761_ineq"
+      ]
+     }
+    },
+    "delays": {
+     "formula": "link registers of edge e = sᵀe + w·N′·|sᵀd|",
+     "status": "construction",
+     "lean": [
+      "DG.delayLink"
+     ],
+     "example": {
+      "value": "Table 7.10 (s = (1, 1), p = (1, 0), N′ = 4): a 1, b 1, c 14",
+      "lean": [
+       "DG.table710"
+      ]
+     }
+    }
+   },
+   "lean": [
+    "DG.delaySched_iff",
+    "DG.ex761_ineq",
+    "DG.table710"
+   ],
+   "book": [
+    {
+     "what": "§7.6 systolic design for space representations containing delays, (7.24)",
+     "printed": 210,
+     "pdf": 225
+    },
+    {
+     "what": "Example 7.6.1, Table 7.10, Fig. 7.23",
+     "printed": 211,
+     "pdf": 226
+    }
+   ],
+   "techniques": [
+    "T050"
+   ],
+   "examples": [],
+   "iir": {
+    "verdict": "open",
+    "note": "(7.24) gives the schedule of a recursive DG; the clock-level array theorem with loops is not yet in Lean",
+    "lean": []
+   }
+  },
+  {
+   "id": "cook_toom",
+   "name": "Cook–Toom fast convolution (L + N − 1 points)",
+   "onto": "cook_toom",
+   "status": "proved",
+   "level": [
+    "algorithm (convolution)",
+    "architecture (pre-adders, multipliers, post-adders)"
+   ],
+   "parameters": [
+    {
+     "name": "N",
+     "meaning": "taps (coefficient length)"
+    },
+    {
+     "name": "L",
+     "meaning": "data block length"
+    },
+    {
+     "name": "β",
+     "meaning": "the L + N − 1 points"
+    }
+   ],
+   "precondition": "L + N − 1 distinct rational points β_i (FastConv.Distinct)",
+   "preserves": {
+    "function": "s = h ∗ x, the N × L linear convolution, for every h and x (FastConv.cookToom_correct)"
+   },
+   "metrics": {
+    "mults": {
+     "formula": "L + N − 1 (instead of N·L)",
+     "status": "proved-general",
+     "lean": [
+      "FastConv.cookToom_mults",
+      "FastConv.cookToom_valid"
+     ],
+     "example": {
+      "value": "Example 8.2.1: 2 × 2 with 3; Example 8.2.2: 2 × 3 with 4",
+      "lean": [
+       "FastConv.ex821_valid",
+       "FastConv.ex822_valid"
+      ]
+     }
+    },
+    "adds": {
+     "formula": "pre-additions D = Vandermonde rows β_iᵇ, post-additions C = Lagrange coefficients: counts depend on the points (nonzeros − 1 per row without sharing; MCP fast_convolution reports them)",
+     "status": "construction",
+     "lean": [
+      "FastConv.cookToom"
+     ]
+    }
+   },
+   "lean": [
+    "FastConv.cookToom_valid",
+    "FastConv.cookToom_correct",
+    "FastConv.FC.eval_correct",
+    "FastConv.ex821_valid",
+    "FastConv.ex822_valid"
+   ],
+   "book": [
+    {
+     "what": "§8.2 Cook–Toom algorithm, Algorithm 8.2.1",
+     "printed": 229,
+     "pdf": 244
+    },
+    {
+     "what": "Example 8.2.1, (8.11)",
+     "printed": 231,
+     "pdf": 246
+    },
+    {
+     "what": "Example 8.2.2, (8.16)",
+     "printed": 233,
+     "pdf": 248
+    }
+   ],
+   "techniques": [
+    "T053"
+   ],
+   "examples": [],
+   "iir": {
+    "verdict": "not-applicable",
+    "note": "acts on a finite (block) linear or cyclic convolution, i.e. an FIR computation; an IIR filter is not a finite convolution (SFG.iir1_not_fir). Recursion is outside Ch. 8.",
+    "lean": [
+     "SFG.iir1_not_fir"
+    ]
+   }
+  },
+  {
+   "id": "mod_cook_toom",
+   "name": "Modified Cook–Toom fast convolution (L + N − 2 points)",
+   "onto": "mod_cook_toom",
+   "status": "proved",
+   "level": [
+    "algorithm (convolution)",
+    "architecture (pre-adders, multipliers, post-adders)"
+   ],
+   "parameters": [
+    {
+     "name": "N",
+     "meaning": "taps (coefficient length)"
+    },
+    {
+     "name": "L",
+     "meaning": "data block length"
+    }
+   ],
+   "precondition": "N, L ≥ 1; L + N − 2 distinct rational points",
+   "preserves": {
+    "function": "s = h ∗ x for every h and x (FastConv.modCookToom_valid)"
+   },
+   "metrics": {
+    "mults": {
+     "formula": "L + N − 1 (L + N − 2 point products + h_{N−1}x_{L−1})",
+     "status": "proved-general",
+     "lean": [
+      "FastConv.modCookToom_valid"
+     ],
+     "example": {
+      "value": "Example 8.2.3: 2 × 2 with 3; Example 8.2.4: 2 × 3 with 4",
+      "lean": [
+       "FastConv.ex823_valid",
+       "FastConv.ex824_valid"
+      ]
+     }
+    }
+   },
+   "lean": [
+    "FastConv.modCookToom_valid",
+    "FastConv.ex823_valid",
+    "FastConv.ex824_valid"
+   ],
+   "book": [
+    {
+     "what": "Algorithm 8.2.2 modified Cook–Toom",
+     "printed": 234,
+     "pdf": 249
+    },
+    {
+     "what": "Example 8.2.3, (8.28)",
+     "printed": 235,
+     "pdf": 250
+    },
+    {
+     "what": "Example 8.2.4, (8.33)",
+     "printed": 237,
+     "pdf": 252
+    }
+   ],
+   "techniques": [
+    "T054"
+   ],
+   "examples": [],
+   "iir": {
+    "verdict": "not-applicable",
+    "note": "acts on a finite (block) linear or cyclic convolution, i.e. an FIR computation; an IIR filter is not a finite convolution (SFG.iir1_not_fir). Recursion is outside Ch. 8.",
+    "lean": [
+     "SFG.iir1_not_fir"
+    ]
+   }
+  },
+  {
+   "id": "winograd",
+   "name": "Winograd fast convolution (CRT over coprime moduli)",
+   "onto": "winograd",
+   "status": "proved",
+   "level": [
+    "algorithm (convolution)",
+    "architecture (pre-adders, multipliers, post-adders)"
+   ],
+   "parameters": [
+    {
+     "name": "N",
+     "meaning": "taps (coefficient length)"
+    },
+    {
+     "name": "L",
+     "meaning": "data block length"
+    },
+    {
+     "name": "m_i",
+     "meaning": "pairwise coprime moduli"
+    }
+   ],
+   "precondition": "m = Π m_i monic, pairwise coprime m_i with Bézout N_iM_i + n_im_i = 1 (8.37); deg m ≥ N + L − 1 (modified: = N + L − 2)",
+   "preserves": {
+    "function": "s = h ∗ x for every h and x (FastConv.RPoly.winograd_correct; modified: s = r + h_{N−1}x_{L−1}·m, FastConv.RPoly.modWinograd_correct)"
+   },
+   "metrics": {
+    "mults": {
+     "formula": "Σ_i M(deg m_i) (+1 when modified), M(d) = multiplications of the d × d product mod m_i: 1 for d = 1, 2d − 1 by Cook–Toom",
+     "status": "construction",
+     "lean": [
+      "FastConv.RPoly.winograd_correct"
+     ],
+     "example": {
+      "value": "Example 8.3.3: m = p(p − 1)(p² + 1), 5; Example 8.3.4 (modified): m = p(p − 1)(p + 1), 4",
+      "lean": [
+       "FastConv.ex833_valid",
+       "FastConv.ex834_valid"
+      ]
+     }
+    }
+   },
+   "lean": [
+    "FastConv.RPoly.crt_poly",
+    "FastConv.RPoly.winograd_correct",
+    "FastConv.RPoly.modWinograd_correct",
+    "FastConv.RPoly.ex833_bezout",
+    "FastConv.RPoly.ex834_bezout"
+   ],
+   "book": [
+    {
+     "what": "Theorem 8.3.2 CRT for polynomials",
+     "printed": 238,
+     "pdf": 253
+    },
+    {
+     "what": "Algorithm 8.3.1 Winograd, Example 8.3.3",
+     "printed": 240,
+     "pdf": 255
+    },
+    {
+     "what": "Algorithm 8.3.2 modified Winograd, Example 8.3.4",
+     "printed": 243,
+     "pdf": 258
+    }
+   ],
+   "techniques": [
+    "T055",
+    "T056"
+   ],
+   "examples": [],
+   "iir": {
+    "verdict": "not-applicable",
+    "note": "acts on a finite (block) linear or cyclic convolution, i.e. an FIR computation; an IIR filter is not a finite convolution (SFG.iir1_not_fir). Recursion is outside Ch. 8.",
+    "lean": [
+     "SFG.iir1_not_fir"
+    ]
+   }
+  },
+  {
+   "id": "iterated_conv",
+   "name": "Iterated (nested) convolution",
+   "onto": "iterated_conv",
+   "status": "proved",
+   "level": [
+    "algorithm (convolution)",
+    "architecture (pre-adders, multipliers, post-adders)"
+   ],
+   "parameters": [
+    {
+     "name": "N",
+     "meaning": "taps (coefficient length)"
+    },
+    {
+     "name": "L",
+     "meaning": "data block length"
+    },
+    {
+     "name": "b",
+     "meaning": "inner block size"
+    }
+   ],
+   "precondition": "an outer N₁ × L₁ and an inner b × b valid linear-convolution algorithm",
+   "preserves": {
+    "function": "the (N₁b) × (L₁b) linear convolution (FastConv.nest_valid)"
+   },
+   "metrics": {
+    "mults": {
+     "formula": "m₁ · m₂ (product of the two multiplication counts)",
+     "status": "proved-general",
+     "lean": [
+      "FastConv.nest_valid"
+     ],
+     "example": {
+      "value": "Example 8.4.1: 4 × 4 from 2 × 2 and 2 × 2, 9 multiplications instead of 16",
+      "lean": [
+       "FastConv.ex841_valid",
+       "FastConv.ex841_mults"
+      ]
+     }
+    }
+   },
+   "lean": [
+    "FastConv.nest_valid",
+    "FastConv.ex841_valid",
+    "FastConv.ex841_mults"
+   ],
+   "book": [
+    {
+     "what": "§8.4 iterated convolution, Example 8.4.1",
+     "printed": 244,
+     "pdf": 259
+    }
+   ],
+   "techniques": [
+    "T057"
+   ],
+   "examples": [],
+   "iir": {
+    "verdict": "not-applicable",
+    "note": "acts on a finite (block) linear or cyclic convolution, i.e. an FIR computation; an IIR filter is not a finite convolution (SFG.iir1_not_fir). Recursion is outside Ch. 8.",
+    "lean": [
+     "SFG.iir1_not_fir"
+    ]
+   }
+  },
+  {
+   "id": "cyclic_conv",
+   "name": "Fast cyclic convolution (CRT over the factors of pⁿ − 1)",
+   "onto": "cyclic_conv",
+   "status": "proved",
+   "level": [
+    "algorithm (convolution)",
+    "architecture (pre-adders, multipliers, post-adders)"
+   ],
+   "parameters": [
+    {
+     "name": "n",
+     "meaning": "cyclic length"
+    }
+   ],
+   "precondition": "moduli pairwise coprime with product pⁿ − 1 (cyclotomic factors over ℚ)",
+   "preserves": {
+    "function": "s = h·x mod (pⁿ − 1) (FastConv.RPoly.crt_poly); a linear convolution from a longer cyclic one (Example 8.5.2)"
+   },
+   "metrics": {
+    "mults": {
+     "formula": "Σ_i M(deg m_i) over the factors of pⁿ − 1",
+     "status": "construction",
+     "lean": [
+      "FastConv.RPoly.crt_poly"
+     ],
+     "example": {
+      "value": "Example 8.5.1: n = 4, (p − 1)(p + 1)(p² + 1), 5 multiplications; Example 8.5.2: 3 × 3 linear with 6",
+      "lean": [
+       "FastConv.ex851_valid",
+       "FastConv.ex852_valid"
+      ]
+     }
+    }
+   },
+   "lean": [
+    "FastConv.RPoly.crt_poly",
+    "FastConv.ex851_valid",
+    "FastConv.RPoly.ex851_bezout",
+    "FastConv.ex852_valid"
+   ],
+   "book": [
+    {
+     "what": "§8.5 cyclic convolution, Example 8.5.1, (8.74)",
+     "printed": 246,
+     "pdf": 261
+    },
+    {
+     "what": "Example 8.5.2, (8.79)",
+     "printed": 249,
+     "pdf": 264
+    }
+   ],
+   "techniques": [
+    "T058"
+   ],
+   "examples": [],
+   "iir": {
+    "verdict": "not-applicable",
+    "note": "acts on a finite (block) linear or cyclic convolution, i.e. an FIR computation; an IIR filter is not a finite convolution (SFG.iir1_not_fir). Recursion is outside Ch. 8.",
+    "lean": [
+     "SFG.iir1_not_fir"
     ]
    }
   }

@@ -36,7 +36,10 @@
    "DspKb/CatalogCheck.lean",
    "DspKb/PPA.lean",
    "DspKb/Folding.lean",
-   "DspKb/Dependence.lean"
+   "DspKb/Dependence.lean",
+   "DspKb/Systolic.lean",
+   "DspKb/FastConv.lean",
+   "DspKb/FastConvExport.lean"
   ]
  },
  "roots": [
@@ -345,7 +348,7 @@
    "id": "xf",
    "title": "Structure-to-structure transformations",
    "type": "root",
-   "note": "Transformations that change a structure while keeping its function: transposition, pipelining, fine-grain pipelining, parallel processing, unfolding, look-ahead, retiming (X13), folding (X16) and systolic mapping of dependence graphs (X17), and their use for speed, area and low power. X0 is the machine-readable catalogue (MCP list_transformations).",
+   "note": "Transformations that change a structure while keeping its function: transposition, pipelining, fine-grain pipelining, parallel processing, unfolding, look-ahead, retiming (X13), folding (X16), systolic mapping of dependence graphs (X18), systolic arrays at clock level (X19) and fast convolution (X20), and their use for speed, area and low power. X0 is the machine-readable catalogue (MCP list_transformations).",
    "children": [
     {
      "id": "xforms",
@@ -566,6 +569,32 @@
      },
      "file": "DspKb/Dependence.lean",
      "onto": "systolic"
+    },
+    {
+     "id": "systolic",
+     "num": "X19",
+     "title": "Systolic arrays at clock level: every run computes the DG; 2D arrays for matrix multiplication; DGs with delays (§7.3–7.6)",
+     "status": "done",
+     "type": "systolic",
+     "book": {
+      "section": "7.3–7.6",
+      "pdf_page": 220
+     },
+     "file": "DspKb/Systolic.lean",
+     "onto": "systolic_exec"
+    },
+    {
+     "id": "fastconv",
+     "num": "X20",
+     "title": "Fast convolution in normal form: Cook–Toom, Winograd, iterated and cyclic convolution (Ch. 8)",
+     "status": "done",
+     "type": "fastconv",
+     "book": {
+      "section": "8.1–8.6",
+      "pdf_page": 242
+     },
+     "file": "DspKb/FastConv.lean",
+     "onto": "fast_conv"
     },
     {
      "id": "ppa",

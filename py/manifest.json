@@ -20,6 +20,10 @@
   "url": "py/dependence.py"
  },
  {
+  "path": "fastconv.py",
+  "url": "py/fastconv.py"
+ },
+ {
   "path": "ppa.py",
   "url": "py/ppa.py"
  },
@@ -46,6 +50,10 @@
  {
   "path": "static/api/ppa.json",
   "url": "py/static/api/ppa.json"
+ },
+ {
+  "path": "static/api/fastconv.json",
+  "url": "py/static/api/fastconv.json"
  },
  {
   "path": "static/transformations.json",

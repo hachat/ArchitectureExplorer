@@ -5,6 +5,7 @@
     dspkb-rules egglog      egglog program (datatype, guard relations, rewrites) on stdout
     dspkb-rules selftest    cost-delta formulas vs Term.cost on sampled instances; example certificates
     dspkb-rules ppa         PPA model samples (exact rationals) for the evaluator tests and the web page
+    dspkb-rules fastconv    fast-convolution normal forms (Ch. 8) and 2D systolic / delay-DG tables (§7.5–7.6)
     dspkb-rules check FILE  replay a certificate (JSON, FILE or - for stdin): equivalence + costs
 
   Nothing here decides soundness: every rule carries its proof, and `replay` returns the result with its proof.
@@ -13,6 +14,7 @@
 import Lean.Data.Json
 import DspKb.Rules
 import DspKb.PPA
+import DspKb.FastConvExport
 
 open Lean (Json)
 namespace DSP.Rules
@@ -614,6 +616,7 @@ def main (args : List String) : IO UInt32 := do
   | ["egglog"] => IO.print egglogProgram; return 0
   | ["fig318"] => IO.println fig318Json.pretty; return 0
   | ["ppa"] => IO.println ppaJson.pretty; return 0
+  | ["fastconv"] => IO.println DSP.FastConvExport.fastconvJson.pretty; return 0
   | ["check", f] =>
     let s ← if f == "-" then (do let stdin ← IO.getStdin; stdin.readToEnd) else IO.FS.readFile f
     match Json.parse s with
@@ -644,6 +647,9 @@ def main (args : List String) : IO UInt32 := do
         let out := checkCert j
         if out.getObjValD "ok" == Json.bool true then IO.println s!"unsound certificate accepted: {c}"; fails := fails + 1
       | .error e => IO.println e; fails := fails + 1
+    -- every exported fast-convolution algorithm must pass its trilinear check (each is also a theorem in FastConv.lean)
+    for j in DSP.FastConvExport.instances ++ DSP.FastConvExport.constructions.map (fun c => c.getObjValD "algorithm") do
+      if j.getObjValD "check" != Json.bool true then IO.println s!"fast convolution check failed: {(j.getObjValD "id").compress}"; fails := fails + 1
     IO.println s!"selftest: {allRules.length} rules, {exampleCerts.length} good and {badCerts.length} bad certificates, {fails} failures"
     return if fails == 0 then 0 else 1
-  | _ => IO.eprintln "usage: dspkb-rules export | egglog | selftest | check FILE|-"; return 2
+  | _ => IO.eprintln "usage: dspkb-rules export | egglog | fig318 | ppa | fastconv | selftest | check FILE|-"; return 2

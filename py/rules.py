@@ -26,6 +26,7 @@ RULES_JSON = API / "rules.json"
 RULES_EGG = API / "rules.egg"
 FIG318_JSON = API / "fig318.json"
 PPA_JSON = API / "ppa.json"
+FASTCONV_JSON = API / "fastconv.json"
 CATALOG = HERE / "static" / "transformations.json"
 LEAN_DIR = Path(os.environ.get("LEAN_DIR", HERE.parent / "lean"))
 HASH_KEYS = ("source_sha256", "content_sha256")
@@ -87,6 +88,8 @@ def check_export(lean_dir: Path = LEAN_DIR) -> list[str]:
         errs.append("fig318.json is older than the Lean sources: run python tools/rules_export.py --write")
     if PPA_JSON.exists() and src is not None and json.loads(PPA_JSON.read_text()).get("source_sha256") != src:
         errs.append("ppa.json is older than the Lean sources: run python tools/rules_export.py --write")
+    if FASTCONV_JSON.exists() and src is not None and json.loads(FASTCONV_JSON.read_text()).get("source_sha256") != src:
+        errs.append("fastconv.json is older than the Lean sources: run python tools/rules_export.py --write")
     ids = [r["id"] for r in data.get("rules", [])]
     if len(set(ids)) != len(ids):
         errs.append("duplicate rule ids in the export")
