@@ -100,7 +100,7 @@ theorem squareDecimate_not_timeInvariant : ¬ TimeInvariant squareDecimate := by
 /-! ### Summary: the four classes are all inhabited (linear × time-invariant as the rate witness) -/
 
 theorem four_classes :
-    (Linear (gain 3) ∧ TimeInvariant (gain 3)) ∧
+    (Linear (gain (3 : Int)) ∧ TimeInvariant (gain (3 : Int))) ∧
     (Linear (decimate 2) ∧ ¬ TimeInvariant (decimate 2)) ∧
     (¬ Linear square ∧ TimeInvariant square) ∧
     (¬ Linear squareDecimate ∧ ¬ TimeInvariant squareDecimate) :=

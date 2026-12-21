@@ -376,3 +376,51 @@ def dependence_graph(N: int | None = None, K: int | None = None, design: str | N
     if design or (d is not None and p is not None and s is not None):
         return systolic(N, K, design, d, p, s)
     return fir_dg(N, K)
+
+
+# ------------------------------------------------------------------------------------------------ FIR array as an SFG
+SFG_DESIGNS = ("B1", "F", "W2", "dualW2")   # weights stay (pᵀ(1, 0) = 0) and HUE = 1 (sᵀd = 1)
+
+
+def array_checks(N: int, design: str | None = None, d=None, p=None, s=None) -> tuple[list[dict], tuple | None]:
+    """Preconditions for drawing the systolic array of an FIR design as a signal-flow graph (Explorer step 'systolic')."""
+    if design:
+        if design not in DESIGNS:
+            raise DGError("unknown design; one of " + ", ".join(DESIGNS))
+        D = DESIGNS[design]
+        d, p, s = D["d"], D["p"], D["s"]
+    d, p, s = _vec(d, "d"), _vec(p, "p"), _vec(s, "s")
+    c = [{"id": "p_orthogonal_d", "ok": dot(p, d) == 0 and p != (0, 0), "detail": f"pᵀd = {dot(p, d)}, p = {p} (7.2: nodes along d share a processor)"},
+         {"id": "s_not_orthogonal_d", "ok": dot(s, d) != 0, "detail": f"sᵀd = {dot(s, d)} (7.3)"},
+         {"id": "weights_stay", "ok": d[1] == 0 and dot(p, (1, 0)) == 0,
+          "detail": f"pᵀ(1, 0) = {dot(p, (1, 0))}: each processor keeps its own coefficient w_j, so the array is a fixed-coefficient "
+                    "SFG (designs with moving weights, B2, R1, R2, dual R2, are arrays whose coefficients travel; see the Dependence graph pane)"},
+         {"id": "full_rate", "ok": dot(s, d) == 1,
+          "detail": f"sᵀd = {dot(s, d)}: a new sample every clock (HUE = 1); with |sᵀd| = k the array takes a sample every k clocks (W1: k = 2)"}]
+    return c, (d, p, s)
+
+
+def systolic_fir_graph(taps: list, d, p, s, name: str = "") -> dict:
+    """The array of a weight-stationary, full-rate FIR design (d = (1, 0), p = (0, ±1), s = (1, s₂)) as an SFG.
+    Processor j holds w_j (node t_j: its input register tap, a_j: its adder; the book-grid names of the FIR family). The input travels along the input edge (0, 1) with |s₂| registers per hop (s₂ = 0: broadcast),
+    the partial sum along the result edge (1, −1) with |1 − s₂| registers per hop (0: fan-in chain). Edges with sᵀe < 0 are
+    reversed (p. 198), so every link has ≥ 0 registers. DG.firArray_correct: the array outputs y(n − latency)."""
+    N = len(taps)
+    s2, sy = s[1], s[0] - s[1]
+    nodes = [{"id": "x", "op": "input"}] + [{"id": f"t{j}"} for j in range(N)] + [{"id": f"a{j}"} for j in range(N)] + [{"id": "y", "op": "output"}]
+    edges = []
+    if s2 >= 0:
+        edges.append({"from": "x", "to": "t0", "delay": 0, "gain": 1})
+        edges += [{"from": f"t{j}", "to": f"t{j + 1}", "delay": s2, "gain": 1} for j in range(N - 1)]
+    else:
+        edges.append({"from": "x", "to": f"t{N - 1}", "delay": 0, "gain": 1})
+        edges += [{"from": f"t{j + 1}", "to": f"t{j}", "delay": -s2, "gain": 1} for j in reversed(range(N - 1))]
+    edges += [{"from": f"t{j}", "to": f"a{j}", "delay": 0, "gain": taps[j], "multiplier": True} for j in range(N)]
+    if sy >= 0:
+        edges += [{"from": f"a{j + 1}", "to": f"a{j}", "delay": sy, "gain": 1} for j in reversed(range(N - 1))]
+        edges.append({"from": "a0", "to": "y", "delay": 0, "gain": 1})
+    else:
+        edges += [{"from": f"a{j}", "to": f"a{j + 1}", "delay": -sy, "gain": 1} for j in range(N - 1)]
+        edges.append({"from": f"a{N - 1}", "to": "y", "delay": 0, "gain": 1})
+    return {"kind": "sfg", "name": name or f"systolic array, d = {tuple(d)}, p = {tuple(p)}, s = {tuple(s)} ({N} taps)",
+            "nodes": nodes, "edges": edges}

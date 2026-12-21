@@ -160,6 +160,16 @@ GLOBAL_OPS = [
     {"id": "fastfir", "catalogue": "fastfir", "apply": "fastfir",
      "relation": "fast parallel FIR (FFA, Fig. 3.18(c)): output j of block k is y(pk + j)",
      "params": {"ffa": "2 | 3 (2-FFA, 3-FFA); applies to an N-tap direct-form FIR with p | N"}, "function_metric": "function"},
+    {"id": "fastconv", "catalogue": "fastfir", "apply": "fastconv",
+     "relation": "L-parallel FIR from an L × L fast convolution algorithm (Cook–Toom, Winograd, iterated; FastConv) used as an FFA: "
+                 "output j of block k is y(Lk + j) (FastFIR.ffa_correct)",
+     "params": {"method": "modified_cook_toom | cook_toom | winograd | modified_winograd | iterated", "L": "block size",
+                "points": "optional Cook–Toom points", "moduli": "optional Winograd moduli", "instance": "or a book instance (ex823, ex861, ex841)",
+                "block": "inner block size for iterated"}, "function_metric": "function"},
+    {"id": "systolic", "catalogue": "systolic", "apply": "systolic",
+     "relation": "systolic array of the FIR DG (Ch. 7): the same outputs, a fixed number of samples later (DG.firArray_correct)",
+     "params": {"design": "B1 | F | W2 | dualW2 (weights stay, HUE 1)", "d": "or projection vector", "p": "processor vector", "s": "scheduling vector"},
+     "function_metric": "array_function"},
 ]
 
 
@@ -251,6 +261,34 @@ def _checks(op: str, graph: dict, params: dict, t_mult: float = 2.0, t_add: floa
         c.append({"id": "ffa_valid", "ok": tab is not None, "detail": f"FFA {F}: table checked by Lean FFA.check (fig318.json)"})
         if taps is not None and tab is not None:
             c.append({"id": "block_divides", "ok": len(taps) % tab["p"] == 0, "detail": f"p = {tab['p']} divides N = {len(taps)}"})
+    elif op == "fastconv":
+        import fastconv
+        taps = graphs.fir_taps(graph)
+        c.append({"id": "fir_direct", "ok": taps is not None, "detail": "the graph is an N-tap FIR in direct form (DSP.firDirectSFG)"})
+        try:
+            F = fastconv.algorithm_for(params)
+        except (fastconv.FCError, ValueError, TypeError) as e:
+            c.append({"id": "algorithm", "ok": False, "detail": str(e)})
+            return c
+        bad = fastconv.check(F)
+        c.append({"id": "algorithm_valid", "ok": not bad, "detail": f"{F.get('method')} {F['N']} × {F['L']}, {F['mults']} multiplications: "
+                  + ("trilinear identity FC.Valid holds (FastConv)" if not bad else "; ".join(bad[:3]))})
+        T, why = fastconv.to_ffa(F)
+        c.append({"id": "integer_table", "ok": T is not None, "detail": why or "integer pre- and post-additions: an FFA table"})
+        if T is not None:
+            fb = fastconv.ffa_check(T)
+            c.append({"id": "ffa_valid", "ok": not fb, "detail": "FFA.check holds (FastFIR.ffa_correct applies)" if not fb else "; ".join(fb[:3])})
+            if taps is not None:
+                c.append({"id": "block_divides", "ok": len(taps) % T["p"] == 0, "detail": f"L = {T['p']} divides N = {len(taps)}"})
+    elif op == "systolic":
+        import dependence
+        taps = graphs.fir_taps(graph)
+        c.append({"id": "fir_direct", "ok": taps is not None, "detail": "the graph is an N-tap FIR in direct form (its DG is Fig. 7.2)"})
+        try:
+            ck, _ = dependence.array_checks(len(taps or []), params.get("design") or None, params.get("d"), params.get("p"), params.get("s"))
+        except (dependence.DGError, ValueError, TypeError) as e:
+            ck = [{"id": "mapping", "ok": False, "detail": str(e)}]
+        c += ck
     elif op == "retime":
         r = {str(k): int(v) for k, v in (params.get("r") or {}).items()}
         ids = {n["id"] for n in nodes}
@@ -261,6 +299,21 @@ def _checks(op: str, graph: dict, params: dict, t_mult: float = 2.0, t_add: floa
         moved = [v for v in ins if r.get(v, 0) != 0]
         c.append({"id": "inputs_fixed", "ok": not moved, "detail": "r(input) = 0 (hypothesis of SFG.retime_iirResponse; the output is then delayed by r(output))" + (f"; moved inputs: {moved}" if moved else "")})
     return c
+
+
+def _apply_algorithm(op: str, graph: dict, params: dict) -> dict:
+    """The graphs of the Ch. 7 / Ch. 8 steps (preconditions already checked by _checks)."""
+    taps = graphs.fir_taps(graph)
+    if op == "fastconv":
+        import fastconv
+        F = fastconv.algorithm_for(params)
+        T, _ = fastconv.to_ffa(F)
+        label = params.get("instance") or f"{F.get('method')} {T['p']} × {T['p']}"
+        return graphs.ffa_graph(T, len(taps) // T["p"], f"fast FIR from {label} ({T['m']} sub-filters, {len(taps)} taps)", taps)
+    import dependence
+    _, (d, p, s) = dependence.array_checks(len(taps), params.get("design") or None, params.get("d"), params.get("p"), params.get("s"))
+    name = f"systolic array {params.get('design')}" if params.get("design") else ""
+    return dependence.systolic_fir_graph(taps, d, p, s, (name + f" ({len(taps)} taps)") if name else "")
 
 
 def apply_global(op: str, graph: dict, params: dict | None = None, analyze: bool = True,
@@ -281,7 +334,8 @@ def apply_global(op: str, graph: dict, params: dict | None = None, analyze: bool
            "checks": checks, "metrics": meta["metrics"]}
     if valid:
         try:
-            g2 = graphs.transform(graph, meta["apply"], **({**params, "t_mult": t_mult} if op == "split" else {**params, "t_mult": t_mult, "t_add": t_add} if op == "fold" else params))
+            g2 = _apply_algorithm(op, graph, params) if op in ("fastconv", "systolic") else \
+                graphs.transform(graph, meta["apply"], **({**params, "t_mult": t_mult} if op == "split" else {**params, "t_mult": t_mult, "t_add": t_add} if op == "fold" else params))
         except graphs.GraphError as e:
             return {**out, "valid": False, "safe": False, "error": str(e)}
         out["graph"] = g2

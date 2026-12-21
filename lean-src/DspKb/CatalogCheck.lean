@@ -22,6 +22,10 @@ import DspKb.Lifetime
 import DspKb.Dependence
 import DspKb.Systolic
 import DspKb.FastConv
+import DspKb.GeneralDFG
+import DspKb.LookAhead
+import DspKb.LTI
+import DspKb.FastFIRAny
 
 #check @DSP.Area.area
 #check @DSP.Area.ffa22_area_W16
@@ -131,13 +135,16 @@ import DspKb.FastConv
 #check @DSP.FastFIR.ffa3_correct
 #check @DSP.FastFIR.ffa3_valid
 #check @DSP.FastFIR.ffa4_counts
+#check @DSP.FastFIR.ffa_any_length
 #check @DSP.FastFIR.ffa_correct
 #check @DSP.FastFIR.ffa_correct_signal
 #check @DSP.FastFIR.fig318b
 #check @DSP.FastFIR.fig318c
 #check @DSP.FastFIR.fig318c_counts
+#check @DSP.FastFIR.firF_pad
 #check @DSP.FastFIR.nestMults_append
 #check @DSP.FastFIR.nested_any
+#check @DSP.FastFIR.nested_any_length
 #check @DSP.FastFIR.nested_correct
 #check @DSP.FastFIR.plainFFA_valid
 #check @DSP.FastFIR.plain_mults
@@ -165,6 +172,15 @@ import DspKb.FastConv
 #check @DSP.Fold.biquad_retimed
 #check @DSP.Fold.biquad_table62
 #check @DSP.Fold.maxLive
+#check @DSP.GDFG.fineGrain_sol
+#check @DSP.GDFG.pipeline_feasible
+#check @DSP.GDFG.pipeline_ins_cut
+#check @DSP.GDFG.pipeline_ins_same
+#check @DSP.GDFG.pipeline_sol
+#check @DSP.GDFG.retime_needs_zero
+#check @DSP.GDFG.retime_sol
+#check @DSP.GDFG.retime_sol_io
+#check @DSP.GDFG.retime_unique
 #check @DSP.GDFG.split
 #check @DSP.GDFG.split_ins_delays
 #check @DSP.GDFG.split_ins_new
@@ -174,6 +190,13 @@ import DspKb.FastConv
 #check @DSP.GDFG.unfold_edgeCount
 #check @DSP.Life.min_registers_eq_maxLive
 #check @DSP.Life.periodicLive_steady
+#check @DSP.LookAhead.blockLin_correct
+#check @DSP.LookAhead.blockRec_correct
+#check @DSP.LookAhead.blockScalar_correct
+#check @DSP.LookAhead.lin_lookahead
+#check @DSP.LookAhead.run_lookahead
+#check @DSP.LookAhead.scalarRec_eq
+#check @DSP.LookAhead.scalarRec_one
 #check @DSP.LowPower.breakEven
 #check @DSP.LowPower.eq315
 #check @DSP.LowPower.eq323
@@ -220,6 +243,8 @@ import DspKb.FastConv
 #check @DSP.SFG.fir_adderCount_transpose
 #check @DSP.SFG.iir1Cut_invalid
 #check @DSP.SFG.iir1_not_fir
+#check @DSP.SFG.iirResponse_eq_conv
+#check @DSP.SFG.iir_cascade_comm
 #check @DSP.SFG.latchCut_delayCount
 #check @DSP.SFG.latchCut_eq_retime
 #check @DSP.SFG.latchCut_fixes_loops
@@ -249,7 +274,6 @@ import DspKb.FastConv
 #check @DSP.blockFIR_totalDelays
 #check @DSP.blockFM
 #check @DSP.blockFM_correct
-#check @DSP.blockIIR1State
 #check @DSP.blockIIR1_correct
 #check @DSP.blockMults_per_sample
 #check @DSP.blocked_correct
@@ -271,6 +295,8 @@ import DspKb.FastConv
 #check @DSP.fromBlocks_toBlocks
 #check @DSP.iir1_lookahead
 #check @DSP.inPhase_polyphase
+#check @DSP.lti_cascade_comm
+#check @DSP.lti_eq_conv
 #check @DSP.modulator_block2
 #check @DSP.p2sSwitch_eq
 #check @DSP.retime_cycle_weight

@@ -16,9 +16,14 @@ removal version, and are only removed in the next MAJOR.
 """
 from __future__ import annotations
 
-API_VERSION = "2.8.0"
+API_VERSION = "2.9.0"
 
 CHANGELOG = [
+    {"version": "2.9.0", "date": "2026-12-21",
+     "changes": ["Global ops `fastconv` and `systolic` (MCP apply_global_rewrite, POST /api/rules/global, Explorer tools Fast conv. and Systolic). "
+                 "fastconv {method, L, points?, moduli?, instance?, block?}: an N-tap direct-form FIR becomes the L-parallel fast FIR of an "
+                 "L × L fast convolution algorithm (FastConv) used as an FFA (FastFIR.ffa_correct; integer tables only). systolic {design | d, p, s}: "
+                 "the FIR becomes the systolic array of a weight-stationary, full-rate design (B1, F, W2, dual W2; DG.firArray_correct). Additive."]},
     {"version": "2.8.0", "date": "2026-12-21",
      "changes": ["MCP `fast_convolution` / POST /api/fastconv: fast convolution algorithms of Parhi Ch. 8 in the bilinear normal form "
                  "s = C·diag(A h)·(D x) (lean/DspKb/FastConv.lean): Cook–Toom and modified Cook–Toom for any N, L and distinct points, "
@@ -560,7 +565,7 @@ ROUTES: dict[str, dict] = {
                                                   "503": {"description": "Lean checker not installed on this server"}}}},
     "/api/rules/global": {"post": {"summary": "Apply a global graph operator after validity checks (MCP apply_global_rewrite)",
                                    "requestBody": {"required": True, "content": {_J: {"schema": {"type": "object", "required": ["op", "graph"], "properties": {
-                                       "op": {"enum": ["pipeline", "unfold", "transpose", "retime", "split", "fold", "parallel", "fastfir"]}, "graph": _ref("graph"),
+                                       "op": {"enum": ["pipeline", "unfold", "transpose", "retime", "split", "fold", "parallel", "fastfir", "fastconv", "systolic"]}, "graph": _ref("graph"),
                                        "params": {"type": "object"}, "t_mult": {"type": "number"}, "t_add": {"type": "number"}}}}}},
                                    "responses": {**_ok(TOOL_OUTPUTS["apply_global_rewrite"]), "400": {"description": "bad request", "content": {_J: {"schema": _ERR}}}}}},
     "/api/ppa": {"post": {"summary": "PPA evaluation, Pareto front and weighted-cost ranking of candidate designs (MCP ppa_evaluate)",

@@ -43,20 +43,20 @@ def Valid (nodes : List Nat) : Prop :=
   ∀ U ∈ nodes, ∀ V ∈ nodes, f.unit U = f.unit V → f.order U = f.order V → U = V
 
 /-- Realizable: every folded edge has a nonnegative number of registers (p. 153). -/
-def Realizable (G : GDFG) (nodes : List Nat) : Prop := ∀ V ∈ nodes, ∀ e ∈ G.ins V, 0 ≤ f.DF e.1 V e.2
+def Realizable {α : Type} (G : GDFG α) (nodes : List Nat) : Prop := ∀ V ∈ nodes, ∀ e ∈ G.ins V, 0 ≤ f.DF e.1 V e.2
 
 /-- The node unit `h` works for at time `t`, if any: U on h with t − P_h − u ≥ 0 a multiple of N. -/
 def busy (nodes : List Nat) (h : Nat) (t : Int) : Option Nat :=
   nodes.find? (fun U => f.unit U == h && decide (0 ≤ t - f.P h - f.order U ∧ (t - f.P h - f.order U) % f.N = 0))
 
 /-- Output of unit h at time step t: the result of iteration (t − P_h − u)/N of the node it finished, else 0. -/
-def unitOut (nodes : List Nat) (s : Nat → Signal Int) (h : Nat) (t : Int) : Int :=
+def unitOut {α : Type} [Zero α] (nodes : List Nat) (s : Nat → Signal α) (h : Nat) (t : Int) : α :=
   match f.busy nodes h t with
   | some U => s U ((t - f.P h - f.order U) / f.N).toNat
   | none => 0
 
 /-- What the folded hardware switches into H_V at N·l + v from edge (U, w): unit H_U's output, D_F steps ago. -/
-def read (nodes : List Nat) (s : Nat → Signal Int) (V l : Nat) (e : Nat × Nat) : Int :=
+def read {α : Type} [Zero α] (nodes : List Nat) (s : Nat → Signal α) (V l : Nat) (e : Nat × Nat) : α :=
   f.unitOut nodes s (f.unit e.1) ((f.N : Int) * l + f.order V - f.DF e.1 V e.2)
 
 private theorem zero_of_bounds (N q : Int) (hN : 0 < N) (h1 : -N < N * q) (h2 : N * q < N) : q = 0 := by
@@ -75,7 +75,7 @@ private theorem nonneg_of_mul (N k : Int) (hN : 0 < N) (h : 0 ≤ N * k) : 0 ≤
 
 /-- The unit output at a time step aligned with node U's slot: iteration k of U if k ≥ 0, otherwise 0
     (no other node of the same unit finishes then, because positions differ). -/
-theorem unitOut_slot (nodes : List Nat) (hv : f.Valid nodes) (s : Nat → Signal Int) (U : Nat) (hU : U ∈ nodes)
+theorem unitOut_slot {α : Type} [Zero α] (nodes : List Nat) (hv : f.Valid nodes) (s : Nat → Signal α) (U : Nat) (hU : U ∈ nodes)
     (t k : Int) (ht : t - f.P (f.unit U) - f.order U = f.N * k) :
     f.unitOut nodes s (f.unit U) t = if 0 ≤ k then s U k.toNat else 0 := by
   obtain ⟨hN, hord, hcf⟩ := hv
@@ -116,7 +116,7 @@ theorem unitOut_slot (nodes : List Nat) (hv : f.Valid nodes) (s : Nat → Signal
 
 /-- **Folded data path (Fig. 6.2(b))**: the value switched into H_V at N·l + v from edge U → V with w delays is
     the DFG's delayed signal z^{−w} s_U at iteration l, for every edge, iteration and valid folding. -/
-theorem folded_reads (nodes : List Nat) (hv : f.Valid nodes) (s : Nat → Signal Int) (V l : Nat) (e : Nat × Nat)
+theorem folded_reads {α : Type} [Zero α] (nodes : List Nat) (hv : f.Valid nodes) (s : Nat → Signal α) (V l : Nat) (e : Nat × Nat)
     (hU : e.1 ∈ nodes) : f.read nodes s V l e = delay e.2 (s e.1) l := by
   unfold read
   have ht : ((f.N : Int) * l + f.order V - f.DF e.1 V e.2) - f.P (f.unit e.1) - f.order e.1
@@ -130,8 +130,8 @@ theorem folded_reads (nodes : List Nat) (hv : f.Valid nodes) (s : Nat → Signal
 
 /-- The folded hardware runs the DFG: what unit H_V computes at N·l + v from the switched-in values is
     iteration l of V, for every behaviour `s` of the DFG. -/
-theorem folded_correct (G : GDFG) (nodes : List Nat) (hv : f.Valid nodes)
-    (hclosed : ∀ V ∈ nodes, ∀ e ∈ G.ins V, e.1 ∈ nodes) (inp : Nat → Signal Int) (s : Nat → Signal Int)
+theorem folded_correct {α : Type} [Zero α] (G : GDFG α) (nodes : List Nat) (hv : f.Valid nodes)
+    (hclosed : ∀ V ∈ nodes, ∀ e ∈ G.ins V, e.1 ∈ nodes) (inp : Nat → Signal α) (s : Nat → Signal α)
     (hs : G.Sol inp s) (V : Nat) (hV : V ∈ nodes) (l : Nat) :
     G.fn V (inp V l) ((G.ins V).map (f.read nodes s V l)) = s V l := by
   rw [hs V l]

@@ -33,4 +33,8 @@ import DspKb.Dependence
 import DspKb.Systolic
 import DspKb.FastConv
 import DspKb.PPA
+import DspKb.GeneralDFG
+import DspKb.LookAhead
+import DspKb.LTI
+import DspKb.FastFIRAny
 import DspKb.CatalogCheck

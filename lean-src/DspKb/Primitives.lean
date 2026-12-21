@@ -31,17 +31,17 @@ def adder {α : Type} [Add α] (x y : Signal α) : Signal α := fun n => x n + y
 /-! ### System properties (Parhi §1.2.1: LTI systems are exactly the convolution systems) -/
 
 /-- Superposition: additivity and homogeneity. -/
-def Linear (S : System Int) : Prop :=
+def Linear {α : Type} [Add α] [Mul α] (S : System α) : Prop :=
   (∀ x y, S (adder x y) = adder (S x) (S y)) ∧ (∀ c x, S (gain c x) = gain c (S x))
 
 /-- Time (shift) invariance: delaying the input delays the output by the same amount. -/
-def TimeInvariant (S : System Int) : Prop := ∀ d x, S (delay d x) = delay d (S x)
+def TimeInvariant {α : Type} [Zero α] (S : System α) : Prop := ∀ d x, S (delay d x) = delay d (S x)
 
 /-- Causality: the output at time n depends only on inputs at times ≤ n. -/
-def Causal (S : System Int) : Prop := ∀ x y n, (∀ m, m ≤ n → x m = y m) → S x n = S y n
+def Causal {α : Type} (S : System α) : Prop := ∀ x y n, (∀ m, m ≤ n → x m = y m) → S x n = S y n
 
 /-- Linear time-invariant (LTI). -/
-def LTI (S : System Int) : Prop := Linear S ∧ TimeInvariant S
+def LTI {α : Type} [Add α] [Mul α] [Zero α] (S : System α) : Prop := Linear S ∧ TimeInvariant S
 
 /-! ### Delay -/
 

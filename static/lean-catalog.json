@@ -39,7 +39,11 @@
    "DspKb/Dependence.lean",
    "DspKb/Systolic.lean",
    "DspKb/FastConv.lean",
-   "DspKb/FastConvExport.lean"
+   "DspKb/FastConvExport.lean",
+   "DspKb/GeneralDFG.lean",
+   "DspKb/LookAhead.lean",
+   "DspKb/LTI.lean",
+   "DspKb/FastFIRAny.lean"
   ]
  },
  "roots": [
@@ -595,6 +599,19 @@
      },
      "file": "DspKb/FastConv.lean",
      "onto": "fast_conv"
+    },
+    {
+     "id": "generality",
+     "num": "X21",
+     "title": "Widest scope: retiming, cutset and fine-grain pipelining on every DFG; look-ahead of any order; IIR cascades; any value type",
+     "status": "done",
+     "type": "generality",
+     "book": {
+      "section": "4.1, 3.2, 10.5",
+      "pdf_page": 107
+     },
+     "file": "DspKb/GeneralDFG.lean",
+     "onto": "retime"
     },
     {
      "id": "ppa",

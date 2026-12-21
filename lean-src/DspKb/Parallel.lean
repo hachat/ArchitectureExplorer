@@ -32,15 +32,15 @@ namespace DSP
 /-! ### Serial-to-parallel and parallel-to-serial -/
 
 /-- Serial-to-parallel converter (Fig. 3.12): phase `i` of block `k` is `x(L·k + i)`. -/
-def toBlocks (L : Nat) (x : Signal Int) (i : Nat) : Signal Int := fun k => x (L * k + i)
+def toBlocks {α : Type} (L : Nat) (x : Signal α) (i : Nat) : Signal α := fun k => x (L * k + i)
 
 /-- Parallel-to-serial converter (Fig. 3.13): sample `n` is phase `n mod L` of block `n / L`. -/
-def fromBlocks (L : Nat) (Y : Nat → Signal Int) : Signal Int := fun n => Y (n % L) (n / L)
+def fromBlocks {α : Type} (L : Nat) (Y : Nat → Signal α) : Signal α := fun n => Y (n % L) (n / L)
 
-theorem fromBlocks_toBlocks (L : Nat) (_hL : 0 < L) (x : Signal Int) : fromBlocks L (toBlocks L x) = x := by
+theorem fromBlocks_toBlocks {α : Type} (L : Nat) (_hL : 0 < L) (x : Signal α) : fromBlocks L (toBlocks L x) = x := by
   funext n; simp only [fromBlocks, toBlocks]; rw [Nat.div_add_mod]
 
-theorem toBlocks_fromBlocks (L : Nat) (Y : Nat → Signal Int) (i k : Nat) (hi : i < L) :
+theorem toBlocks_fromBlocks {α : Type} (L : Nat) (Y : Nat → Signal α) (i k : Nat) (hi : i < L) :
     toBlocks L (fromBlocks L Y) i k = Y i k := by
   simp only [toBlocks, fromBlocks]
   have h1 : (L * k + i) % L = i := by rw [Nat.add_comm, Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt hi]
@@ -49,12 +49,12 @@ theorem toBlocks_fromBlocks (L : Nat) (Y : Nat → Signal Int) (i k : Nat) (hi :
   rw [h1, h2]
 
 /-- Any SISO system as an L-input, L-output (block) system: the specification of parallel processing. -/
-def blocked (L : Nat) (S : System Int) (X : Nat → Signal Int) : Nat → Signal Int :=
+def blocked {α : Type} (L : Nat) (S : System α) (X : Nat → Signal α) : Nat → Signal α :=
   toBlocks L (S (fromBlocks L X))
 
 /-- **SISO → MIMO is exact** (Fig. 3.9, 3.11): serial-to-parallel, the block system, then
     parallel-to-serial, is the original system, for every L ≥ 1. -/
-theorem blocked_correct (L : Nat) (hL : 0 < L) (S : System Int) (x : Signal Int) :
+theorem blocked_correct {α : Type} (L : Nat) (hL : 0 < L) (S : System α) (x : Signal α) :
     fromBlocks L (blocked L S (toBlocks L x)) = S x := by
   simp only [blocked]
   rw [fromBlocks_toBlocks L hL, fromBlocks_toBlocks L hL]

@@ -1,5 +1,5 @@
 {
- "api_version": "2.8.0",
+ "api_version": "2.9.0",
  "endpoint": "/mcp (streamable HTTP, stateless, JSON responses)",
  "auth": "Authorization: Bearer <ACCESS_TOKEN>",
  "tools": [

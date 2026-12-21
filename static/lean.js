@@ -755,6 +755,26 @@
       |sᵀe| of Table 7.10 should read |sᵀd|, <a href="#lean/errata">E17</a>).</p>
       <p><b>Tools.</b> MCP <code>systolic_matmul</code> / POST /api/systolic/matmul runs any mapping clock by clock on A and B and compares with A·B; MCP <code>systolic_delays</code> /
       POST /api/systolic/delays evaluates (7.24). Not yet in Lean: the clock-level theorem for DGs with loops (the schedule condition above is proved).</p>`,
+    generality: `<div class="mathbox">every transformation at the widest scope it is proved for &nbsp;·&nbsp; GDFG α: loops, nonlinear multi-input nodes, any value type α with a zero</div>
+      <p><b>Why.</b> A rule is only as useful to the design-space explorer as its scope: a theorem proved for the FIR filter, for linear SFGs or for one figure cannot be applied to a new circuit.
+      This page records the audit of every formalized transformation (Dec 2026): what each theorem needed, which hypotheses were not essential, and the widened theorems.</p>
+      <table class="mtab"><tr><th>Transformation</th><th>Before</th><th>Now proved for</th><th>Lean</th></tr>
+      <tr><td>Retiming (Ch. 4)</td><td>function only on linear SFGs</td><td>every DFG: loops, nonlinear nodes, any value type; node v delayed by r(v). Nonlinear nodes with r(v) &gt; 0 must map zeros to zero (registers start at 0); a counterexample shows this cannot be dropped</td><td><code>GDFG.retime_sol</code>, <code>retime_sol_io</code>, <code>retime_unique</code>, <code>retime_needs_zero</code></td></tr>
+      <tr><td>Cutset pipelining (§3.2)</td><td>linear SFGs, single-input DFG nodes</td><td>every DFG with a feed-forward cut, k levels; exactly k delays per cutset edge</td><td><code>GDFG.pipeline_sol</code>, <code>pipeline_ins_cut</code></td></tr>
+      <tr><td>Fine-grain pipelining (§3.2.2)</td><td>Fig. 3.8 instance + separate pieces</td><td>every DFG: node split then pipelining, as one theorem</td><td><code>GDFG.fineGrain_sol</code></td></tr>
+      <tr><td>Look-ahead / parallel IIR (§10.5)</td><td>first order only</td><td>any state recursion (linear or not, any order) for correctness; linear recursions of any order N get the fixed loop matrix A<sup>L</sup>; every N-th order scalar recursion via the companion form (Example 10.5.3 is N = 2, L = 3)</td><td><code>LookAhead.blockRec_correct</code>, <code>lin_lookahead</code>, <code>blockLin_correct</code>, <code>blockScalar_correct</code></td></tr>
+      <tr><td>Cascade reordering</td><td>FIR (convolution) semantics; IIR open</td><td>any two causal LTI systems, recursive SFGs included: every causal LTI system is the convolution with its impulse response</td><td><code>lti_eq_conv</code>, <code>lti_cascade_comm</code>, <code>SFG.iir_cascade_comm</code></td></tr>
+      <tr><td>Fast FIR (FFA, nested)</td><td>N a multiple of the block size</td><td>any N (zero-padding to ⌈N/L⌉ taps per sub-filter)</td><td><code>FastFIR.ffa_any_length</code>, <code>nested_any_length</code></td></tr>
+      <tr><td>Unfolding, folding, node split, block processing of any time-invariant or finite-memory system</td><td>integer signals</td><td>any value type α with a zero (fixed-point words, floating point, bit vectors, tuples)</td><td><code>unfold_sol</code>, <code>Fold.Folding.folded_correct</code>, <code>GDFG.split_sol</code>, <code>blocked_timeInvariant_iff</code>, <code>blockFM_correct</code></td></tr>
+      </table>
+      <p><b>Already at full scope</b> (no change needed): transposition (every SISO SFG with a source input and a sink output, loops included; nonlinear DFGs fail: <code>squareThenDouble</code>);
+      unfolding and folding (any DFG); the systolic mapping (any dimension); Cook–Toom (any N, L, distinct points) and Winograd (any coprime moduli).</p>
+      <p><b>Hypotheses that are essential</b> (each has a counterexample in Lean): linearity for transposition and for FFAs (<code>ffa2_nonlinear_fails</code>); a feed-forward cut for pipelining
+      (<code>SFG.iir1Cut_invalid</code>); zero-preserving nodes for retiming/pipelining nonlinear DFGs (<code>GDFG.retime_needs_zero</code>, <code>FnDFG.latch_offset_counterexample</code>);
+      a finite impulse response for FIR block structures and FFAs (<code>SFG.iir1_not_fir</code>).</p>
+      <p><b>Still narrower than possible.</b> The linear-algebra theorems (transposition, FIR, FFA, linear look-ahead, LTI) are proved over the integers ℤ; the identities hold in every
+      commutative ring (e.g. W-bit two's-complement words, ℤ/2<sup>W</sup>), but the Lean proofs are not yet stated for a general ring. Fast convolution is over ℚ (any field would do).
+      The clock-level systolic theorem for DGs with loops, and the metric formulas of a combined cascade graph, are still open.</p>`,
     fastconv: `<div class="mathbox">s = C · diag(A h) · (D x) &nbsp;·&nbsp; valid ⇔ Σ<sub>i</sub> C[k][i]·A[i][a]·D[i][b] = τ(k, a, b) &nbsp;·&nbsp; Cook–Toom: L + N − 1 mults &nbsp;·&nbsp;
         Winograd: s ≡ Σ s<sub>i</sub>N<sub>i</sub>M<sub>i</sub> (mod m)</div>
       <p><b>Book.</b> "the general form of these fast convolution algorithms" is s = C H D x (8.19), with the coefficient pre-additions precomputed (Ch. 8, p. 227–251 [242–266]).
@@ -802,6 +822,7 @@
       form: [n.onto, "transpose"], sfg: ["sfg", "transpose"], transposethm: ["transpose", "pathsum", "lin_dfg", "sqdbl"], commute: ["transpose", "cascade", "conv", "sfg"], tmetrics: ["transpose", "m_ops", "m_delays", "m_cp", "m_tinf", "m_bw", "m_par"], timing: ["m_cp", "m_rate", "m_effcp", "fig31", "fig32", "pipeline", "parallel"], cutset: ["cutset", "ffcutset", "pipeline", "fig34", "fig33"], finegrain: ["t_m", "t_a", "finegrain", "fig38", "nodesplit"], parallel: ["parallel", "s2p", "fig310", "m_par", "blockdelay"], block: ["tiby", "finmem", "polyphase", "lookahead", "unfold", "gdfg", "duality"], power: ["m_power", "m_tpd", "c_charge", "c_total", "vscale", "powerred"], lowpower: ["lowpower", "c_charge", "c_total", "vscale", "powerred", "c_reg", "m_power"], iobound: ["iobound"], converters: ["s2p", "toggle"], fastfir: ["fastfir", "ffa_valid", "m_area", "parallel", "lowpower"], rules: ["rewrite_rule", "fastfir", "transpose", "lti"], iir: ["iir", "loop", "causal_sfg", "transpose", "pipeline", "m_tinf", "lookahead", "unfold"], retiming: ["retime", "loop", "m_tinf", "pipeline", "cutset", "m_cp", "iir"], folding: ["fold", "folding_set", "lifetime", "retime", "unfold", "dfg"], lifetime: ["lifetime", "linear_lifetime_chart", "circular_lifetime_chart", "fold", "folding_set"], ppa: ["ppa", "intrinsics", "pareto", "m_power", "m_area", "vscale"], runs: ["pareto", "ppa", "rewrite_rule", "transpose", "pipeline", "unfold", "retime"] }[n.type] || [];
     if (n.type === "dependence" && !facts.length) facts.push("dg", "regular_dg", "systolic", "hue", "sched_ineq", "dfg", "fold");
     if (n.type === "systolic" && !facts.length) facts.push("systolic_exec", "systolic", "systolic_2d", "dg_delays", "hue", "sched_ineq", "dg");
+    if (n.type === "generality" && !facts.length) facts.push("retime", "pipeline", "finegrain", "nodesplit", "gdfg", "lookahead", "cascade", "lti", "iir", "fastfir", "unfold", "fold");
     if (n.type === "fastconv" && !facts.length) facts.push("fast_conv", "cook_toom", "mod_cook_toom", "crt_poly", "winograd", "mod_winograd", "iterated_conv", "cyclic_conv", "conv_inspection", "fastfir");
     const hasSfg = n.type === "form" || n.type === "fir";
     const hasFig = n.type === "fastfir", hasRules = n.type === "rules", hasIir = n.type === "iir", hasPpa = n.type === "ppa", hasRuns = n.type === "runs";
@@ -963,7 +984,8 @@
 
   function initTransformLab(host, init, wire) {
     // design problem (ribbon's ▾ menu, right): "fir" (default) or "iir"; each problem keeps its own recipe tree while you switch
-    const st = { problem: "fir", iir: { b: [1, 2, 1], a: [0, 0.5, -0.25] }, saved: {}, h: init.h, form: init.form, custom: null, steps: [], tool: "design", cut: new Set(), split: new Set(), m1: 0.5, gpos: "before", FN: 2, fpip: true, fsets: null, cmp: null, k: 1, r: {}, J: 2, L: 2, F: "2",
+    const st = { problem: "fir", iir: { b: [1, 2, 1], a: [0, 0.5, -0.25] }, saved: {}, h: init.h, form: init.form, custom: null, steps: [], tool: "design", cut: new Set(), split: new Set(), m1: 0.5, gpos: "before", FN: 2, fpip: true, fsets: null, cmp: null, k: 1, r: {}, J: 2, L: 2, F: "2", fc: { method: "modified_cook_toom", L: 2, points: "", moduli: "", instance: "ex861" }, fcPrev: null, sy: { design: "W2", d: "1,0", p: "0,1", s: "1,2" }, syPrev: null,
+      mm: { solution: "sol1", R: 3, C: 3, K: 3, res: null }, dl: { s1: 1, s2: 1, N1: 4, res: null },
       results: null, nb: null, view: -1, live: null, inp: "impulse", clk: 0, vals: true, playing: null, gaText: null, gaRes: null,
       gv: { mode: "sfg", lay: "grid", cp: true }, lt: { circ: false, per: true }, rtab: "transform", mcache: new Map() };
     // dockable panes: left / right column or the bottom row; drag a title bar or use its dock buttons; kept in localStorage
@@ -1028,15 +1050,31 @@
         what: "Fast FIR algorithm (FFA), the cheaper way to the same L samples per clock: 3 sub-filters instead of 4 for L = 2 (1.5·N multipliers instead of 2N), 6 instead of 9 for L = 3 (2N instead of 3N), paid for with pre- and post-adders. Applies to the direct form." },
       fold: { ic: "⤓", why: "Less hardware: one multiplier and one adder can do the work of many by taking turns, N operations each per sample. Good when the required sample rate is far below what the circuit could do (audio, sensors, control). Costs N clocks per sample, some registers and switches.", name: "Fold", group: "Resources", op: "fold", book: "§6.2, eq. 6.1, Table 6.2", lean: "Fold.Folding.folded_correct",
         what: "Folding (Parhi Ch. 6): every operation gets a unit and a time slot (folding sets); edge U → V with w delays becomes D_F = N·w − P_U + v − u registers between the units, switched in at N·l + v. Negative D_F is fixed by retiming first (r(U) − r(V) ≤ ⌊D_F/N⌋). The folded hardware computes the same outputs, one sample every N clocks." },
+      fastconv: { ic: "⊛", why: "Fewer multipliers for a block of L outputs: a fast convolution algorithm (Cook–Toom, Winograd, or one nested inside another) computes an L × L convolution with fewer than L² products, so the L-parallel filter needs fewer sub-filters. 3 instead of 4 for L = 2, 9 instead of 16 for L = 4: less area and power for the same data rate.", name: "Fast conv.", group: "Algorithms", op: "fastconv", book: "Ch. 8, §8.2–8.4; §9.2", lean: "FastConv.cookToom_valid, FastConv.nest_valid, FastFIR.ffa_correct",
+        what: "Choose a fast convolution algorithm s = C·diag(A h)·(D x); it becomes an L-parallel fast FIR: m sub-filters of N/L taps, pre-additions D on the inputs, post-additions C on the outputs. The KB checks the algorithm (FC.Valid) and the filter (FFA.check)." },
+      systolic: { ic: "▦", why: "A regular, modular chip: identical processors that only talk to their neighbours, so the layout is simple, wires are short and the design scales to any number of taps by adding cells. Choose how inputs and partial sums move (broadcast, pipelined, fan-in) to trade clock speed against registers.", name: "Systolic", group: "Algorithms", op: "systolic", book: "Ch. 7, §7.2–7.3", lean: "DG.firArray_correct, DG.designs_compute_fir",
+        what: "Map the dependence graph of the FIR (Fig. 7.2) onto a linear array with a projection vector d, processor vector p and scheduling vector s (§7.2): each processor keeps one weight; the input edge gets sᵀe registers per hop, the result edge too. Every run of the array computes the filter (DG.firArray_correct)." },
       explore: { ic: "⌕", why: "Not sure what to try next? Lists every legal next step with its cost and speed and marks the best trade-offs.", name: "Explore", group: "Explore",
         what: "Try every applicable transformation on the current design (systematic parameters, pipelining at every arrival-time cutset) and compare them. MCP explore_rewrites." },
     };
     const opLabel = (s) => s.label || (s.op === "pipeline" ? `pipeline cut (${s.params.edges.length} edges, k = ${s.params.k}${s.params.gain === "after" ? ", registers before the multipliers" : ""})` : s.op === "retime" ? `retime ${Object.entries(s.params.r).map(([v, r]) => `r(${v}) = ${r > 0 ? "+" : ""}${r}`).join(", ")}`
       : s.op === "split" ? `split ${s.params.edges.length} multiplier${s.params.edges.length === 1 ? "" : "s"} in two parts (${+s.params.m1} + ${+st.tech.tm - s.params.m1} u.t.)`
       : s.op === "fold" ? `fold N = ${s.params.N}${s.params.sets ? " (your folding sets)" : ""}`
+      : s.op === "fastconv" ? `fast FIR from ${s.params.instance ? "book " + s.params.instance : FCM[s.params.method] + " L = " + s.params.L}`
+      : s.op === "systolic" ? `systolic array ${s.params.design || `d = (${s.params.d}), p = (${s.params.p}), s = (${s.params.s})`}`
       : s.op === "unfold" ? `unfold J = ${s.params.J}` : s.op === "parallel" ? `${s.params.ffa.slice(5)}-parallel (plain block)` : s.op === "fastfir" ? `fast FIR ${s.params.ffa}-parallel (FFA)` : s.op);
     const paramsOf = (t) => t === "fold" ? { N: st.FN, pipelined: st.fpip, ...(st.fsets ? { sets: st.fsets } : {}) } : t === "pipeline" ? { edges: [...st.cut].map((s) => s.split(">")), k: st.k, ...(st.gpos === "after" ? { gain: "after" } : {}) } : t === "finegrain" ? { edges: [...st.split].map((s) => s.split(">")), m1: st.m1 * st.tech.tm } : t === "retime" ? { r: { ...st.r } }
+      : t === "fastconv" ? fcParams() : t === "systolic" ? syParams()
       : t === "unfold" ? { J: st.J } : t === "parallel" ? { ffa: "plain" + st.L } : t === "fastfir" ? { ffa: st.F } : {};
+    const FCM = { modified_cook_toom: "modified Cook–Toom", cook_toom: "Cook–Toom", winograd: "Winograd", modified_winograd: "modified Winograd", iterated: "iterated", book: "book example" };
+    const FCBOOK = { ex823: ["Example 8.2.3: 2 × 2 modified Cook–Toom", 2], ex861: ["Example 8.6.1: 3 × 3 by inspection", 3], ex841: ["Example 8.4.1: 4 × 4 iterated", 4] };
+    const nums = (t) => String(t || "").split(",").map((v) => v.trim()).filter(Boolean);
+    function fcParams() { const f = st.fc;
+      if (f.method === "book") return { instance: f.instance, L: FCBOOK[f.instance][1] };
+      return { method: f.method, L: +f.L, ...(f.method === "iterated" ? { block: 2 } : {}),
+        ...(/cook_toom/.test(f.method) && nums(f.points).length ? { points: nums(f.points) } : {}),
+        ...(/winograd/.test(f.method) && nums(f.moduli).length ? { moduli: nums(f.moduli) } : {}) }; }
+    function syParams() { const y = st.sy; return y.design !== "custom" ? { design: y.design } : { d: nums(y.d).map(Number), p: nums(y.p).map(Number), s: nums(y.s).map(Number) }; }
     const keepScroll = async (f) => {
       let sc = host.parentElement; while (sc && !/(auto|scroll)/.test(getComputedStyle(sc).overflowY)) sc = sc.parentElement;
       sc = sc || document.scrollingElement || document.documentElement;
@@ -1105,6 +1143,11 @@
       siso: "Transposition is proved for one input and one output; this design has several (it is already parallel).",
       fir_direct: "This structure is built from an N-tap FIR in direct form; apply it before other steps (or start from the direct form).",
       block_divides: "The block size must divide the number of taps N.", sfg: "This is not a signal-flow graph.",
+      algorithm_valid: "The algorithm does not compute the convolution: its trilinear identity fails.", algorithm: "The algorithm could not be built from these parameters.",
+      integer_table: "This algorithm has fractions (like 1/2 or 1/6) in its pre- or post-additions. It is proved as a convolution, but the Lean fast-FIR theorem covers integer tables only: choose modified Cook–Toom (L = 2), the book's 3 × 3 by inspection or the iterated 4 × 4.",
+      weights_stay: "In this design the coefficients travel through the array; a filter with fixed multipliers needs a design where each processor keeps its own weight (B1, F, W2, dual W2).",
+      full_rate: "This design takes a new sample only every |sᵀd| clocks (HUE < 1), so it is not the same filter at the clock rate. Choose a design with sᵀd = 1.",
+      p_orthogonal_d: "pᵀd ≠ 0: nodes along the projection direction would land on different processors (7.2).", s_not_orthogonal_d: "sᵀd = 0: one processor would have two jobs at the same time (7.3).", mapping: "The mapping is not valid.",
       source: "A branch enters the input node.", sink: "A branch leaves the output node.", J_positive: "J must be at least 1.", ffa_valid: "Unknown FFA table.",
     };
     function popup(L) {
@@ -1204,10 +1247,75 @@
       if (st.tool === "retime") return head + `<ol class="small" style="padding-left:18px"><li>Click nodes on the canvas: r(v) cycles 0 → +1 → −1 → 0.</li><li>Press <b>Check retiming</b>.</li><li>Apply if it is legal.</li></ol>
         <div class="row chips">${Object.keys(st.r).length ? Object.entries(st.r).map(([v, r]) => `<span>r(${esc(v)}) = ${r > 0 ? "+" : ""}${r}</span>`).join("") : '<span class="muted" style="background:none;border:0">no nodes selected</span>'} ${Object.keys(st.r).length ? '<button id="xl-clearsel">clear</button>' : ""}</div>
         ${cta(Object.keys(st.r).length > 0, "Check retiming")}`;
+      if (st.tool === "fastconv") return head + fcPane() + cta(true, "Check");
+      if (st.tool === "systolic") return head + syPane() + cta(true, "Check");
       const par = st.tool === "unfold" ? `<div class="row">J <select id="xl-par">${[2, 3, 4].map((v) => `<option${v === st.J ? " selected" : ""}>${v}</option>`).join("")}</select></div>`
         : st.tool === "parallel" ? `<div class="row">L <select id="xl-par">${[2, 3, 4].map((v) => `<option${v === st.L ? " selected" : ""}>${v}</option>`).join("")}</select></div>`
         : st.tool === "fastfir" ? `<div class="row">FFA <select id="xl-par">${["2", "3"].map((v) => `<option${v === st.F ? " selected" : ""}>${v}</option>`).join("")}</select> <span class="muted small">(block size)</span></div>` : "";
       return head + par + (st.tool === "parallel" || st.tool === "fastfir" ? cmpHtml() : "") + cta(true, "Check");
+    }
+    // ---- Fast convolution (Ch. 8): the algorithm in normal form, previewed by POST /api/fastconv; the step itself is the global op fastconv
+    function fcPane() {
+      const f = st.fc, P = st.fcPrev && st.fcPrev.res, N = st.h.length;
+      const sel = `<select id="xl-fcm">${Object.entries(FCM).map(([k, v]) => `<option value="${k}"${k === f.method ? " selected" : ""}>${v}</option>`).join("")}</select>`;
+      const Lsel = f.method === "book" ? `<select id="xl-fci">${Object.entries(FCBOOK).map(([k, v]) => `<option value="${k}"${k === f.instance ? " selected" : ""}>${v[0]}</option>`).join("")}</select>`
+        : `L <select id="xl-fcL">${(f.method === "iterated" ? [4, 6, 8] : [2, 3, 4]).map((v) => `<option${v === +f.L ? " selected" : ""}>${v}</option>`).join("")}</select>`;
+      const extra = /cook_toom/.test(f.method) ? `<div class="row small">points <input id="xl-fcpts" placeholder="default 0, 1, −1, 2, …" value="${esc(f.points)}" style="width:12em"> <span class="muted">${f.method === "cook_toom" ? "L + L − 1" : "L + L − 2"} distinct numbers</span></div>`
+        : /winograd/.test(f.method) ? `<div class="row small">moduli <input id="xl-fcmod" placeholder="e.g. p, p - 1, p + 1" value="${esc(f.moduli)}" style="width:12em"> <span class="muted">coprime, total degree ${f.method === "winograd" ? "≥ 2L − 1" : "= 2L − 2"}</span></div>` : "";
+      let pv = `<p class="muted small">Building the algorithm…</p>`;
+      if (P && P.error) pv = `<p class="bad small">${esc(P.error)}</p>`;
+      else if (P) { const A = P.algorithm, c = P.costs, frac = [A.A, A.D, A.C].some((M) => M.some((r) => r.some((v) => v.includes("/"))));
+        const mat = (M, lab) => `<table class="mtab small" style="display:inline-table;margin:2px 6px 2px 0"><caption class="muted">${lab}</caption>${M.map((r) => `<tr>${r.map((v) => `<td style="text-align:right">${esc(v)}</td>`).join("")}</tr>`).join("")}</table>`;
+        const L = A.N, subN = N % L ? null : N / L;
+        pv = `<div style="background:${P.valid ? "#f3f8f3" : "#fdeeee"};border-radius:6px;padding:6px 8px;margin:6px 0" class="small">
+          <b>${P.valid ? "✓" : "✗"} ${esc(A.name || FCM[A.method] || A.method || "algorithm")}</b>: ${A.N} × ${A.L} linear convolution with <b>${c.mults}</b> multiplications instead of ${c.direct_mults}
+          ${A.points ? `<br>points ${A.points.map(esc).join(", ")}` : ""}${A.moduli ? `<br>moduli ${A.moduli.map(esc).join(" · ")}` : ""}
+          <br>${P.valid ? "valid" : "not valid"}: Σᵢ C·A·D = convolution (Lean <code>${esc((P.lean && (P.lean.construction || P.lean.normal_form)) || "FC.eval_correct")}</code>)
+          <br>as an L = ${L} parallel FIR of N = ${N} taps: ${subN ? `<b>${c.mults}</b> sub-filters of ${subN} taps = ${c.mults * subN} multipliers (plain parallel: ${L * N})` : `L must divide N (now N = ${N})`}
+          ${frac ? `<br><span class="bad">fractions in A, D or C: proved as a convolution, not yet as a fast FIR (Lean FFA tables are integers)</span>` : ""}
+          <details style="margin-top:4px"><summary>A (pre-add coefficients), D (pre-add data), C (post-add)</summary>${mat(A.A, "A")}${mat(A.D, "D")}${mat(A.C, "C")}
+            <p class="muted">s = C·diag(A h)·(D x). Pre-additions ${c.adds_data}, post-additions ${c.adds_post} (no sharing).</p></details></div>`; }
+      return `<div class="row">${sel} ${Lsel}</div>${extra}${pv}`;
+    }
+    // ---- Systolic arrays (Ch. 7): FIR designs as a step (global op systolic); 2D matrix arrays and DGs with delays as checks
+    const SYD = { B1: "B1: broadcast inputs, results move", F: "F: inputs move, fan-in results (= direct form)", W2: "W2: inputs and results move the same way", dualW2: "dual W2: inputs and results move the same way, reversed",
+      W1: "W1 (HUE 1/2)", B2: "B2 (weights move)", R1: "R1 (weights move)", R2: "R2 (weights move)", dualR2: "dual R2 (weights move)", ex741: "Example 7.4.1 (weights move)", custom: "your own d, p, s" };
+    function syPane() {
+      const y = st.sy, P = st.syPrev && st.syPrev.res;
+      const sel = `<select id="xl-syd">${Object.entries(SYD).map(([k, v]) => `<option value="${k}"${k === y.design ? " selected" : ""}>${esc(v)}</option>`).join("")}</select>`;
+      const cust = y.design === "custom" ? `<div class="row small">d <input class="xl-syv" data-k="d" value="${esc(y.d)}" style="width:4em"> p <input class="xl-syv" data-k="p" value="${esc(y.p)}" style="width:4em"> s <input class="xl-syv" data-k="s" value="${esc(y.s)}" style="width:4em"></div>` : "";
+      let pv = "";
+      if (P && P.error) pv = `<p class="bad small">${esc(P.error)}</p>`;
+      else if (P && P.mapping) pv = `<div class="small" style="background:#f6f6f6;border-radius:6px;padding:6px 8px;margin:6px 0">
+          d = (${P.mapping.d}), p = (${P.mapping.p}), s = (${P.mapping.s}) ${P.feasible ? `· HUE ${P.hue_den === 1 ? "1" : "1/" + P.hue_den} · ${P.pe_count} processors` : "· <span class='bad'>infeasible</span>"}
+          <table class="mtab small" style="margin-top:4px"><tr><th>signal</th><th>pᵀe</th><th>sᵀe</th><th></th></tr>${P.edges.map((e) => `<tr><td>${esc(e.label)}${e.reversed ? " (reversed)" : ""}</td><td>${e.pe}</td><td>${e.se}</td><td class="muted">${esc(e.role || "")}</td></tr>`).join("")}</table></div>`;
+      const mm = st.mm, M = mm.res, dl = st.dl, Dl = dl.res;
+      const mmOut = !M ? "" : M.error ? `<p class="bad small">${esc(M.error)}</p>` : `<div class="small" style="background:${M.feasible && M.correct ? "#eef8ee" : "#fdeeee"};border-radius:6px;padding:6px 8px;margin-top:6px">
+          ${M.checks.map((c) => `<div>${c.ok ? "✓" : "✗"} ${esc(c.detail)}</div>`).join("")}
+          ${M.feasible ? `<div style="margin-top:4px"><b>${M.correct ? "✓ The array computed C = A·B" : "✗ wrong product"}</b>, clock by clock (${M.pe_count} processors, clocks ${M.time_span[0]}…${M.time_span[1]}, HUE 1/${M.hue_den}; Lean <code>DG.matArray_correct</code>)</div>
+            ${mmSVG(M)}<table class="mtab small" style="margin-top:4px"><tr><th>edge</th><th>Pᵀe</th><th>sᵀe</th><th></th></tr>${M.edges.map((e) => `<tr><td>${esc(e.id)}</td><td>(${e.pe})</td><td>${e.se}</td><td class="muted">${esc(e.role)}</td></tr>`).join("")}</table>` : ""}</div>`;
+      const dlOut = !Dl ? "" : Dl.error ? `<p class="bad small">${esc(Dl.error)}</p>` : `<div class="small" style="background:${Dl.feasible ? "#eef8ee" : "#fdeeee"};border-radius:6px;padding:6px 8px;margin-top:6px">
+          <table class="mtab small"><tr><th>edge</th><th>e</th><th>w</th><th>pᵀe</th><th>sᵀe + w·N′·|sᵀd|</th><th>≥ T = 1</th></tr>${Dl.edges.map((e) => `<tr><td>${esc(e.id)}</td><td>(${e.e})</td><td>${e.w}</td><td>${e.pe}</td><td>${e.link}</td><td>${e.ok ? "✓" : "✗"}</td></tr>`).join("")}</table>
+          ${Dl.checks.map((c) => `<div>${c.ok ? "✓" : "✗"} ${esc(c.detail)}</div>`).join("")}<div class="muted">Lean <code>DG.delaySched_iff</code> (7.24): the link delays are the registers of each edge in the array.</div></div>`;
+      return `<div class="row">${sel}</div>${cust}${pv}
+        <details id="xl-mmd" class="small" style="margin-top:8px"${mm.open ? " open" : ""}><summary><b>2D arrays for matrix multiplication</b> (§7.5)</summary>
+          <p class="muted" style="margin:4px 0">Good for: matrix products (filters banks, transforms, neural layers) on a grid of identical cells. Pick a book solution; the KB maps the 3D DG of C = A·B and runs the array clock by clock.</p>
+          <div class="row">solution <select id="xl-mms">${["sol1", "sol2", "sol3", "sol4", "sol5", "sol6", "sol2_printed", "sol7_printed"].map((k) => `<option value="${k}"${k === mm.solution ? " selected" : ""}>${k.replace("sol", "Solution ").replace("_printed", " as printed")}</option>`).join("")}</select>
+            R <input id="xl-mmR" type="number" min="1" max="8" value="${mm.R}" style="width:3em"> C <input id="xl-mmC" type="number" min="1" max="8" value="${mm.C}" style="width:3em"> K <input id="xl-mmK" type="number" min="1" max="8" value="${mm.K}" style="width:3em">
+            <button id="xl-mmrun">Check array</button></div>${mmOut}</details>
+        <details id="xl-dld" class="small" style="margin-top:6px"${dl.open ? " open" : ""}><summary><b>DGs with delays</b> (§7.6, Example 7.6.1)</summary>
+          <p class="muted" style="margin:4px 0">Good for: recursive algorithms, where some DG edges carry delays. An edge with w delays is met in every iteration iff sᵀe + w·N′·|sᵀd| ≥ T (7.24). Edges a = (0, 1), b = (1, 0), c = (−1, −1) with 4 delays; d = (0, 1), p = (1, 0).</p>
+          <div class="row">s = (<input id="xl-dls1" type="number" value="${dl.s1}" style="width:3em">, <input id="xl-dls2" type="number" value="${dl.s2}" style="width:3em">) N′ <input id="xl-dlN" type="number" min="1" value="${dl.N1}" style="width:3em"> <button id="xl-dlrun">Check (7.24)</button></div>${dlOut}</details>`;
+    }
+    // processor grid of a 2D array: one circle per processor (data-role="pe"), the three link directions drawn at the first one
+    function mmSVG(M) {
+      const P = M.pes, xs = P.map((q) => q[0]), ys = P.map((q) => q[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), S = 34;
+      const W = (Math.max(...xs) - x0 + 1) * S + 40, H = (Math.max(...ys) - y0 + 1) * S + 40, X = (q) => 30 + (q[0] - x0) * S, Y = (q) => 30 + (q[1] - y0) * S;
+      const col = { a: "#1f6fb2", b: "#e07b00", c: "#1f7a3a" }, q0 = P[0];
+      const arrows = M.edges.filter((e) => e.pe[0] || e.pe[1]).map((e) => `<line data-role="link" data-edge="${e.id}" x1="${X(q0)}" y1="${Y(q0)}" x2="${X(q0) + e.pe[0] * S * 0.8}" y2="${Y(q0) + e.pe[1] * S * 0.8}" stroke="${col[e.id]}" stroke-width="2" marker-end="url(#mmarr)"/>`).join("");
+      return `<svg width="${Math.min(W, 380)}" viewBox="0 0 ${W} ${H}" style="display:block;margin-top:4px"><defs><marker id="mmarr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#555"/></marker></defs>
+        ${P.map((q) => `<circle data-role="pe" cx="${X(q)}" cy="${Y(q)}" r="9" fill="#fff" stroke="#333"><title>processor (${q})</title></circle>`).join("")}${arrows}
+        <text x="4" y="${H - 4}" font-size="10">${M.edges.map((e) => `<tspan fill="${col[e.id]}">${e.id}: ${e.pe[0] || e.pe[1] ? `→ (${e.pe})` : "stays"}, ${e.se} D  </tspan>`).join("")}</text></svg>`;
     }
     // Parallel vs Fast FIR on the current design: the same L samples per clock, different cost (computed by the KB, not formulas)
     function cmpHtml() {
@@ -1315,6 +1423,10 @@
           st.cmp = { p, g: st.cur, plain: { ...a, graph: undefined }, ffa: b && { ...b, graph: undefined } };
         }
       }
+      if (st.tool === "fastconv") { const pr = fcParams(), key = JSON.stringify(pr);
+        if (!st.fcPrev || st.fcPrev.key !== key) st.fcPrev = { key, res: await post("/api/fastconv", pr.instance ? { instance: pr.instance } : { ...pr, N: pr.L }) }; }
+      if (st.tool === "systolic") { const pr = syParams(), key = JSON.stringify(pr) + st.h.length;
+        if (!st.syPrev || st.syPrev.key !== key) st.syPrev = { key, res: await post("/api/dg", { taps: st.h.length, samples: 6, ...pr }) }; }
       const res = st.results, broken = res.some((x) => x.step && !x.ok);
       const shown = st.view >= 0 && res[st.view] ? res[st.view] : [...res].reverse().find((x) => x.graph) || res[0];
       const g = shown.graph, cur = st.cur, g0 = res[0].graph;
@@ -1502,6 +1614,20 @@
       on("#xl-latest", "onclick", (e) => { e.preventDefault(); st.view = -1; render(); });
       on("#xl-check", "onclick", async () => { await check(); await render(); popup(st.live); });
       on("#xl-apply", "onclick", () => { popup(null); const T = TOOLS[st.tool]; if (T.op === "fold") st.gv.mode = "block"; return addStep({ op: T.op, params: paramsOf(st.tool), ...(T.op === "split" ? { share: st.m1 } : {}) }); });
+      on("#xl-fcm", "onchange", (e) => { st.fc.method = e.target.value; if (e.target.value === "iterated" && ![4, 6, 8].includes(+st.fc.L)) st.fc.L = 4; if (e.target.value !== "iterated" && +st.fc.L > 4) st.fc.L = 2; st.live = null; popup(null); render(); });
+      on("#xl-fcL", "onchange", (e) => { st.fc.L = +e.target.value; st.live = null; popup(null); render(); });
+      on("#xl-fci", "onchange", (e) => { st.fc.instance = e.target.value; st.live = null; popup(null); render(); });
+      on("#xl-fcpts", "onchange", (e) => { st.fc.points = e.target.value; st.live = null; popup(null); render(); });
+      on("#xl-fcmod", "onchange", (e) => { st.fc.moduli = e.target.value; st.live = null; popup(null); render(); });
+      on("#xl-syd", "onchange", (e) => { st.sy.design = e.target.value; st.live = null; popup(null); render(); });
+      host.querySelectorAll(".xl-syv").forEach((el) => (el.onchange = () => { st.sy[el.dataset.k] = el.value; st.live = null; popup(null); render(); }));
+      on("#xl-mmd", "ontoggle", (e) => { st.mm.open = e.target.open; });
+      on("#xl-dld", "ontoggle", (e) => { st.dl.open = e.target.open; });
+      on("#xl-mms", "onchange", (e) => { st.mm.solution = e.target.value; st.mm.res = null; render(); });
+      ["R", "C", "K"].forEach((k) => on("#xl-mm" + k, "onchange", (e) => { st.mm[k] = Math.max(1, Math.min(8, +e.target.value || 1)); st.mm.res = null; render(); }));
+      on("#xl-mmrun", "onclick", async () => { const m = st.mm; m.res = await post("/api/systolic/matmul", { solution: m.solution, R: m.R, C: m.C, K: m.K }); render(); });
+      on("#xl-dlrun", "onclick", async () => { const d = st.dl; d.s1 = +q("#xl-dls1").value; d.s2 = +q("#xl-dls2").value; d.N1 = +q("#xl-dlN").value || 4;
+        d.res = await post("/api/systolic/delays", { s: [d.s1, d.s2], N1: d.N1 }); render(); });
       on("#xl-clearsel", "onclick", () => { st.cut.clear(); st.split.clear(); st.r = {}; st.live = null; render(); });
       host.querySelectorAll('input[name="xl-gpos"]').forEach((el) => (el.onchange = () => { st.gpos = el.value; st.live = null; render(); }));
       on("#xl-tframe", "onclick", () => { st.gv.frame = st.gv.frame === false; render(); });
@@ -1919,7 +2045,13 @@
           const ps = preds(e.to).filter((q) => q.x !== d.x && q.y !== d.y).map((q) => q.id);
           const bx = d.x - (s.x < d.x ? 1 : -1) * GRID * (1 + Math.max(0, ps.indexOf(e.from))); return [[s.x, s.y], [bx, s.y], [bx, d.y], [d.x, d.y]]; }
         if (!after.has(e.to)) { const bx = s.x + GRID * (2 + 2 * rank(preSrc, e.from)); prefDot[ek] = [bx, s.y]; return [[s.x, s.y], [bx, s.y], [bx, d.y], [d.x, d.y]]; }
-        const ps = preds(e.to).map((q) => q.id); const bx = d.x - GRID * (2 + 2 * (ps.length - 1 - rank(ps, e.from))); if (!oa) prefDot[ek] = [bx, d.y]; return [[s.x, s.y], [bx, s.y], [bx, d.y], [d.x, d.y]];
+        const ps = preds(e.to).map((q) => q.id); const bx = d.x - GRID * (2 + 2 * (ps.length - 1 - rank(ps, e.from))); if (!oa) prefDot[ek] = [bx, d.y];
+        // a sub-filter that feeds several outputs through registers (nested FFAs): only the first branch runs along the
+        // sub-filter's row; each further delayed branch turns off it at once onto the target's row, so no register sits
+        // on a stretch that another branch of the same source also uses
+        const sib = edges.filter((x) => x.from === e.from && after.has(x.to) && x.delay), k = sib.indexOf(e);
+        if (e.delay && k > 0 && d.y !== s.y) { const fx = s.x + GRID * k; return [[s.x, s.y], [fx, s.y], [fx, d.y], [d.x, d.y]]; }
+        return [[s.x, s.y], [bx, s.y], [bx, d.y], [d.x, d.y]];
       };
       // every wire routed by the one generic router (DrawKit.routeEdges): never through a node or symbol that is not its own
       const route = () => KD.routeEdges(graph, {
@@ -2211,6 +2343,8 @@
       if (st.view.w) svg.setAttribute("viewBox", `${st.view.x} ${st.view.y} ${st.view.w} ${st.view.h}`);
       svgPanZoom(svg, st.view);
       if (o.note) { const p = document.createElement("p"); p.className = "muted small"; p.style.padding = "0 10px"; p.textContent = o.note; wrap.querySelector(".sfg-wrap").appendChild(p); }
+    if (fellBack) { const p = document.createElement("p"); p.className = "muted small gv-fallback"; p.style.padding = "0 10px";
+      p.textContent = "The book-style grid has no clean route for every wire of this graph, so it is drawn with the auto layout (ELK)."; wrap.querySelector(".sfg-wrap").appendChild(p); }
       return;
     }
     if (st.mode === "dfg") {
@@ -2228,10 +2362,21 @@
         Object.defineProperty(st.pos, "__laid", { value: true, configurable: true }); }
       else if (firPos) Object.assign(st.pos, firPos);
     }
-    const drawn = drawGridSFG(svg, graph, [], { mode: st.mode, pos: st.pos, routes: st.routes, oaX: st.oaX, view: st.view, cp: st.cp ? st.cpInfo.sets : null, values: st.cpInfo.values, ...(o.extra || {}), ...(o.pick || {}) });
+    const gridOpts = () => ({ mode: st.mode, pos: st.pos, routes: st.routes, oaX: st.oaX, view: st.view, cp: st.cp ? st.cpInfo.sets : null, values: st.cpInfo.values, ...(o.extra || {}), ...(o.pick || {}) });
+    let drawn = drawGridSFG(svg, graph, [], gridOpts()), fellBack = false;
+    // the book grid of a family cannot always be routed cleanly (e.g. a nested 4-parallel FFA with 9 sub-filters): rather
+    // than draw a wire through a register, lay this graph out with ELK (same netlist, same audit) and say so
+    if (!st.routes && svg._route && svg._route.failed.length && !(st.pos && st.pos.__dragged)) {
+      for (const k of Object.keys(st.pos)) delete st.pos[k];
+      const L = await window.DrawKit.elkLayout(graph, st.mode === "block" ? "block" : "sfg", window.ELK); Object.assign(st.pos, L.pos); st.routes = L.routes; st.oaX = L.oaX;
+      Object.defineProperty(st.pos, "__laid", { value: true, configurable: true });
+      drawn = drawGridSFG(svg, graph, [], gridOpts()); fellBack = true;
+    }
     markAdded(svg, graph, o.prev);
     showAudit(wrap, drawn.audit());
     if (o.note) { const p = document.createElement("p"); p.className = "muted small"; p.style.padding = "0 10px"; p.textContent = o.note; wrap.querySelector(".sfg-wrap").appendChild(p); }
+    if (fellBack) { const p = document.createElement("p"); p.className = "muted small gv-fallback"; p.style.padding = "0 10px";
+      p.textContent = "The book-style grid has no clean route for every wire of this graph, so it is drawn with the auto layout (ELK)."; wrap.querySelector(".sfg-wrap").appendChild(p); }
     // the critical path spelled out with each operation's time (T_M = 2, T_A = 1 u.t.), so the number can be checked by hand
     const path = st.cpInfo.path || [];
     if (st.cp && path.length) {

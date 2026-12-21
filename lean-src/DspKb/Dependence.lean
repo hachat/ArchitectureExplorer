@@ -70,7 +70,7 @@ end DepGraph
 
 /-- The DG of a DFG over K iterations: node (v, n) is iteration n of v; the edge u → v with w delays becomes
     (u, n) → (v, n + w) (the delay is replaced by an iteration offset). -/
-def ofGDFG (G : GDFG) (nodes : List Nat) (K : Nat) : DepGraph (Nat × Nat) where
+def ofGDFG {α : Type} (G : GDFG α) (nodes : List Nat) (K : Nat) : DepGraph (Nat × Nat) where
   edges := nodes.flatMap fun v => (G.ins v).flatMap fun e => (List.range K).map fun n => ((e.1, n), (v, n + e.2))
 
 /-- A DG edge reads exactly the DFG's delayed signal: node (v, m) uses the value of (u, m − w), which is
@@ -80,7 +80,7 @@ theorem ofGDFG_reads (s : Signal Int) (w m : Nat) (h : w ≤ m) : delay w s m = 
 
 /-- Periodic schedules: iteration n of v at T·n + t(v) respects the DG of the DFG iff every DFG edge u → v with
     w delays satisfies t(u) + T_u ≤ t(v) + T·w (the iteration period T must cover every loop, §2.3). -/
-theorem ofGDFG_periodic_iff (G : GDFG) (nodes : List Nat) (K : Nat) (hK : 0 < K) (T : Int) (t : Nat → Int)
+theorem ofGDFG_periodic_iff {α : Type} (G : GDFG α) (nodes : List Nat) (K : Nat) (hK : 0 < K) (T : Int) (t : Nat → Int)
     (Tc : Nat → Nat) :
     (ofGDFG G nodes K).Respects (fun a => T * a.2 + t a.1) (fun a => Tc a.1) ↔
       ∀ v ∈ nodes, ∀ e ∈ G.ins v, t e.1 + Tc e.1 ≤ t v + T * e.2 := by

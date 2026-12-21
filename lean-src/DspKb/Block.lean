@@ -31,13 +31,15 @@
 -/
 import DspKb.Parallel
 
+set_option linter.unusedSectionVars false
+
 namespace DSP
 
 /-! ### The one index identity behind everything -/
 
 /-- Tap `j` of output phase `i`, read through block delay `blockDelay L i j` on input line
     `inPhase L i j`, is exactly `x(L·k + i − j)` (with zero before time 0). -/
-theorem blockTap (L i j : Nat) (hL : 0 < L) (hi : i < L) (s : Signal Int) (k : Nat) :
+theorem blockTap {α : Type} [Zero α] (L i j : Nat) (hL : 0 < L) (hi : i < L) (s : Signal α) (k : Nat) :
     delay (blockDelay L i j) (toBlocks L s (inPhase L i j)) k = delay j s (L * k + i) := by
   obtain ⟨hiff, heq⟩ := blockIndex L i j k hL hi
   simp only [delay, toBlocks]
@@ -50,13 +52,13 @@ theorem blockTap (L i j : Nat) (hL : 0 < L) (hi : i < L) (s : Signal Int) (k : N
 /-! ### 1. Scope: which systems have a block-delay (block time-invariant) parallel form -/
 
 /-- `S` commutes with a delay of `L` samples (L-periodic time invariance). -/
-def TimeInvariantBy (L : Nat) (S : System Int) : Prop := ∀ x, S (delay L x) = delay L (S x)
+def TimeInvariantBy {α : Type} [Zero α] (L : Nat) (S : System α) : Prop := ∀ x, S (delay L x) = delay L (S x)
 
-theorem TimeInvariant.by_ {S : System Int} (h : TimeInvariant S) (L : Nat) : TimeInvariantBy L S :=
+theorem TimeInvariant.by_ {α : Type} [Zero α] {S : System α} (h : TimeInvariant S) (L : Nat) : TimeInvariantBy L S :=
   fun x => h L x
 
 /-- Delaying the serial input by L samples delays every block line by one block. -/
-theorem toBlocks_delay (L : Nat) (x : Signal Int) (i : Nat) (hi : i < L) :
+theorem toBlocks_delay {α : Type} [Zero α] (L : Nat) (x : Signal α) (i : Nat) (hi : i < L) :
     toBlocks L (delay L x) i = delay 1 (toBlocks L x i) := by
   funext k
   simp only [toBlocks, delay]
@@ -72,7 +74,7 @@ theorem toBlocks_delay (L : Nat) (x : Signal Int) (i : Nat) (hi : i < L) :
     simp only [h1, hk, if_false]
 
 /-- Delaying every block line by one block delays the serial output by L samples. -/
-theorem fromBlocks_delay (L : Nat) (hL : 0 < L) (X : Nat → Signal Int) :
+theorem fromBlocks_delay {α : Type} [Zero α] (L : Nat) (hL : 0 < L) (X : Nat → Signal α) :
     fromBlocks L (fun p => delay 1 (X p)) = delay L (fromBlocks L X) := by
   funext n
   simp only [fromBlocks, delay]
@@ -96,12 +98,12 @@ theorem fromBlocks_delay (L : Nat) (hL : 0 < L) (X : Nat → Signal Int) :
     simp only [hq, h, if_false]
 
 /-- The block system commutes with one block delay on every line. -/
-def BlockTimeInvariant (L : Nat) (B : (Nat → Signal Int) → (Nat → Signal Int)) : Prop :=
+def BlockTimeInvariant {α : Type} [Zero α] (L : Nat) (B : (Nat → Signal α) → (Nat → Signal α)) : Prop :=
   ∀ X i, i < L → B (fun p => delay 1 (X p)) i = delay 1 (B X i)
 
 /-- **Scope of parallel processing.** The L-blocked version of S can be built from block delays
     (is block time-invariant) iff S commutes with an L-sample delay. -/
-theorem blocked_timeInvariant_iff (L : Nat) (hL : 0 < L) (S : System Int) :
+theorem blocked_timeInvariant_iff {α : Type} [Zero α] (L : Nat) (hL : 0 < L) (S : System α) :
     BlockTimeInvariant L (blocked L S) ↔ TimeInvariantBy L S := by
   constructor
   · intro hB x
@@ -131,7 +133,7 @@ theorem blocked_timeInvariant_iff (L : Nat) (hL : 0 < L) (S : System Int) :
     simp only [blocked]
     rw [fromBlocks_delay L hL, hS, toBlocks_delay L _ i hi]
 
-theorem blocked_timeInvariant (L : Nat) (hL : 0 < L) (S : System Int) (h : TimeInvariant S) :
+theorem blocked_timeInvariant {α : Type} [Zero α] (L : Nat) (hL : 0 < L) (S : System α) (h : TimeInvariant S) :
     BlockTimeInvariant L (blocked L S) :=
   (blocked_timeInvariant_iff L hL S).2 (h.by_ L)
 
@@ -157,17 +159,17 @@ theorem modulator_block2 : BlockTimeInvariant 2 (blocked 2 modulator) :=
 /-! ### 2. Any finite-memory system, linear or not -/
 
 /-- The window x(n), x(n − 1), …, x(n − M + 1). -/
-def window (M : Nat) (x : Signal Int) (n : Nat) : List Int := (List.range M).map (fun j => delay j x n)
+def window {α : Type} [Zero α] (M : Nat) (x : Signal α) (n : Nat) : List α := (List.range M).map (fun j => delay j x n)
 
 /-- Finite-memory system: y(n) = f(window). Linear (FIR) or nonlinear (median, max, Volterra, …). -/
-def finiteMemory (M : Nat) (f : List Int → Int) : System Int := fun x n => f (window M x n)
+def finiteMemory {α : Type} [Zero α] (M : Nat) (f : List α → α) : System α := fun x n => f (window M x n)
 
 /-- Its L-parallel form: phase i at block k applies f to taps read through block delays. -/
-def blockFM (M : Nat) (f : List Int → Int) (L : Nat) (X : Nat → Signal Int) (i : Nat) : Signal Int :=
+def blockFM {α : Type} [Zero α] (M : Nat) (f : List α → α) (L : Nat) (X : Nat → Signal α) (i : Nat) : Signal α :=
   fun k => f ((List.range M).map (fun j => delay (blockDelay L i j) (X (inPhase L i j)) k))
 
 /-- **Any finite-memory system, linear or nonlinear, has an L-parallel block-delay structure**, for every L. -/
-theorem blockFM_correct (M : Nat) (f : List Int → Int) (L : Nat) (hL : 0 < L) (x : Signal Int) :
+theorem blockFM_correct {α : Type} [Zero α] (M : Nat) (f : List α → α) (L : Nat) (hL : 0 < L) (x : Signal α) :
     fromBlocks L (blockFM M f L (toBlocks L x)) = finiteMemory M f x := by
   funext n
   have hi : n % L < L := Nat.mod_lt n hL
@@ -295,17 +297,20 @@ theorem blockIIR1_correct (a : Int) (L : Nat) (_hL : 0 < L) (u : Signal Int) :
 
 /-- A general DFG: node `v` computes `fn v` of the external input sample and its incoming signals,
     each incoming edge given as (source node, delays), in order. Loops, any delays, nonlinear nodes. -/
-structure GDFG where
+structure GDFG (α : Type) where
   ins : Nat → List (Nat × Nat)
-  fn : Nat → Int → List Int → Int
+  fn : Nat → α → List α → α
+
+section GenericValues
+variable {α : Type} [Zero α]
 
 /-- `s` (one signal per node) is a behaviour of the DFG under external inputs `inp`. -/
-def GDFG.Sol (G : GDFG) (inp : Nat → Signal Int) (s : Nat → Signal Int) : Prop :=
+def GDFG.Sol (G : GDFG α) (inp : Nat → Signal α) (s : Nat → Signal α) : Prop :=
   ∀ v n, s v n = G.fn v (inp v n) ((G.ins v).map (fun e => delay e.2 (s e.1) n))
 
 /-- J-unfolding: node v' = v·J + q is copy q of v; it reads copy `inPhase J q w` of the source through
     `blockDelay J q w` delays (the book's edge rule, `unfold_edge_book`). -/
-def GDFG.unfold (J : Nat) (G : GDFG) : GDFG where
+def GDFG.unfold (J : Nat) (G : GDFG α) : GDFG α where
   ins v' := (G.ins (v' / J)).map (fun e => (e.1 * J + inPhase J (v' % J) e.2, blockDelay J (v' % J) e.2))
   fn v' := G.fn (v' / J)
 
@@ -325,12 +330,12 @@ private theorem split_idx (J u p : Nat) (hJ : 0 < J) (hp : p < J) : (u * J + p) 
   · rw [Nat.add_comm, Nat.mul_comm, Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt hp]
 
 /-- Copy index of node `v` and phase `q`. -/
-def unfoldSig (J : Nat) (s : Nat → Signal Int) : Nat → Signal Int := fun v' => toBlocks J (s (v' / J)) (v' % J)
-def foldSig (J : Nat) (S : Nat → Signal Int) : Nat → Signal Int := fun v => fromBlocks J (fun q => S (v * J + q))
+def unfoldSig (J : Nat) (s : Nat → Signal α) : Nat → Signal α := fun v' => toBlocks J (s (v' / J)) (v' % J)
+def foldSig (J : Nat) (S : Nat → Signal α) : Nat → Signal α := fun v => fromBlocks J (fun q => S (v * J + q))
 
 /-- **Unfolding is correct, for any DFG**: every behaviour of G, read in blocks of J, is a behaviour of
     the J-unfolded DFG with the blocked input. -/
-theorem unfold_sol (J : Nat) (hJ : 0 < J) (G : GDFG) (x : Signal Int) (s : Nat → Signal Int)
+theorem unfold_sol (J : Nat) (hJ : 0 < J) (G : GDFG α) (x : Signal α) (s : Nat → Signal α)
     (h : G.Sol (fun _ => x) s) :
     (G.unfold J).Sol (fun v' => toBlocks J x (v' % J)) (unfoldSig J s) := by
   intro v' k
@@ -348,7 +353,7 @@ theorem unfold_sol (J : Nat) (hJ : 0 < J) (G : GDFG) (x : Signal Int) (s : Nat �
   exact (blockTap J (v' % J) e.2 hJ hq (s e.1) k).symm
 
 /-- … and conversely every behaviour of the unfolded DFG, read serially, is a behaviour of G. -/
-theorem fold_sol (J : Nat) (hJ : 0 < J) (G : GDFG) (x : Signal Int) (S : Nat → Signal Int)
+theorem fold_sol (J : Nat) (hJ : 0 < J) (G : GDFG α) (x : Signal α) (S : Nat → Signal α)
     (h : (G.unfold J).Sol (fun v' => toBlocks J x (v' % J)) S) :
     G.Sol (fun _ => x) (foldSig J S) := by
   intro v n
@@ -368,31 +373,33 @@ theorem fold_sol (J : Nat) (hJ : 0 < J) (G : GDFG) (x : Signal Int) (S : Nat →
     funext k; rw [toBlocks_fromBlocks J _ _ k hp]
   rw [ht, blockTap J (n % J) e.2 hJ hq, hn]
 
-theorem fold_unfold (J : Nat) (hJ : 0 < J) (s : Nat → Signal Int) : foldSig J (unfoldSig J s) = s := by
+theorem fold_unfold (J : Nat) (hJ : 0 < J) (s : Nat → Signal α) : foldSig J (unfoldSig J s) = s := by
   funext v n
   simp only [foldSig, unfoldSig, fromBlocks, toBlocks]
   obtain ⟨a1, a2⟩ := split_idx J v (n % J) hJ (Nat.mod_lt n hJ)
   rw [a1, a2, Nat.div_add_mod]
 
-theorem unfold_fold (J : Nat) (hJ : 0 < J) (S : Nat → Signal Int) : unfoldSig J (foldSig J S) = S := by
+theorem unfold_fold (J : Nat) (hJ : 0 < J) (S : Nat → Signal α) : unfoldSig J (foldSig J S) = S := by
   funext v' k
   simp only [foldSig, unfoldSig]
   rw [toBlocks_fromBlocks J _ _ k (Nat.mod_lt v' hJ), Nat.mul_comm, Nat.div_add_mod]
 
 /-- If G has exactly one behaviour per input (e.g. every loop has a delay), so does its unfolding, and the
     unfolded DFG computes the same signals. -/
-theorem unfold_determinate (J : Nat) (hJ : 0 < J) (G : GDFG) (x : Signal Int)
+theorem unfold_determinate (J : Nat) (hJ : 0 < J) (G : GDFG α) (x : Signal α)
     (hdet : ∀ s s', G.Sol (fun _ => x) s → G.Sol (fun _ => x) s' → s = s')
-    (S S' : Nat → Signal Int)
+    (S S' : Nat → Signal α)
     (hS : (G.unfold J).Sol (fun v' => toBlocks J x (v' % J)) S)
     (hS' : (G.unfold J).Sol (fun v' => toBlocks J x (v' % J)) S') : S = S' := by
   have := hdet _ _ (fold_sol J hJ G x S hS) (fold_sol J hJ G x S' hS')
   rw [← unfold_fold J hJ S, ← unfold_fold J hJ S', this]
 
 /-- J copies of every node and every edge. -/
-theorem unfold_ins_length (J : Nat) (G : GDFG) (v' : Nat) :
+theorem unfold_ins_length (J : Nat) (G : GDFG α) (v' : Nat) :
     ((G.unfold J).ins v').length = (G.ins (v' / J)).length := by
   simp [GDFG.unfold]
+
+end GenericValues
 
 private theorem blockDelay_small (J q w : Nat) (hq : q < J) (hw : w ≤ J) :
     blockDelay J q w = if q < w then 1 else 0 := by

@@ -490,3 +490,65 @@ def fast_convolution(method: str = "cook_toom", N: int = 2, L: int = 2, points=N
         got, ref = evaluate(F, h, x), reference(F, h, x)
         out["evaluation"] = {"s": [fr(v) for v in got], "reference": [fr(v) for v in ref], "equal": got == ref}
     return out
+
+
+# ------------------------------------------------------------------------------------------------ fast parallel FIR
+# An L × L linear-convolution algorithm (n = 2L − 1) is an L-parallel FIR algorithm (FFA) on the polyphase components:
+# output phase j collects s_j (this block) and s_{j+L} (the previous block, one block delay), so
+# C_FFA[j][i][0] = C[j][i], C_FFA[j][i][1] = C[j + L][i]. FastFIR.FFA.Valid is then the same trilinear identity, and
+# FastFIR.ffa_correct proves the filter for every number of taps. The Lean FFA tables are integers, so only algorithms
+# with integer A, D, C are turned into filters here (FFA.check is mirrored by ffa_check).
+
+def plain_coef(p, j, i, l, d):
+    return 1 if (d == 0 and i + l == j) or (d == 1 and i + l == j + p) else 0
+
+
+def ffa_check(T: dict) -> list[str]:
+    """FastFIR.FFA.check: Σ_s A[s][i]·B[s][l]·C[j][s][d] = plainCoef p j i l d for all j, i, l < p, d < 2."""
+    p, m, bad = T["p"], T["m"], []
+    for j in range(p):
+        for i in range(p):
+            for l in range(p):
+                for d in range(2):
+                    t = sum(T["A"][s][i] * T["B"][s][l] * T["C"][j][s][d] for s in range(m))
+                    if t != plain_coef(p, j, i, l, d):
+                        bad.append(f"phase {j}, H{i}·X{l}·z^-{d}: {t} ≠ {plain_coef(p, j, i, l, d)}")
+    return bad
+
+
+def to_ffa(F: dict) -> tuple[dict | None, str]:
+    """The FFA table of a square linear-convolution algorithm, or None with the reason."""
+    if F["target"] != "linear" or F["N"] != F["L"]:
+        return None, "needs an L × L linear-convolution algorithm (N = L)"
+    L, m = F["L"], F["mults"]
+    ent = [v for M in (F["A"], F["D"], F["C"]) for r in M for v in r]
+    if any(Fr(v).denominator != 1 for v in ent):
+        return None, ("the algorithm has fractions in A, D or C; the Lean fast-FIR theorem (FastFIR.ffa_correct) is stated for integer "
+                      "tables, so fractional algorithms (e.g. Cook–Toom with ±1 and 2 as points) are proved as convolutions only")
+    iv = lambda v: int(Fr(v))  # noqa: E731
+    T = {"name": F.get("method") or "fastconv", "p": L, "m": m,
+         "A": [[iv(F["A"][s][i]) for i in range(L)] for s in range(m)],
+         "B": [[iv(F["D"][s][l]) for l in range(L)] for s in range(m)],
+         "C": [[[iv(F["C"][j][s]), iv(F["C"][j + L][s]) if j + L < F["n"] else 0] for s in range(m)] for j in range(L)]}
+    return T, ""
+
+
+def algorithm_for(params: dict) -> dict:
+    """The algorithm an Explorer step names: {method, L, points?, moduli?, instance?, block?, inner?}."""
+    method = (params.get("method") or "modified_cook_toom").replace("-", "_")
+    L = int(params.get("L", 2))
+    if params.get("instance"):
+        return book_instance(params["instance"])
+    if method in ("cook_toom", "modified_cook_toom"):
+        return cook_toom(L, L, params.get("points"), modified=method == "modified_cook_toom")
+    if method in ("winograd", "modified_winograd"):
+        return winograd(L, L, params.get("moduli"), modified=method == "modified_winograd")
+    if method == "iterated":
+        b = int(params.get("block", 2))
+        if L % b:
+            raise FCError(f"L = {L} must be a multiple of the inner block {b}")
+        inner = (params.get("inner") or "modified_cook_toom").replace("-", "_")
+        mk = lambda n: cook_toom(n, n, None, modified=inner == "modified_cook_toom") if inner in ("cook_toom", "modified_cook_toom") \
+            else winograd(n, n, None, modified=inner == "modified_winograd")  # noqa: E731
+        return nest(mk(L // b), mk(b), b)
+    raise FCError("method must be cook_toom, modified_cook_toom, winograd, modified_winograd or iterated (or give instance)")

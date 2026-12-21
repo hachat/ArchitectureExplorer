@@ -139,7 +139,8 @@
       "book": "§1.2.1",
       "facts": [
         "Linear.comp, TimeInvariant.comp, Causal.comp: closed under cascade",
-        "Linear.parallel, …: closed under parallel connection"
+        "Linear.parallel, …: closed under parallel connection",
+        "lti_eq_conv: linear + time-invariant + causal ⇒ S = conv (S δ) (Lean, proved)"
       ],
       "definition": "A linear time-invariant (LTI) system: linear and time-invariant. LTI systems are completely characterized by their unit-sample response h(n) and are exactly the convolution systems (§1.2.1, p. 3 [20]).",
       "aliases": [
@@ -221,7 +222,8 @@
         "Causal g rank (no delay-free loop) ⇒ iirSig is the unique solution of the node equations (iirSig_isSol, sol_unique)",
         "equals the FIR semantics on acyclic SFGs (acyclic_response)",
         "transposition valid (transpose_iirResponse); FF-cutset pipelining valid but never cuts a loop (latchCut_iirResponse, ffCut_loop_uncut)",
-        "latches inside a loop change the function (iir1Cut_invalid); no FIR equals a first-order IIR (iir1_not_fir)"
+        "latches inside a loop change the function (iir1Cut_invalid); no FIR equals a first-order IIR (iir1_not_fir)",
+        "the response of every causal SFG is causal LTI (SFG.iirResponse_linear, _timeInvariant, _causal), hence a convolution (SFG.iirResponse_eq_conv) and freely reorderable in cascades (SFG.iir_cascade_comm)"
       ]
     },
     {
@@ -443,7 +445,8 @@
         "function: SFG.retime_isSol, retime_iirResponse (output delayed by r(out) − 0), retime_iirResponse_io (identical when r(in) = r(out) = 0), for IIR SFGs",
         "pipelining = retiming with r = 1 outside a feed-forward cut (SFG.latchCut_eq_retime, p. 99)",
         "Fig. 4.1: critical path 3 → 2 u.t., registers 4 → 5, same output (DFG.fig41a/b_criticalPath, fig41_registers, SFG.fig41_same)",
-        "registers D_r = D + Σ_e (r(V) − r(U)) (DFG.retime_registers)"
+        "registers D_r = D + Σ_e (r(V) − r(U)) (DFG.retime_registers)",
+        "GDFG.retime_sol: retiming preserves the behaviour of EVERY DFG (loops, nonlinear nodes, any value type): node v is delayed by r(v); nonlinear nodes with r(v) > 0 must map zeros to zero (GDFG.retime_needs_zero) (Lean, proved)"
       ],
       "definition": "Retiming moves delays in a DFG: with an integer r(V) per node, w_r(e) = w(e) + r(V) − r(U) for each edge U → V, eq. (4.1). It is legal if all w_r(e) ≥ 0; it keeps the delays of every loop and the iteration bound (§4.2, p. 93–95 [109–111]).",
       "aliases": [
@@ -455,7 +458,7 @@
         "T024",
         "T025"
       ],
-      "lean": "DSP.DFG.retime, DSP.SFG.retime, DSP.SFG.retime_iirResponse"
+      "lean": "DSP.DFG.retime, DSP.SFG.retime, DSP.SFG.retime_iirResponse, DSP.GDFG.retime_sol"
     },
     {
       "id": "unfold",
@@ -473,7 +476,8 @@
         "unfold_delays: Property 5.3.1, unfolding preserves the number of delays: the J copies of an edge with w delays carry w delays (Lean, proved)",
         "unfold_edgeCount, unfold_delayCount: over V nodes the unfolded DFG has J·E edges and the same total delays D (Lean, proved)",
         "unfold_ins_length: J copies of each node and edge (Lean, proved)",
-        "pending: Property 5.3.3 iteration bound J·T∞ and Property 5.4.1 critical path (book p. 126–127)"
+        "pending: Property 5.3.3 iteration bound J·T∞ and Property 5.4.1 critical path (book p. 126–127)",
+        "holds over any value type α, not only integers (GDFG α) (Lean, proved)"
       ],
       "definition": "J-unfolding: each node U becomes J copies U₀…U_{J−1}; each edge U → V with w delays becomes edges U_i → V_{(i+w) mod J} with ⌊(i+w)/J⌋ delays (§5.2, p. 121 [137]). Copy U_i at clock k executes iteration Jk + i of U (p. 123 [139]). The result processes J iterations per clock: a J-parallel system for ANY DFG, with loops, any delays and nonlinear nodes.",
       "aliases": [
@@ -507,7 +511,8 @@
         "pipeline_response, pipeline_delayCount: k-level pipelining keeps the function k samples later and adds exactly k·|cutset| registers (Lean, proved)",
         "pipeline_multiplierCount, pipeline_adderCount: multipliers and adders unchanged (Lean, proved)",
         "latchCut_criticalPath_le: pipelining never lengthens the critical path (Lean, proved)",
-        "fig34_delayCount: Fig. 3.4(c) has exactly 4 more registers than Fig. 3.4(a) (Lean, proved)"
+        "fig34_delayCount: Fig. 3.4(c) has exactly 4 more registers than Fig. 3.4(a) (Lean, proved)",
+        "GDFG.pipeline_sol: k-level pipelining on a feed-forward cut of EVERY DFG (loops, nonlinear multi-input nodes, any value type) delays the output side by k samples; exactly k delays per cutset edge (pipeline_ins_cut) (Lean, proved)"
       ],
       "definition": "Pipelining: placing latches (delays) on every edge of a feed-forward cutset. It shortens the critical path and adds latency: 'the number of delay elements in any path from the input to the output is increased by 1' (§3.2, p. 66–68 [83–85]). In Ch. 4 it is the special case of cutset retiming with no cutset edge from G2 to G1 (§4.4.1, p. 99 [115]).",
       "aliases": [
@@ -515,7 +520,7 @@
         "cutset",
         "feed-forward cutset"
       ],
-      "lean": "DSP.SFG.latchCut, DSP.SFG.latchCut_response, DSP.DFG.latchCut",
+      "lean": "DSP.SFG.latchCut, DSP.SFG.latchCut_response, DSP.DFG.latchCut, DSP.GDFG.pipeline_sol",
       "techniques": [
         "T011",
         "T021"
@@ -990,7 +995,7 @@
       "status": "proved",
       "book": "§1.2.1, printed p. 3; §1.4.2, p. 35",
       "pdf_page": 20,
-      "lean": "DSP.conv_cascade_comm, DSP.SFG.cascade_comm, DSP.SFG.transpose_cascade",
+      "lean": "DSP.conv_cascade_comm, DSP.SFG.cascade_comm, DSP.SFG.transpose_cascade, DSP.lti_eq_conv, DSP.lti_cascade_comm, DSP.SFG.iir_cascade_comm",
       "definition": "Connecting two systems in series: the output of the first is the input of the second, y = S₂(S₁(x)). For LTI systems (convolutions, hence every SFG) the order does not matter, because convolution is commutative. Transposing a cascade reverses the order of its stages and transposes each one.",
       "aliases": [
         "series connection",
@@ -1003,7 +1008,9 @@
         "conv_cascade_comm: h₁ ∗ (h₂ ∗ x) = h₂ ∗ (h₁ ∗ x) (Lean, proved)",
         "cascade_comm: two SFGs in cascade commute (Lean, proved)",
         "transpose_cascade: (G1 → G2)ᵀ = G2ᵀ → G1ᵀ computes the same as G1 → G2 (Lean, proved)",
-        "fails for nonlinear stages: square then ×2 ≠ ×2 then square"
+        "fails for nonlinear stages: square then ×2 ≠ ×2 then square",
+        "lti_eq_conv: every causal LTI system is the convolution with its impulse response (Lean, proved)",
+        "lti_cascade_comm / SFG.iir_cascade_comm: cascades of ANY causal LTI systems commute, recursive (IIR) SFGs included (Lean, proved)"
       ]
     },
     {
@@ -1251,13 +1258,14 @@
         "bit-level pipelining",
         "operator pipelining"
       ],
-      "lean": "DSP.FnDFG.fig38Split, DSP.FnDFG.fig38, DSP.FnDFG.fineCut",
+      "lean": "DSP.FnDFG.fig38Split, DSP.FnDFG.fig38, DSP.FnDFG.fineCut, DSP.GDFG.fineGrain_sol",
       "facts": [
         "fig38Split_response: splitting each multiplier into two stages q ∘ p = ×coefficient keeps the function (Lean, proved)",
         "fig38_response: Fig. 3.8 outputs the FIR output one sample later, for every a, b, c, every split and every input (Lean, proved)",
         "fig38Split_cp: splitting alone does not help, 12 u.t.; fig38_cp: with the latches 6 = (T_M + T_A)/2 (Lean, proved)",
         "the book warns: bit-level fine-grain pipelining may cost too much in latches and latency (p. 74)",
-        "fig38_delayCount: Fig. 3.8 has exactly 3 more registers than the split graph (Lean, proved)"
+        "fig38_delayCount: Fig. 3.8 has exactly 3 more registers than the split graph (Lean, proved)",
+        "GDFG.fineGrain_sol: fine-grain pipelining (node split, then cutset pipelining) preserves the behaviour of every DFG (Lean, proved)"
       ],
       "techniques": [
         "T013",
@@ -1412,12 +1420,12 @@
     },
     {
       "id": "lookahead",
-      "label": "Look-ahead (block IIR)",
+      "label": "Look-ahead (parallel / block recursion, any order)",
       "kind": "transformation",
-      "status": "partial",
+      "status": "proved",
       "book": "§10.5, printed p. 339–340",
       "pdf_page": 352,
-      "lean": "DSP.iir1_lookahead, DSP.blockIIR1",
+      "lean": "DSP.LookAhead.blockRec_correct, DSP.LookAhead.blockLin_correct, DSP.LookAhead.blockScalar_correct, DSP.iir1_lookahead, DSP.blockIIR1",
       "aliases": [
         "look-ahead",
         "look-ahead computation",
@@ -1429,7 +1437,10 @@
       "facts": [
         "iir1_lookahead: y(n+t) = a^t·y(n) + Σ_{r<t} a^{t−1−r}u(n+r) (Lean, proved)",
         "blockIIR1_correct: the L-parallel first-order IIR is correct for every L (Lean, proved)",
-        "pending: higher-order IIR, scattered look-ahead pipelining, stability (|a^L| ≤ |a|) and incremental block processing"
+        "pending: higher-order IIR, scattered look-ahead pipelining, stability (|a^L| ≤ |a|) and incremental block processing",
+        "LookAhead.blockRec_correct: any state recursion x(n+1) = F(x(n), u(n)), linear or not, any order, has an exact L-parallel structure with one block delay in its loop, for every L (Lean, proved)",
+        "LookAhead.lin_lookahead / blockLin_correct: for a linear state recursion of any order N the loop is the fixed matrix A^L with input terms A^{L−1−r}·B (Lean, proved)",
+        "LookAhead.blockScalar_correct: every N-th order recursion y(n+N) = Σ a_i y(n+i) + u(n) (companion form), e.g. Example 10.5.3 (N = 2, L = 3) (Lean, proved)"
       ],
       "techniques": []
     },
@@ -1486,7 +1497,8 @@
       ],
       "definition": "A DFG given by, for each node, its incoming edges (source, delays) and a node function of the external input and the incoming samples; a behaviour is one signal per node satisfying every node equation at every time. Allows loops, any delays and nonlinear nodes; used for unfolding.",
       "facts": [
-        "unfold_sol / fold_sol: unfolding is a bijection of behaviours (Lean, proved)"
+        "unfold_sol / fold_sol: unfolding is a bijection of behaviours (Lean, proved)",
+        "GDFG α: any value type with a zero (integers, fixed-point words, floats, bit vectors); retime_sol, pipeline_sol, fineGrain_sol, split_sol, unfold_sol, folded_correct all hold for it (Lean, proved)"
       ]
     },
     {
@@ -1766,7 +1778,8 @@
         "nested_correct, ffa23_correct: nesting FFAs gives any L = 2ᵃ3ᵇ (and any L with plain steps), N-tap (Lean, proved)",
         "ffa23_mults: 3ᵃ·6ᵇ·N/L multipliers; example921: 72 multipliers, 96/98 adders (Lean, proved)",
         "ffa2_nonlinear_fails: needs bilinear sub-filters; a squaring sub-system breaks it (Lean, proved)",
-        "ex343_root, ex343_ratio: Example 3.4.3 power 43.61 % (Lean, proved)"
+        "ex343_root, ex343_ratio: Example 3.4.3 power 43.61 % (Lean, proved)",
+        "FastFIR.ffa_any_length / nested_any_length: every valid FFA (and every nesting) computes every N-tap filter for ANY N, by zero-padding to a multiple of L (Lean, proved)"
       ],
       "techniques": []
     },
@@ -1970,7 +1983,8 @@
         "folding equation (6.1) D_F(U → V) = N·w(e) − P_U + v − u (Fold.Folding.DF)",
         "the folded hardware computes the DFG, any DFG incl. loops and nonlinear nodes (Fold.Folding.folded_reads, folded_correct, unit_delivers)",
         "realizable iff D_F ≥ 0; retiming for folding r(U) − r(V) ≤ ⌊D_F/N⌋ (6.5) (Fold.Folding.DF_retime, retime_realizable_iff)",
-        "biquad N = 4: Table 6.2, r = (−1, 0, −1, 0, −1, −1, −2, −1), eq. (6.2), 6 → 2 registers (Fold.biquad_*)"
+        "biquad N = 4: Table 6.2, r = (−1, 0, −1, 0, −1, −1, −2, −1), eq. (6.2), 6 → 2 registers (Fold.biquad_*)",
+        "holds over any value type α, not only integers (Lean, proved)"
       ],
       "definition": "Folding time-multiplexes N operations of a DFG onto one functional unit: each operation U gets a unit H_U and a folding order u < N, and iteration l of U runs at N·l + u. The edge U → V with w delays becomes a path H_U → H_V with D_F(U → V) = N·w(e) − P_U + v − u registers, switched into H_V at N·l + v (eq. 6.1, §6.2, p. 151 [167]).",
       "aliases": [

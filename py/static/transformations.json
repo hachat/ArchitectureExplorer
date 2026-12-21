@@ -137,7 +137,7 @@
    "status": "proved",
    "level": [
     "SFG",
-    "DFG"
+    "DFG (general: loops, nonlinear nodes, any value type)"
    ],
    "parameters": [
     {
@@ -153,7 +153,7 @@
      "meaning": "on a cut multiplier branch: multiplier before (default) or after the new registers; gain·z⁻ᵏ = z⁻ᵏ·gain (DSP.gain_delay_comm), so the function is the same and only the critical path differs"
     }
    ],
-   "precondition": "S is a feed-forward cut (no edge enters S from outside), input in S, output outside S; in a DFG every node outside S maps 0 to 0 (registers start at 0)",
+   "precondition": "S is a feed-forward cut (no edge enters S from outside), input in S, output outside S; on a nonlinear DFG every node outside S maps all-zero inputs to 0 (registers start at 0) and does not read the external input (GDFG.pipeline_sol, any DFG with loops, any value type)",
    "preserves": {
     "function": "yes, delayed by k samples",
     "latency_samples": "+k"
@@ -288,7 +288,11 @@
     "SFG.latchCut_eq_retime",
     "SFG.latchCut_response",
     "SFG.pipeline_delayCount",
-    "SFG.pipeline_response"
+    "SFG.pipeline_response",
+    "GDFG.pipeline_sol",
+    "GDFG.pipeline_feasible",
+    "GDFG.pipeline_ins_cut",
+    "GDFG.pipeline_ins_same"
    ],
    "book": [
     {
@@ -343,7 +347,7 @@
    "onto": "nodesplit",
    "status": "proved",
    "level": [
-    "DFG (general: loops, nonlinear nodes)"
+    "DFG (general: loops, nonlinear nodes, any value type)"
    ],
    "parameters": [
     {
@@ -453,7 +457,7 @@
    "onto": "finegrain",
    "status": "proved",
    "level": [
-    "DFG"
+    "DFG (general: loops, nonlinear nodes, any value type)"
    ],
    "parameters": [
     {
@@ -465,7 +469,7 @@
      "meaning": "horizontal cutset across the split operators"
     }
    ],
-   "precondition": "node split preconditions for each split operator, then a feed-forward cutset C through the split edges",
+   "precondition": "node split preconditions for each split operator, then a feed-forward cutset C through the split edges; proved for every DFG as split then cutset pipelining (GDFG.fineGrain_sol)",
    "preserves": {
     "function": "output delayed by one sample",
     "latency_samples": 1
@@ -539,7 +543,8 @@
     "FnDFG.fig38_delayCount",
     "DFG.fig38_cp",
     "GDFG.split_sol",
-    "FnDFG.latchCut_response"
+    "FnDFG.latchCut_response",
+    "GDFG.fineGrain_sol"
    ],
    "book": [
     {
@@ -587,7 +592,7 @@
      "meaning": "block size / level of parallelism, L ≥ 1"
     }
    ],
-   "precondition": "L ≥ 1 and the system commutes with an L-sample delay (blocked_timeInvariant_iff): every time-invariant system, linear or nonlinear; a periodically time-varying one only for multiples of its period. Finite hardware needs finite memory (FIR, nonlinear windows) or a recursion (IIR via look-ahead, any DFG via unfolding). Multirate systems: not covered yet.",
+   "precondition": "L ≥ 1 and the system commutes with an L-sample delay (blocked_timeInvariant_iff): every time-invariant system, linear or nonlinear, over any value type; a periodically time-varying one only for multiples of its period. Finite hardware needs finite memory (FIR, nonlinear windows) or a recursion (IIR via look-ahead, any DFG via unfolding). Multirate systems: not covered yet.",
    "preserves": {
     "function": "exactly, with serial-to-parallel and parallel-to-serial converters",
     "latency_samples": "converter latency not modelled yet"
@@ -873,7 +878,7 @@
    "parameters": [
     {
      "name": "N",
-     "meaning": "number of taps, N = L·N″"
+     "meaning": "number of taps, ANY N: taps are zero-padded to a multiple of L (FastFIR.ffa_any_length); ⌈N/L⌉ taps per sub-filter"
     },
     {
      "name": "L",
@@ -902,7 +907,10 @@
     "FastFIR.nested_any",
     "FastFIR.fig318b",
     "FastFIR.fig318c",
-    "FastFIR.ffa2_nonlinear_fails"
+    "FastFIR.ffa2_nonlinear_fails",
+    "FastFIR.ffa_any_length",
+    "FastFIR.nested_any_length",
+    "FastFIR.firF_pad"
    ],
    "book": [
     {
@@ -1064,9 +1072,9 @@
    "id": "lookahead",
    "name": "Look-ahead (parallel / block IIR)",
    "onto": "lookahead",
-   "status": "partial",
+   "status": "proved",
    "level": [
-    "system (recursive)"
+    "system (recursive): any state recursion, linear or nonlinear, any order"
    ],
    "parameters": [
     {
@@ -1074,19 +1082,21 @@
      "meaning": "block size (or pipelining levels)"
     }
    ],
-   "precondition": "linear recursion; proved for first order y(n+1) = a·y(n) + u(n)",
+   "precondition": "none for correctness: any state recursion x(n+1) = F(x(n), u(n)), y(n) = G(x(n), u(n)) (LookAhead.blockRec_correct); a FIXED loop (one block delay, loop matrix A^L) needs a linear state recursion x(n+1) = A·x(n) + B·u(n) of any order N (LookAhead.blockLin_correct); every N-th order scalar recursion is one (companion form, LookAhead.blockScalar_correct)",
    "preserves": {
     "function": "exactly",
     "latency_samples": 0
    },
    "metrics": {
     "loop": {
-     "formula": "loop multiplier a^L, one block delay",
-     "status": "construction",
+     "formula": "loop matrix A^L (N × N, precomputed), one block delay; input terms A^{L−1−r}·B, r < L; first order: a^L",
+     "status": "proved-general",
      "lean": [
-      "blockIIR1State"
+      "LookAhead.lin_lookahead",
+      "LookAhead.blockLin_correct",
+      "iir1_lookahead"
      ],
-     "note": "first order only"
+     "note": "any order N (state-space / companion form)"
     },
     "multipliers": {
      "formula": "straightforward block form: L² multiply-adds (p. 340); incremental block processing fewer",
@@ -1110,7 +1120,14 @@
    },
    "lean": [
     "iir1_lookahead",
-    "blockIIR1_correct"
+    "blockIIR1_correct",
+    "LookAhead.run_lookahead",
+    "LookAhead.blockRec_correct",
+    "LookAhead.lin_lookahead",
+    "LookAhead.blockLin_correct",
+    "LookAhead.scalarRec_eq",
+    "LookAhead.blockScalar_correct",
+    "LookAhead.scalarRec_one"
    ],
    "book": [
     {
@@ -1126,8 +1143,10 @@
    "pending": "higher order, scattered look-ahead pipelining, stability, incremental block processing",
    "iir": {
     "verdict": "valid",
-    "note": "Designed for IIR: the look-ahead L-parallel first-order IIR equals the original for every L, a and input.",
+    "note": "Designed for IIR: the L-parallel structure equals the original for every recursion (any order, linear or not) and every L; for linear recursions the loop is the fixed matrix A^L.",
     "lean": [
+     "LookAhead.blockRec_correct",
+     "LookAhead.blockScalar_correct",
      "blockIIR1_correct",
      "iir1_lookahead"
     ]
@@ -1139,11 +1158,12 @@
    "onto": "cascade",
    "status": "proved",
    "level": [
+    "any causal LTI system (FIR, IIR, any realization)",
     "system",
     "SFG"
    ],
    "parameters": [],
-   "precondition": "both stages LTI (every SFG is)",
+   "precondition": "both stages causal LTI (every SFG with no delay-free loop is: SFG.iirResponse_linear / _timeInvariant / _causal)",
    "preserves": {
     "function": "exactly",
     "latency_samples": 0
@@ -1177,15 +1197,23 @@
    "lean": [
     "conv_cascade_comm",
     "SFG.cascade_comm",
-    "SFG.transpose_cascade"
+    "SFG.transpose_cascade",
+    "lti_eq_conv",
+    "lti_cascade_comm",
+    "SFG.iir_cascade_comm",
+    "SFG.iirResponse_eq_conv"
    ],
    "book": [],
    "techniques": [],
    "examples": [],
    "iir": {
-    "verdict": "open",
-    "note": "Cascade commutation is proved for SFGs through their convolution response (FIR semantics); the IIR version (causal SFGs, iirResponse) is not proved yet.",
-    "lean": []
+    "verdict": "valid",
+    "note": "Valid for every pair of causal LTI systems, recursive SFGs included: a causal LTI system is the convolution with its impulse response (lti_eq_conv), and convolutions commute.",
+    "lean": [
+     "lti_cascade_comm",
+     "SFG.iir_cascade_comm",
+     "SFG.iirResponse_eq_conv"
+    ]
    }
   },
   {
@@ -1194,7 +1222,7 @@
    "onto": "retime",
    "status": "proved",
    "level": [
-    "DFG",
+    "DFG (general: loops, nonlinear nodes, any value type)",
     "SFG (linear, FIR and IIR)"
    ],
    "parameters": [
@@ -1203,9 +1231,9 @@
      "meaning": "retiming value per node"
     }
    ],
-   "precondition": "feasible: w_r(e) = w(e) + r(V) − r(U) ≥ 0 on every edge (p. 94); r ≥ 0 after adding a constant (Property 4.2.4); for an unchanged I/O behaviour r(input) = r(output) = 0; the retimed graph must stay free of delay-free loops",
+   "precondition": "feasible: w_r(e) = w(e) + r(V) − r(U) ≥ 0 on every edge (p. 94); r ≥ 0 after adding a constant (Property 4.2.4); for an unchanged I/O behaviour r(input) = r(output) = 0; the retimed graph must stay free of delay-free loops; on a nonlinear DFG, every node with r(v) > 0 must map all-zero inputs to zero (registers start at 0; GDFG.retime_needs_zero is the counterexample otherwise), automatic for linear nodes",
    "preserves": {
-    "function": "exactly when r(input) = r(output) = 0 (SFG.retime_iirResponse_io); with r(input) = 0 the output is delayed by r(output) (SFG.retime_iirResponse)",
+    "function": "exactly when r(input) = r(output) = 0, for EVERY DFG (loops, nonlinear nodes, any value type: GDFG.retime_sol, retime_sol_io; node v is delayed by r(v)) and every causal SFG (SFG.retime_iirResponse_io)",
     "latency_samples": "r(output) − r(input)"
    },
    "metrics": {
@@ -1286,7 +1314,11 @@
     "DFG.retime_loopBound",
     "retime_path_weight",
     "retime_cycle_weight",
-    "retime_shift"
+    "retime_shift",
+    "GDFG.retime_sol",
+    "GDFG.retime_sol_io",
+    "GDFG.retime_unique",
+    "GDFG.retime_needs_zero"
    ],
    "book": [
     {
@@ -1334,7 +1366,7 @@
    "onto": "fold",
    "status": "proved",
    "level": [
-    "DFG",
+    "DFG (general: loops, nonlinear nodes, any value type)",
     "architecture (control circuit, switches)"
    ],
    "parameters": [
@@ -1703,7 +1735,7 @@
    "onto": "unfold",
    "status": "proved",
    "level": [
-    "DFG (general: loops, any delays, nonlinear nodes)"
+    "DFG (general: loops, any delays, nonlinear nodes, any value type)"
    ],
    "parameters": [
     {
