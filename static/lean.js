@@ -1867,7 +1867,7 @@
     const xEnd = XF + maxK * DX;
     for (const n of nodes) if (n.s !== undefined) { n.x = XF + n.k * DX; n.y = Y0 + n.s * BAND + (n.row === "a" ? ROW : 0); }
     ins.forEach((n, i) => { n.x = DX * 0.5; n.y = Y0 + i * BAND; });
-    for (const n of nodes) if (n.x === undefined && !after.has(n.id)) {      // pre-addition: in front of the sub-filter it feeds
+    for (const n of nodes) if (n.x === undefined && !after.has(n.id) && !n.split_of) {      // pre-addition: in front of the sub-filter it feeds
       const t = succs(n.id).find((q) => q.s !== undefined); n.x = XF - 1.4 * DX; n.y = t ? t.y : Y0;
     }
     const used = new Set();
@@ -1885,14 +1885,62 @@
       let y = isOut ? Y0 + ROW + outs.indexOf(n) * BAND * Math.max(1, (maxS + 1) / outs.length) : p0 ? p0.y : Y0;
       y = snap(y); while (used.has(n.x + ":" + y)) y += GRID * 2; used.add(n.x + ":" + y); n.y = y;
     }
-    for (const n of nodes) { n.x = snap(n.x ?? 0); n.y = snap(n.y ?? 0); }
+    for (const n of nodes) if (!n.split_of) { n.x = snap(n.x ?? 0); n.y = snap(n.y ?? 0); }
     for (const n of nodes) if (pos[n.id]) [n.x, n.y] = pos[n.id];
+    // generic layout steps (DrawKit), done once per layout and kept with it: a split multiplier gets room by moving the
+    // far side of the circuit along its axis, and every straight wire too short for its symbols is lengthened the same
+    // way. Both use the block-diagram symbols, so the SFG and the block diagram share one layout.
+    const KD = window.DrawKit, routes = opts.routes || null, oaX = opts.oaX || {};
+    if (KD && !(opts.pos && opts.pos.__laid)) {
+      const P = {}; for (const n of nodes) if (!n.split_of || pos[n.id]) P[n.id] = [n.x, n.y];
+      if (nodes.some((n) => n.split_of && !P[n.id]) && !KD.placeSplits(P, graph)) for (const n of nodes) if (!P[n.id]) P[n.id] = [0, 0];
+      if (!routes) KD.stretch(P, graph, "block");
+      for (const n of nodes) { [n.x, n.y] = P[n.id]; pos[n.id] = P[n.id]; }
+      if (opts.pos) { Object.assign(opts.pos, pos); Object.defineProperty(opts.pos, "__laid", { value: true, configurable: true }); }
+    }
     const isAdd = (n) => block && !n.op && (indeg[n.id] || 0) >= 2;
+    const portLabel = (n) => { const m = /^([xy])_?(\d+)?$/.exec(n.id), role = n.op === "input" ? "x" : "y";
+      return !m ? n.id : ins.length < 2 ? `${role}(n)` : `${role}(${ins.length}k${+m[2] ? "+" + m[2] : ""})`; };
     const fmtV = (v) => (Number.isInteger(v) ? String(v) : v.toFixed(2));
 
     const draw = () => {
       svg.innerHTML = "";
-      const xs = nodes.map((n) => n.x), ys = nodes.map((n) => n.y);
+      const rank = (arr, x) => Math.max(0, arr.indexOf(x));
+      const preSrc = [...new Set(edges.filter((e) => !after.has(e.to) && by[e.from].s === undefined).map((e) => e.from))];
+      const dots = [], mids = KD ? KD.multIds(graph) : new Map();
+      const oaAt = (n) => (oaX[n.id] ? oaX[n.id] : [n.x - OA, n.y]);
+      const tgt = (e) => { const d0 = by[e.to]; return outAdd(d0) ? { ...d0, x: oaAt(d0)[0], y: oaAt(d0)[1] } : d0; };  // branches into a summing output end at its adder
+      const prefDot = {};
+      // the book-style route of each family (straight, or one bus column); the router keeps it whenever it is clean
+      const prefPts = (e) => {
+        const s = by[e.from], d = tgt(e), oa = outAdd(by[e.to]), ek = e.from + ">" + e.to;
+        if (s.x === d.x || s.y === d.y) return [[s.x, s.y], [d.x, d.y]];
+        if (!ffaLay) {  // any other graph: a short vertical run just before the target (one bus column per incoming edge)
+          const ps = preds(e.to).filter((q) => q.x !== d.x && q.y !== d.y).map((q) => q.id);
+          const bx = d.x - (s.x < d.x ? 1 : -1) * GRID * (1 + Math.max(0, ps.indexOf(e.from))); return [[s.x, s.y], [bx, s.y], [bx, d.y], [d.x, d.y]]; }
+        if (!after.has(e.to)) { const bx = s.x + GRID * (2 + 2 * rank(preSrc, e.from)); prefDot[ek] = [bx, s.y]; return [[s.x, s.y], [bx, s.y], [bx, d.y], [d.x, d.y]]; }
+        const ps = preds(e.to).map((q) => q.id); const bx = d.x - GRID * (2 + 2 * (ps.length - 1 - rank(ps, e.from))); if (!oa) prefDot[ek] = [bx, d.y]; return [[s.x, s.y], [bx, s.y], [bx, d.y], [d.x, d.y]];
+      };
+      // every wire routed by the one generic router (DrawKit.routeEdges): never through a node or symbol that is not its own
+      const route = () => KD.routeEdges(graph, {
+          node: (id) => { const n = by[id]; return n ? { x: n.x, y: n.y, r: n.op ? 7 : (indeg[id] || 0) >= 2 ? 11 : 4 } : null; },
+          edge: (e) => { const s = by[e.from], d = tgt(e); return { s: [s.x, s.y], d: [d.x, d.y] }; } },
+        prefPts, "block", [...nodes.filter(outAdd).map((n) => ({ ref: n.id, x: oaAt(n)[0], y: oaAt(n)[1], r: 13 })),
+          // the x(n) / y(n) names beside the port rings
+          ...nodes.filter((n) => n.op).map((n) => { const w = portLabel(n).length * 8 + 4;
+            return { ref: n.id, box: n.op === "input" ? [n.x - 14 - w, n.y - 11, n.x - 10, n.y + 9] : [n.x + 10, n.y - 11, n.x + 14 + w, n.y + 9] }; })]);
+      let RT = !routes && KD ? route() : null;
+      // no clean route for some wire: make room by spreading the whole layout (×1.5 about its corner, on the grid) and
+      // route again; never for a layout the user arranged by hand
+      for (let k = 0; RT && RT.failed.length && k < 2 && !(opts.pos && opts.pos.__dragged); k++) {
+        const mx = Math.min(...nodes.map((n) => n.x)), my = Math.min(...nodes.map((n) => n.y));
+        for (const n of nodes) { n.x = mx + snap((n.x - mx) * 1.5); n.y = my + snap((n.y - my) * 1.5); pos[n.id] = [n.x, n.y]; }
+        RT = route();
+      }
+      svg._route = RT; svg._graph = graph;
+      // the view covers every node and every routed wire
+      const rpts = [...(RT ? Object.values(RT.routes) : []), ...(routes ? Object.values(routes).map((r) => r.pts || []) : [])].flat();
+      const xs = [...nodes.map((n) => n.x), ...rpts.map((q) => q[0])], ys = [...nodes.map((n) => n.y), ...rpts.map((q) => q[1])];
       const x0 = Math.min(...xs) - 90, y0 = Math.min(...ys) - 50, W = Math.max(...xs) - x0 + 110, H = Math.max(...ys) - y0 + 80;
       const V = opts.view && opts.view.w ? opts.view : { x: x0, y: y0, w: W, h: H };
       svg.setAttribute("viewBox", `${V.x} ${V.y} ${V.w} ${V.h}`); svg.style.width = "100%"; svg.style.maxWidth = W * 1.05 + "px"; svg.style.height = "auto";
@@ -1904,7 +1952,7 @@
       mk("rect", { width: GRID * 5, height: GRID * 5, fill: "url(#fg-grid)" }, pat5);
       mk("path", { d: `M ${GRID * 5} 0 L 0 0 0 ${GRID * 5}`, fill: "none", stroke: "#ebe8df", "stroke-width": 1 }, pat5);
       mk("rect", { x: x0 - 4000, y: y0 - 4000, width: W + 8000, height: H + 8000, fill: "url(#fg-grid5)", class: "bg" }, svg);
-      for (let j = 0; j <= maxS; j++) {                 // sub-filter band label, under its accumulator row
+      for (let j = 0; j <= maxS && !routes; j++) {      // sub-filter band label, under its accumulator row (book grid only)
         const acc = nodes.filter((n) => n.s === j && n.row === "a");
         if (!acc.length) continue;
         const ax = acc.reduce((a, n) => a + n.x, 0) / acc.length, ay = Math.max(...acc.map((n) => n.y));
@@ -1914,75 +1962,75 @@
       const E = mk("g", {}, svg), L = mk("g", {}, svg), Hg = mk("g", {}, svg), Nd = mk("g", {}, svg);  // Hg: click targets of edges, above labels and arrows
       // orthogonal routing: fan-out from an input/pre-addition leaves on a bus column of its own; a merge into a post-addition
       // or output arrives on a bus column per (target, source). Gains and delays are written on the vertical run.
-      const rank = (arr, x) => Math.max(0, arr.indexOf(x));
-      const preSrc = [...new Set(edges.filter((e) => !after.has(e.to) && by[e.from].s === undefined).map((e) => e.from))];
-      const dots = [];
       for (const e of edges) {
-        const s = by[e.from], d0 = by[e.to], oa = outAdd(d0);
-        const d = oa ? { ...d0, x: d0.x - OA } : d0;   // branches into a summing output end at its adder
+        const s = by[e.from], oa = outAdd(by[e.to]), ek = e.from + ">" + e.to, R = routes && routes[ek];
+        const d = tgt(e);
         let pts;
-        if (s.x === d.x || s.y === d.y) pts = [[s.x, s.y], [d.x, d.y]];
-        else if (!ffaLay) {  // any other graph: a short vertical run just before the target (one bus column per incoming edge)
-          const ps = preds(e.to).filter((q) => q.x !== d.x && q.y !== d.y).map((q) => q.id);
-          const bx = d.x - (s.x < d.x ? 1 : -1) * GRID * (1 + Math.max(0, ps.indexOf(e.from))); pts = [[s.x, s.y], [bx, s.y], [bx, d.y], [d.x, d.y]]; }
-        else if (!after.has(e.to)) { const bx = s.x + GRID * (2 + 2 * rank(preSrc, e.from)); pts = [[s.x, s.y], [bx, s.y], [bx, d.y], [d.x, d.y]]; dots.push([bx, s.y]); }
-        else { const ps = preds(e.to).map((q) => q.id); const bx = d.x - GRID * (2 + 2 * (ps.length - 1 - rank(ps, e.from))); pts = [[s.x, s.y], [bx, s.y], [bx, d.y], [d.x, d.y]]; if (!oa) dots.push([bx, d.y]); }
-        const rS = s.op ? 7 : isAdd(s) ? 11 : 0, rD = oa || isAdd(d) ? 11 : d.op ? 7 : 0, P = pts.map((q) => q.slice());
-        const sh = (i, j, r) => { const dx = P[j][0] - P[i][0], dy = P[j][1] - P[i][1], l = Math.hypot(dx, dy) || 1; P[i][0] += dx / l * r; P[i][1] += dy / l * r; };
-        sh(0, 1, rS); sh(P.length - 1, P.length - 2, rD);
-        const onCP = opts.cp && opts.cp.edges.has(e.from + ">" + e.to), isSel = opts.selEdges && opts.selEdges.has(e.from + ">" + e.to);
+        if (R && R.pts && R.pts.length > 1) pts = R.pts.map((q) => q.slice());
+        else if (RT) { pts = RT.routes[ek].map((q) => q.slice()); const pp = prefPts(e); if (prefDot[ek] && JSON.stringify(pp) === JSON.stringify(pts)) dots.push(prefDot[ek]); }
+        else pts = prefPts(e);
+        const P = pts.map((q) => q.slice());
+        if (!(R && R.pts)) {   // grid routes start and end at node centres: stop them at the node symbols
+          const rS = s.op ? 7 : isAdd(s) ? 11 : 0, rD = oa || isAdd(d) ? 11 : d.op ? 7 : 0;
+          const sh = (i, j, r) => { const dx = P[j][0] - P[i][0], dy = P[j][1] - P[i][1], l = Math.hypot(dx, dy) || 1; P[i][0] += dx / l * r; P[i][1] += dy / l * r; };
+          sh(0, 1, rS); sh(P.length - 1, P.length - 2, rD);
+        }
+        const onCP = opts.cp && opts.cp.edges.has(ek), isSel = opts.selEdges && opts.selEdges.has(ek);
         const dPath = "M" + P.map((q) => q.join(" ")).join(" L");
         if (isSel) mk("path", { d: dPath, fill: "none", stroke: "#e07b00", "stroke-width": 9, "stroke-opacity": 0.45 }, E);
-        mk("path", { d: dPath, class: "edge", "data-hl": "e:" + e.from + ">" + e.to, ...(onCP ? { style: "stroke:#d0312d;stroke-width:3" } : {}) }, E);
+        mk("path", { d: dPath, class: "edge", "data-hl": "e:" + ek, "data-role": "wire", "data-ref": ek, ...(onCP ? { style: "stroke:#d0312d;stroke-width:3" } : {}) }, E);
         if (opts.onEdge) { const hit = mk("path", { d: dPath, fill: "none", stroke: "transparent", "stroke-width": 12, style: "cursor:pointer;pointer-events:stroke", class: "ehit" }, Hg);
           mk("title", {}, hit).textContent = `${e.from} → ${e.to}${e.delay ? `, ${e.delay} delay(s)` : ""}: click to ${isSel ? "remove from" : "add to"} the cutset`;
           hit.addEventListener("pointerdown", (ev) => ev.stopPropagation());
           hit.addEventListener("click", (ev) => { ev.stopPropagation(); opts.onEdge(e); }); }
-        const [[x1, y1], [x2, y2]] = pts.length === 2 ? pts : [pts[1], pts[2]];
-        const len = Math.hypot(x2 - x1, y2 - y1) || 1, ux = (x2 - x1) / len, uy = (y2 - y1) / len, px = -uy, py = ux;
-        const at = pts.length === 2 ? 0.5 : 0.7, mx = x1 + (x2 - x1) * at, my = y1 + (y2 - y1) * at;
-        const ang = Math.atan2(uy, ux) * 180 / Math.PI, mult = e.multiplier || /h/.test(String(e.gain));
-        if (block && e.stage) {
-          // a split multiplier: the two parts of one triangle, one on each half of the branch, and the register (if any) after part 1
-          const at2 = (t) => `translate(${x1 + (x2 - x1) * t},${y1 + (y2 - y1) * t})`;
-          mk("path", { d: e.stage === 1 ? "M -12 -11 L 2 -4.6 L 2 4.6 L -12 11 Z" : "M -2 -4.6 L 12 0 L -2 4.6 Z", class: "box", "data-hl": `×(${e.from}→${e.to})`, transform: `${at2(e.delay ? 0.3 : 0.5)} rotate(${ang})` }, E);
-          if (e.delay) { const c = mk("g", { transform: at2(0.72) }, E); mk("rect", { x: -14, y: -11, width: 28, height: 22, class: "box" }, c);
-            mk("text", { x: 0, y: 5, class: "lbl small", "text-anchor": "middle" }, c).textContent = e.delay === 1 ? "D" : e.delay + "D"; }
-        } else if (block && e.delay && mult) {
-          // a multiplier and its registers on one branch, in their order: gain then D (default) or D then gain (delay_first)
-          const at2 = (t) => `translate(${x1 + (x2 - x1) * t},${y1 + (y2 - y1) * t})`, tm = e.delay_first ? 0.7 : 0.3, td = e.delay_first ? 0.3 : 0.7;
-          mk("path", { d: "M -12 -11 L 12 0 L -12 11 Z", class: "box", "data-hl": `×(${e.from}→${e.to})`, transform: `${at2(tm)} rotate(${ang})` }, E);
-          const c = mk("g", { transform: at2(td) }, E); mk("rect", { x: -14, y: -11, width: 28, height: 22, class: "box" }, c);
-          mk("text", { x: 0, y: 5, class: "lbl small", "text-anchor": "middle" }, c).textContent = e.delay === 1 ? "D" : e.delay + "D";
-        } else if (block && e.delay) {
-          const c = mk("g", { transform: `translate(${(x1 + x2) / 2},${(y1 + y2) / 2})` }, E);
-          mk("rect", { x: -16, y: -12, width: 32, height: 24, class: "box" }, c);
-          mk("text", { x: 0, y: 5, class: "lbl small", "text-anchor": "middle" }, c).textContent = e.delay === 1 ? "D" : e.delay + "D";
-
-        } else if (block && mult) {
-          mk("path", { d: "M -12 -11 L 12 0 L -12 11 Z", class: "box", "data-hl": `×(${e.from}→${e.to})`, transform: `translate(${(x1 + x2) / 2},${(y1 + y2) / 2}) rotate(${ang})` }, E);
-        } else mk("path", { d: "M 6 0 L -5 -4.5 L -5 4.5 Z", class: "arrow", transform: `translate(${mx},${my}) rotate(${ang})` }, E);
-        if (opts.reg && e.delay) {
-          const r = opts.reg(e), vert = Math.abs(px) > 0.7, cx = (x1 + x2) / 2, cy = (y1 + y2) / 2;
-          if (r !== undefined) mk("text", vert ? { x: cx + (block ? 20 : 8), y: cy + (block ? 22 : 20), class: "val", "text-anchor": "start" }
-            : { x: cx, y: cy + (block ? 26 : 20), class: "val", "text-anchor": "middle" }, L).textContent = `[${fmtV(r)}]`;
+        // the symbols on this branch, in signal order, from the one netlist (DrawKit.edgeComps): multiplier triangle(s), D boxes
+        const comps = KD ? (R && R.comps ? R.comps.filter((c) => c.kind !== "label") : KD.placeOnRoute(pts, KD.edgeComps(e, mode, mids, edges))) : [];
+        const labC = R && R.comps ? R.comps.find((c) => c.kind === "label") : null;
+        // the gain shown for the second stage of a split multiplier is the one of its first stage (one multiplication, two parts)
+        const e1 = e.stage === 2 ? edges.find((x) => x.to === e.from && x.stage === 1) : null;
+        const gtxt = (x) => (String(x.gain) === "1" && x.multiplier !== true ? "" : String(x.gain).replace(/^\((.*)\)$/, "$1").replace(/\b([hab])(\d+)\b/g, (_, c, k) => c + sub(k)).replace(/^-1$/, "−1"));
+        const g = e1 ? gtxt(e1) : gtxt(e), part = e.stage ? (e.stage === 1 ? "①" : "②") : "";
+        for (const c of comps) {
+          if (c.kind === "mult") {
+            mk("path", { d: "M -12 -11 L 12 0 L -12 11 Z", class: "box", "data-hl": `×(${e.from}→${e.to})`, "data-role": "mult", "data-op": c.op, "data-edge": ek, "data-stage": c.stage || 0,
+              transform: `translate(${c.x},${c.y}) rotate(${c.ang})` }, E);
+            // label: the coefficient, and ① / ② for the two stages of a split multiplier, beside the triangle
+            const t = c.label || [g, part].filter(Boolean).join(" "); if (!t) continue;
+            const a = c.ang * Math.PI / 180, vert = Math.abs(Math.sin(a)) > 0.7;
+            mk("text", vert ? { x: c.x - 16, y: c.y + 5, class: "lbl it", "text-anchor": "end", "data-role": "label", "data-edge": ek }
+              : { x: c.x, y: c.y - 16, class: "lbl it", "text-anchor": "middle", "data-role": "label", "data-edge": ek }, L).textContent = t;
+          } else if (c.kind === "reg") {
+            const a = c.ang * Math.PI / 180, vert = Math.abs(Math.sin(a)) > 0.7, w = vert ? 22 : 28, h = vert ? 28 : 22;   // the long side along the wire
+            const bx = mk("g", { transform: `translate(${c.x},${c.y})` }, E);
+            mk("rect", { x: -w / 2, y: -h / 2, width: w, height: h, class: "box", "data-role": "reg", "data-edge": ek, "data-n": c.n }, bx);
+            mk("text", { x: 0, y: 5, class: "lbl small", "text-anchor": "middle" }, bx).textContent = c.n === 1 ? "D" : c.n + "D";
+            if (opts.reg) { const r = opts.reg(e); if (r !== undefined) mk("text", vert ? { x: c.x + 18, y: c.y + 4, class: "val", "text-anchor": "start" } : { x: c.x, y: c.y + 24, class: "val", "text-anchor": "middle" }, L).textContent = `[${fmtV(r)}]`; }
+          }
         }
-        const g = String(e.gain) === "1" && e.multiplier !== true ? "" : String(e.gain).replace(/^\((.*)\)$/, "$1").replace(/\b([hab])(\d+)\b/g, (_, c, k) => c + sub(k)).replace(/^-1$/, "−1");
-        const dl = e.delay && !block ? (e.delay === 1 ? "z⁻¹" : `z⁻${e.delay}`) : "";
-        const part = e.stage ? (e.stage === 1 ? "①" : "②") : "";
-        const txt = (e.delay_first ? [dl, e.stage === 2 ? "" : g, part] : [e.stage === 2 ? "" : g, part, dl]).filter(Boolean).join(" ");
+        // a branch without symbols shows its direction with an arrowhead on its longest straight run
+        let li = 0, ll = -1; for (let i = 0; i + 1 < P.length; i++) { const l = Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]); if (l > ll) { ll = l; li = i; } }
+        const [[x1, y1], [x2, y2]] = [P[li], P[li + 1]];
+        const len = Math.hypot(x2 - x1, y2 - y1) || 1, ux = (x2 - x1) / len, uy = (y2 - y1) / len, px = -uy, py = ux;
+        const ang = Math.atan2(uy, ux) * 180 / Math.PI;
+        const mx = labC ? labC.x : x1 + (x2 - x1) * 0.5, my = labC ? labC.y : y1 + (y2 - y1) * 0.5;
+        if (!comps.length) mk("path", { d: "M 6 0 L -5 -4.5 L -5 4.5 Z", class: "arrow", transform: `translate(${mx},${my}) rotate(${labC ? 0 : ang})` }, E);
+        if (block) continue;
+        // SFG: gain, ① / ② and z⁻ʷ written beside the branch
+        const txt = KD ? KD.sfgLabel(e, edges) : "";
+        if (opts.reg && e.delay) { const r = opts.reg(e); if (r !== undefined) mk("text", { x: mx, y: my + 20, class: "val", "text-anchor": "middle" }, L).textContent = `[${fmtV(r)}]`; }
         if (!txt) continue;
-        const vert = Math.abs(px) > 0.7, side = (py < 0 || (Math.abs(py) < 1e-6 && px < 0)) ? 1 : -1;
-        const off = block && mult ? 22 : 16;
-        const t = mk("text", { x: vert ? mx - (block && mult ? 16 : 8) : mx + px * off * side, y: vert ? my + 5 : my + py * off * side + 5, class: "lbl it" + (txt.length > 6 ? " small" : ""), "text-anchor": vert ? "end" : "middle" }, L);
+        const vert = !labC && Math.abs(px) > 0.7, side = (py < 0 || (Math.abs(py) < 1e-6 && px < 0)) ? 1 : -1;
+        const t = mk("text", labC ? { x: mx, y: my - 9, class: "lbl it" + (txt.length > 6 ? " small" : ""), "text-anchor": "middle" }
+          : { x: vert ? mx - 8 : mx + px * 16 * side, y: vert ? my + 5 : my + py * 16 * side + 5, class: "lbl it" + (txt.length > 6 ? " small" : ""), "text-anchor": vert ? "end" : "middle" }, L);
         t.textContent = txt;
       }
       for (const [x, y] of dots) mk("circle", { cx: x, cy: y, r: 2.6, fill: "#111" }, E);
       for (const n of nodes) if (outAdd(n)) {      // the output's adder and the wire from it to the terminal
-        const ax = n.x - OA, onCP = opts.cp && opts.cp.nodes.has(n.id);
-        mk("path", { d: `M ${ax + 11} ${n.y} L ${n.x - 7} ${n.y}`, class: "edge", ...(onCP ? { style: "stroke:#d0312d;stroke-width:3" } : {}) }, E);
-        const g = mk("g", { transform: `translate(${ax},${n.y})`, "data-hl": n.id }, E);
-        mk("circle", { r: 11, fill: "#fff", stroke: onCP ? "#d0312d" : "#111", "stroke-width": onCP ? 2.4 : 1.4 }, g);
+        const [ax, ay] = oaAt(n), onCP = opts.cp && opts.cp.nodes.has(n.id), Ro = routes && routes["oa>" + n.id];
+        const stub = Ro && Ro.pts ? "M" + Ro.pts.map((q) => q.join(" ")).join(" L") : `M ${ax + 11} ${ay} L ${n.x - 7} ${n.y}`;
+        mk("path", { d: stub, class: "edge", ...(onCP ? { style: "stroke:#d0312d;stroke-width:3" } : {}) }, E);
+        const g = mk("g", { transform: `translate(${ax},${ay})`, "data-hl": n.id }, E);
+        mk("circle", { r: 11, fill: "#fff", stroke: onCP ? "#d0312d" : "#111", "stroke-width": onCP ? 2.4 : 1.4, "data-role": "adder", "data-ref": n.id, "data-k": indeg[n.id], "data-out": 1 }, g);
         mk("path", { d: "M -5 0 H 5 M 0 -5 V 5", stroke: "#111", "stroke-width": 1.4 }, g);
         mk("title", {}, g).textContent = `adder: ${n.id} is the sum of its ${indeg[n.id]} incoming branches`;
       }
@@ -1990,16 +2038,15 @@
         const g = mk("g", { class: "n", "data-hl": n.id, transform: `translate(${n.x},${n.y})`, style: "cursor:grab" }, Nd);
         mk("circle", { r: 14, fill: "transparent" }, g);
         if (n.op) {
-          mk("circle", { r: 7, class: "ring" }, g);
-          const m = /^([xy])_?(\d+)?$/.exec(n.id), role = n.op === "input" ? "x" : "y";
-          const lab = !m ? n.id : ins.length < 2 ? `${role}(n)` : `${role}(${ins.length}k${+m[2] ? "+" + m[2] : ""})`;
-          const t = mk("text", { x: n.op === "input" ? -14 : 14, y: 5, class: "lbl it", "text-anchor": n.op === "input" ? "end" : "start" }, g); t.textContent = lab;
+          mk("circle", { r: 7, class: "ring", "data-role": "node", "data-ref": n.id }, g);
+          const lab = portLabel(n);
+          const t = mk("text", { x: n.op === "input" ? -14 : 14, y: 5, class: "lbl it", "text-anchor": n.op === "input" ? "end" : "start", "data-role": "label", "data-ref": n.id }, g); t.textContent = lab;
         } else if (isAdd(n)) {
-          mk("circle", { r: 11, class: "ring", ...(opts.cp && opts.cp.nodes.has(n.id) ? { style: "stroke:#d0312d;stroke-width:2.4" } : {}) }, g);
+          mk("circle", { r: 11, class: "ring", "data-role": "node", "data-ref": n.id, "data-adder": indeg[n.id], ...(opts.cp && opts.cp.nodes.has(n.id) ? { style: "stroke:#d0312d;stroke-width:2.4" } : {}) }, g);
           mk("path", { d: "M -5 0 H 5 M 0 -5 V 5", stroke: "#111", "stroke-width": 1.4 }, g);
         } else {
-          mk("circle", { r: opts.cp && opts.cp.nodes.has(n.id) ? 5 : 4, class: "dot", ...(opts.cp && opts.cp.nodes.has(n.id) ? { style: "fill:#d0312d" } : {}) }, g);
-          if (n.s === undefined && !opts.val) { const t = mk("text", { x: 8, y: -10, class: "lbl small it" }, g); t.textContent = n.id; }
+          mk("circle", { r: opts.cp && opts.cp.nodes.has(n.id) ? 5 : 4, class: "dot", "data-role": "node", "data-ref": n.id, ...(opts.cp && opts.cp.nodes.has(n.id) ? { style: "fill:#d0312d" } : {}) }, g);
+          if (n.s === undefined && !opts.val && !n.split_of) { const t = mk("text", { x: 8, y: -10, class: "lbl small it" }, g); t.textContent = n.id; }
         }
         if (opts.val) {
           const v = opts.val(n.id);
@@ -2017,6 +2064,10 @@
           const move = (e2) => { pt.x = e2.clientX; pt.y = e2.clientY; const q = pt.matrixTransform(M); n.x = snap(q.x); n.y = snap(q.y); g.setAttribute("transform", `translate(${n.x},${n.y})`); };
           const x0 = n.x, y0 = n.y;
           const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); pos[n.id] = [n.x, n.y]; if (opts.pos) opts.pos[n.id] = [n.x, n.y];
+            if (opts.pos && (n.x !== x0 || n.y !== y0)) Object.defineProperty(opts.pos, "__dragged", { value: true, configurable: true });
+            // a moved node keeps no precomputed (ELK) route: its wires are routed again from the new place
+            if (routes && (n.x !== x0 || n.y !== y0)) { for (const k of Object.keys(routes)) { const [a, b] = k.split(">"); if (a === n.id || b === n.id || (a === "oa" && b === n.id)) delete routes[k]; }
+              if (oaX[n.id]) delete oaX[n.id]; }
             if (opts.onNode && n.x === x0 && n.y === y0) opts.onNode(n.id); draw(); };
           window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
         });
@@ -2024,7 +2075,7 @@
     };
     if (opts.view) svgPanZoom(svg, opts.view, "g.n");
     draw();
-    return { nodes };
+    return { nodes, audit: () => auditDrawing(svg, graph, mode, opts.values) };
   }
 
 
@@ -2033,7 +2084,7 @@
    *  (names t{i}_{j}), columns mirrored for a transposed graph (its input is the old output y). null if names differ. */
   function firPositions(graph) {
     const splits = graph.nodes.filter((n) => n.split_of);
-    const RE = /^([ta])(\d+)(?:_(\d+))?$/, IO = /^([xy])_?(\d+)?$/, DX = 100, ROW = splits.length ? 150 : 80, BAND = splits.length ? 280 : 200, X0 = 100, Y0 = 60;
+    const RE = /^([ta])(\d+)(?:_(\d+))?$/, IO = /^([xy])_?(\d+)?$/, DX = 100, ROW = 80, BAND = 200, X0 = 100, Y0 = 60;
     const inner = graph.nodes.filter((n) => n.op !== "input" && n.op !== "output" && !n.split_of);
     if (!inner.length || !inner.every((n) => RE.test(n.id))) return null;
     const io = graph.nodes.filter((n) => n.op === "input" || n.op === "output");
@@ -2047,9 +2098,8 @@
       // x sits by the tap row, y by the accumulator row; whichever is the input goes on the left
       pos[n.id] = [n.op === "input" ? X0 - DX : X0 + N * DX, band + (r === "y" ? ROW : 0)];
     }
-    // a split multiplier's middle node sits halfway along its branch (fine-grain pipelining)
-    for (let k = 0; k < 3; k++) for (const n of splits) { const [a, b] = n.split_of; if (pos[a] && pos[b]) pos[n.id] = [(pos[a][0] + pos[b][0]) / 2, (pos[a][1] + pos[b][1]) / 2]; }
-    if (splits.some((n) => !pos[n.id])) return null;
+    // a split multiplier (fine-grain pipelining): the generic step makes room for it (DrawKit.placeSplits)
+    if (splits.length && !window.DrawKit.placeSplits(pos, graph)) return null;
     return pos;
   }
 
@@ -2069,8 +2119,7 @@
     const X = (c) => X0 + (transposed ? 4 - c : c) * DX, COL = { s: 1, w: 1, d: 2, v: 3 }, pos = {};
     for (const n of inner) { const [, r, k, j] = RE.exec(n.id); pos[n.id] = [X(COL[r]), Y0 + (+j || 0) * BAND + (+k || 0) * ROW]; }
     for (const n of io) { const [, r, j] = IO.exec(n.id); pos[n.id] = [X(r === "x" ? 0 : 4), Y0 + (+j || 0) * BAND]; }
-    for (let k = 0; k < 3; k++) for (const n of splits) { const [a, b] = n.split_of; if (pos[a] && pos[b]) pos[n.id] = [(pos[a][0] + pos[b][0]) / 2, (pos[a][1] + pos[b][1]) / 2]; }
-    if (splits.some((n) => !pos[n.id])) return null;
+    if (splits.length && !window.DrawKit.placeSplits(pos, graph)) return null;
     return pos;
   }
 
@@ -2118,7 +2167,7 @@
     const isFolded = graph.kind === "folded", isDFG = graph.kind === "dfg";
     const st = wrap._gv && wrap._gv.graph === graph ? wrap._gv : (wrap._gv = { graph, mode: isDFG ? "dfg" : (wrap._gv && wrap._gv.mode) || "sfg", lay: (wrap._gv && wrap._gv.lay) || "grid", pos: {}, view: {}, cp: true });
     // o.ctl = {mode, lay, cp}: the view is driven from outside (the Explorer's View ribbon), so the toolbar is hidden
-    if (o.ctl) { const c = o.ctl; if (st.lay !== c.lay) { st.pos = {}; st.view = {}; } if (st.mode !== c.mode) st.view = {}; st.mode = c.mode; st.lay = c.lay; st.cp = c.cp; }
+    if (o.ctl) { const c = o.ctl; if (st.lay !== c.lay) { st.pos = {}; st.view = {}; } if (st.mode !== c.mode) { st.view = {}; if (st.lay === "elk" || st.routes) st.pos = {}; } st.mode = c.mode; st.lay = c.lay; st.cp = c.cp; }
     if (isDFG) st.mode = "dfg";
     if (isFolded && !o.ctl && st.mode === "sfg") st.mode = "block";
     const big = graph.nodes.length > 420;
@@ -2141,7 +2190,7 @@
     const redraw = () => graphView(wrap, graph, o);
     st.bookLay = bookLay; wrap._gvRedraw = redraw;
     if (!o.ctl) {
-    wrap.querySelectorAll(".gv-mode").forEach((b) => (b.onclick = () => { st.mode = b.dataset.v; st.view = {}; redraw(); }));
+    wrap.querySelectorAll(".gv-mode").forEach((b) => (b.onclick = () => { st.mode = b.dataset.v; st.view = {}; if (st.routes) st.pos = {}; redraw(); }));
     wrap.querySelectorAll(".gv-lay").forEach((b) => (b.onclick = () => { st.lay = b.dataset.v; st.pos = {}; st.view = {}; redraw(); }));
     wrap.querySelector(".gv-fit").onclick = () => { st.view = {}; redraw(); };
     wrap.querySelector(".gv-cp").onchange = (e) => { st.cp = e.target.checked; redraw(); };
@@ -2173,11 +2222,15 @@
       return;
     }
     if (!Object.keys(st.pos).length) {
-      if (st.lay === "elk" || !bookLay) Object.assign(st.pos, await elkPositions(graph));
+      st.routes = null; st.oaX = null;
+      // ELK lays out the drawing itself (symbols as boxes, orthogonal wires), through the same DrawKit netlist as the grid
+      if (st.lay === "elk" || !bookLay) { const L = await window.DrawKit.elkLayout(graph, st.mode === "block" ? "block" : "sfg", window.ELK); Object.assign(st.pos, L.pos); st.routes = L.routes; st.oaX = L.oaX;
+        Object.defineProperty(st.pos, "__laid", { value: true, configurable: true }); }
       else if (firPos) Object.assign(st.pos, firPos);
     }
-    drawGridSFG(svg, graph, [], { mode: st.mode, pos: st.pos, view: st.view, cp: st.cp ? st.cpInfo.sets : null, ...(o.extra || {}), ...(o.pick || {}) });
+    const drawn = drawGridSFG(svg, graph, [], { mode: st.mode, pos: st.pos, routes: st.routes, oaX: st.oaX, view: st.view, cp: st.cp ? st.cpInfo.sets : null, values: st.cpInfo.values, ...(o.extra || {}), ...(o.pick || {}) });
     markAdded(svg, graph, o.prev);
+    showAudit(wrap, drawn.audit());
     if (o.note) { const p = document.createElement("p"); p.className = "muted small"; p.style.padding = "0 10px"; p.textContent = o.note; wrap.querySelector(".sfg-wrap").appendChild(p); }
     // the critical path spelled out with each operation's time (T_M = 2, T_A = 1 u.t.), so the number can be checked by hand
     const path = st.cpInfo.path || [];
@@ -2199,6 +2252,44 @@
       p.innerHTML = `<span style="color:#d0312d">critical path</span>: ${parts.join(" → ")} = <b>${tot} u.t.</b> <span class="muted">(times in brackets; a multiplier sits on its branch, so the red path starts at the branch's source node)</span>`;
       wrap.querySelector(".sfg-wrap").appendChild(p);
     }
+  }
+
+  /** Read a drawing back from its SVG (every symbol carries data-role) and check it against the graph, the DFG of the
+   *  metrics and the analyzer's numbers (DrawKit.audit). Geometry is read from the rendered SVG (getBBox), so what is
+   *  checked is what the user sees. Returns null when the drawing kit is not loaded. */
+  function auditDrawing(svg, graph, mode, values) {
+    const KD = window.DrawKit, GM = window.GraphMetrics; if (!KD || !GM) return null;
+    const ctm = svg.getScreenCTM && svg.getScreenCTM(), geo = !!ctm && svg.getBoundingClientRect().width > 0, Mi = geo ? ctm.inverse() : null;
+    const bbox = (el) => { if (!geo) return null; const b = el.getBBox(), m = Mi.multiply(el.getScreenCTM());
+      const c = [[b.x, b.y], [b.x + b.width, b.y], [b.x, b.y + b.height], [b.x + b.width, b.y + b.height]].map(([x, y]) => [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f]);
+      return [Math.min(...c.map((q) => q[0])), Math.min(...c.map((q) => q[1])), Math.max(...c.map((q) => q[0])), Math.max(...c.map((q) => q[1]))]; };
+    const items = [];
+    svg.querySelectorAll("[data-role]").forEach((el) => {
+      const d = el.dataset, it = { role: d.role, ref: d.ref };
+      if (d.role === "wire") it.pts = (el.getAttribute("d") || "").replace(/^M/, "").split("L").map((q) => q.trim().split(/\s+/).map(Number));
+      else it.box = bbox(el);
+      if (d.role === "mult") Object.assign(it, { op: d.op, edge: d.edge, stage: +d.stage || 0 });
+      if (d.role === "reg") Object.assign(it, { edge: d.edge, n: +d.n });
+      if (d.role === "label") it.edge = d.edge;
+      if (d.role === "adder") Object.assign(it, { k: +d.k, out: true });
+      items.push(it);
+      if (d.adder) items.push({ role: "adder", ref: d.ref, k: +d.adder });   // this node's symbol is its adder
+    });
+    let dfg; try { dfg = GM.toDFG(graph); } catch (e) { return { ok: false, problems: ["graph does not convert to a DFG: " + e.message], counts: {} }; }
+    const r = KD.audit(graph, mode === "block" ? "block" : "sfg", items, dfg, values);
+    svg._audit = r; return r;
+  }
+  /** One line under the drawing: does it match the graph and the metrics one to one? (details on hover / expand) */
+  function showAudit(wrap, r) {
+    const host = wrap.querySelector(".sfg-wrap"); if (!host || !r) return;
+    const old = host.querySelector(".gv-audit"); if (old) old.remove();
+    const el = document.createElement("div"); el.className = "gv-audit small"; el.dataset.ok = r.ok ? "1" : "0";
+    const c = r.counts || {};
+    el.innerHTML = r.ok
+      ? `<span style="color:#1f7a3a">✓ Drawing checked against the graph</span> <span class="muted">every node, branch, operator and register drawn exactly once, symbols on their own wires, nothing overlapping${c.mult !== undefined && c.adderSymbols !== undefined && c.mult + c.delays > 0 ? `; ${c.mult} multipliers${c.stage2 ? ` (${c.stage2} split in two stages)` : ""}, ${c.adders} additions, ${c.delays} delays, as the metrics` : ""}</span>`
+      : `<details><summary style="color:#b3261e;cursor:pointer">⚠ Drawing does not match the graph (${r.problems.length} problem${r.problems.length === 1 ? "" : "s"}): do not trust this picture; the metrics come from the graph</summary><ul style="margin:4px 0">${r.problems.slice(0, 30).map((p) => `<li>${esc(p)}</li>`).join("")}</ul></details>`;
+    el.style.padding = "0 10px 4px";
+    host.insertBefore(el, host.querySelector("svg").nextSibling);
   }
 
   /** What the latest step added: nodes that are new, and edges that are new or whose delays / pipeline stage changed
@@ -2232,7 +2323,7 @@
     try {
       const r = await (await fetch("/api/graph/analyze", { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ graph, params: tp || { t_mult: 2, t_add: 1 } }) })).json();
-      return { sets: cpSets(graph, r.details && r.details.critical_path_nodes), path: r.details && r.details.critical_path_nodes, value: r.values && r.values.critical_path };
+      return { sets: cpSets(graph, r.details && r.details.critical_path_nodes), path: r.details && r.details.critical_path_nodes, value: r.values && r.values.critical_path, values: r.values };
     } catch (e) { return { sets: null }; }
   }
 
