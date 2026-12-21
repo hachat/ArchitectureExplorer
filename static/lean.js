@@ -1151,7 +1151,8 @@
         + grp("Layout", rb('data-glay="grid"', st.gv.lay === "grid" && bookOK, "▦", "Book grid", "Book-style layout on a snap grid (taps over accumulators, Fig. 1.22 and 3.18)", bookOK && st.gv.mode !== "dfg" ? "" : " disabled")
             + rb('data-glay="elk"', st.gv.lay === "elk" || !bookOK, "⌘", bookOK ? "Auto (ELK)" : "Reset layout", "Layered layout (Eclipse Layout Kernel) snapped to the grid", st.gv.mode !== "dfg" ? "" : " disabled"))
         + grp("Zoom", rb('id="xl-zin"', false, "＋", "In") + rb('id="xl-zout"', false, "－", "Out") + rb('id="xl-fit"', false, "⤢", "Fit", "Fit the whole graph"))
-        + grp("Show", rb('id="xl-tcp"', st.gv.cp, "⚑", "Critical path", "Longest zero-delay path at T_M = 2, T_A = 1 u.t., in red") + rb('id="xl-tvals"', st.vals, "#", "Values", "Signal values at clock k on the graph (Simulation pane)"))
+        + grp("Show", rb('id="xl-tcp"', st.gv.cp, "⚑", "Critical path", "Longest zero-delay path at T_M = 2, T_A = 1 u.t., in red") + rb('id="xl-tvals"', st.vals, "#", "Values", "Signal values at clock k on the graph (Simulation pane)")
+          + (g.kind === "folded" ? rb('id="xl-tframe"', st.gv.frame !== false, "⬚", "Fold frame", "Dotted frame around the folded datapath in the block diagram (as Fig. 6.1(b), 6.4); off: as Fig. 6.12") : ""))
         + grp("Panes", Object.entries(PANES).map(([id, n]) => rb(`data-ptoggle="${id}"`, visible(id), "▣", n, `Show or close the ${n} pane`)).join("")
             + rb('id="xl-resetlay"', false, "⟲", "Reset", "Default pane layout"));
       const ribbon = `<div class="xl-rtabs">${[["transform", "Transform"], ["view", "View"], ...(init.src ? [["lean", "Lean 4 source"]] : [])].map(([k, l]) => `<button data-rtab="${k}" class="${st.rtab === k ? "on" : ""}">${l}</button>`).join("")}
@@ -1249,9 +1250,10 @@
         render(); }));
       on("#xl-latest", "onclick", (e) => { e.preventDefault(); st.view = -1; render(); });
       on("#xl-check", "onclick", async () => { await check(); await render(); popup(st.live); });
-      on("#xl-apply", "onclick", () => { popup(null); const T = TOOLS[st.tool]; return addStep({ op: T.op, params: paramsOf(st.tool), ...(T.op === "split" ? { share: st.m1 } : {}) }); });
+      on("#xl-apply", "onclick", () => { popup(null); const T = TOOLS[st.tool]; if (T.op === "fold") st.gv.mode = "block"; return addStep({ op: T.op, params: paramsOf(st.tool), ...(T.op === "split" ? { share: st.m1 } : {}) }); });
       on("#xl-clearsel", "onclick", () => { st.cut.clear(); st.split.clear(); st.r = {}; st.live = null; render(); });
       host.querySelectorAll('input[name="xl-gpos"]').forEach((el) => (el.onchange = () => { st.gpos = el.value; st.live = null; render(); }));
+      on("#xl-tframe", "onclick", () => { st.gv.frame = st.gv.frame === false; render(); });
       on("#xl-FN", "onchange", (e) => { st.FN = +e.target.value || 2; st.fsets = null; st.live = null; render(); });
       on("#xl-fpip", "onchange", (e) => { st.fpip = e.target.checked; st.live = null; render(); });
       on("#xl-fauto", "onclick", () => { st.fsets = null; st.live = null; render(); });
@@ -1801,11 +1803,12 @@
    *  Used by the run viewer (X15) and the Graph analyzer (F4). State lives on `wrap._gv` so it survives redraws. */
   async function graphView(wrap, graph, o = {}) {
     const GM = window.GraphMetrics;
-    const isDFG = graph.kind === "dfg" || graph.kind === "folded";
+    const isFolded = graph.kind === "folded", isDFG = graph.kind === "dfg";
     const st = wrap._gv && wrap._gv.graph === graph ? wrap._gv : (wrap._gv = { graph, mode: isDFG ? "dfg" : (wrap._gv && wrap._gv.mode) || "sfg", lay: (wrap._gv && wrap._gv.lay) || "grid", pos: {}, view: {}, cp: true });
     // o.ctl = {mode, lay, cp}: the view is driven from outside (the Explorer's View ribbon), so the toolbar is hidden
     if (o.ctl) { const c = o.ctl; if (st.lay !== c.lay) { st.pos = {}; st.view = {}; } if (st.mode !== c.mode) st.view = {}; st.mode = c.mode; st.lay = c.lay; st.cp = c.cp; }
     if (isDFG) st.mode = "dfg";
+    if (isFolded && !o.ctl && st.mode === "sfg") st.mode = "block";
     const big = graph.nodes.length > 420;
     const ffaLay = graph.nodes.some((n) => /^s\d+[ta]\d+$/.test(n.id)), firPos = ffaLay ? null : firPositions(graph);
     const bookLay = ffaLay || !!firPos;  // fast-FIR structures and the FIR family have a book-style grid layout
@@ -1839,6 +1842,16 @@
     }
     if (!st.cpInfo) st.cpInfo = o.cpNodes ? { sets: cpSets(graph, o.cpNodes), path: o.cpNodes, value: o.cpValue } : await analyzeCP(graph, o.tp);
     if (st.cpInfo.value !== undefined && wrap.querySelector(".gv-cpv")) wrap.querySelector(".gv-cpv").textContent = ` = ${st.cpInfo.value} u.t.`;
+    if (isFolded) {
+      // block diagram: the folded datapath as in Parhi Fig. 6.4 (units, register chains, switches with their times);
+      // SFG / DFG: the unit graph with the folded edges (D_F registers, switch time)
+      if (st.mode === "block") await drawFoldedBlock(svg, graph, { frame: o.ctl ? o.ctl.frame !== false : true });
+      else await drawGraph(svg, contractDFG(graph), {});
+      if (st.view.w) svg.setAttribute("viewBox", `${st.view.x} ${st.view.y} ${st.view.w} ${st.view.h}`);
+      svgPanZoom(svg, st.view);
+      if (o.note) { const p = document.createElement("p"); p.className = "muted small"; p.style.padding = "0 10px"; p.textContent = o.note; wrap.querySelector(".sfg-wrap").appendChild(p); }
+      return;
+    }
     if (st.mode === "dfg") {
       const d = contractDFG(isDFG ? graph : GM.toDFG(graph));
       await drawGraph(svg, d, { cp: st.cp ? new Set(st.cpInfo.path || []) : null });
@@ -2444,6 +2457,92 @@ M ${o(c).mults}, A ${o(c).adds}, R ${o(c).regs}, L ${c.intrinsics.par}; cp ops/s
 
 
   // ---------------------------------------------------------------- graph metrics & transformations (F4)
+  /** A folded architecture drawn like Parhi Fig. 6.4: each unit with a switch (multiplexer) per input, the register chain at
+      each unit's output (one tapped chain per unit, its length the longest D_F of the edges leaving it), and on every switch
+      input the time N·l + v at which it is selected. Optional dotted frame around the folded datapath (Fig. 6.1(b)). */
+  async function drawFoldedBlock(svg, fg, opts = {}) {
+    const NS = "http://www.w3.org/2000/svg", N = fg.N;
+    const mk = (t, a, p) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); p.appendChild(e); return e; };
+    svg.innerHTML = "";
+    const ops = fg.ops, io = fg.io, unitOf = (v) => (ops[v] ? ops[v].unit : v);
+    const sub = (k) => String(k).replace(/\d/g, (d) => "₀₁₂₃₄₅₆₇₈₉"[+d]);
+    const gl = (g) => String(g).replace(/^\((.*)\)$/, "$1").replace(/h(\d+)/g, (_, k) => "h" + sub(k));
+    // the chain at each source's output, as long as its longest folded edge
+    const chain = {};
+    for (const e of fg.folded_edges) { const s = unitOf(e.from); chain[s] = Math.max(chain[s] || 0, e.DF); }
+    const tap = (s, d) => (d === 0 ? s : `R:${s}:${d}`);
+    // switch inputs per (unit, port): port i of V = its i-th incoming folded edge
+    const ins = {}; for (const e of fg.folded_edges) (ins[e.to] = ins[e.to] || []).push(e);
+    const ports = {};   // "unit|port" -> Map(tap -> [slots])
+    const outs = [];
+    for (const [v, es] of Object.entries(ins)) es.forEach((e, i) => {
+      const src = tap(unitOf(e.from), e.DF), slot = ops[v] ? ops[v].order : 0;
+      if (!ops[v]) { outs.push({ src, to: v, slot }); return; }
+      const key = ops[v].unit + "|" + i; (ports[key] = ports[key] || new Map());
+      const m = ports[key]; m.set(src, [...(m.get(src) || []), slot]); });
+    const nodes = [], edges = [], lab = {};
+    const node = (id, w, h, kind, text) => { nodes.push({ id, width: w, height: h }); lab[id] = { kind, text }; };
+    for (const [v, op] of Object.entries(io)) node(v, 30, 30, "io", op === "input" ? "x(n)" : "y(n)");
+    const units = fg.nodes.filter((n) => n.op === "mult" || n.op === "add");
+    for (const u of units) {
+      node(u.id, 40, 40, u.op, u.id);
+      if (u.op === "mult") {   // the coefficient switch: h_k at the time slot of its operation
+        const cs = (u.ops || []).map((v) => `${gl(ops[v].gain)} @${ops[v].order}`);
+        node("C:" + u.id, Math.max(...cs.map((c) => c.length)) * 6.6 + 14, 14 * cs.length + 8, "coef", cs);
+        edges.push({ from: "C:" + u.id, to: u.id, label: "" });
+      }
+    }
+    for (const [s, L] of Object.entries(chain)) for (let d = 1; d <= L; d++) { node(tap(s, d), 26, 22, "reg", "D"); edges.push({ from: tap(s, d - 1), to: tap(s, d), label: "", reg: true }); }
+    const fmtSlots = (sl) => [...new Set(sl)].sort((a, b) => a - b).map((x) => `${N}l+${x}`).join(", ");
+    for (const [key, m] of Object.entries(ports)) {
+      const [u, i] = key.split("|");
+      if (m.size === 1) { const [[src, sl]] = [...m.entries()]; edges.push({ from: src, to: u, label: fmtSlots(sl) }); continue; }
+      const mx = `M:${key}`; node(mx, 16, 12 + 14 * m.size, "mux", "");
+      for (const [src, sl] of m) edges.push({ from: src, to: mx, label: fmtSlots(sl) });
+      edges.push({ from: mx, to: u, label: "" });
+    }
+    for (const o of outs) edges.push({ from: o.src, to: o.to, label: fmtSlots([o.slot]) });
+    const tw = (t) => t.length * 6.2 + 6;
+    const res = await new window.ELK().layout({ id: "f", layoutOptions: { "elk.algorithm": "layered", "elk.direction": "RIGHT", "elk.edgeRouting": "ORTHOGONAL",
+        "elk.spacing.nodeNode": "26", "elk.layered.spacing.nodeNodeBetweenLayers": "44", "elk.edgeLabels.placement": "CENTER", "elk.layered.feedbackEdges": "true" },
+      children: nodes, edges: edges.map((e, i) => ({ id: "e" + i, sources: [e.from], targets: [e.to], labels: e.label ? [{ text: e.label, width: tw(e.label), height: 12 }] : [] })) });
+    const W = res.width + 60, H = res.height + 70;
+    svg.setAttribute("viewBox", `-30 -40 ${W} ${H}`); svg.style.width = "100%"; svg.style.maxWidth = W * 1.25 + "px"; svg.style.height = "auto";
+    const m = mk("marker", { id: "farr", viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" }, mk("defs", {}, svg));
+    mk("path", { d: "M0 0 L10 5 L0 10 z", fill: "#111" }, m);
+    const C = Object.fromEntries(res.children.map((c) => [c.id, c]));
+    if (opts.frame) {   // dotted frame around the folded datapath (everything but the input and output)
+      const inner = res.children.filter((c) => lab[c.id].kind !== "io");
+      const x0 = Math.min(...inner.map((c) => c.x)) - 14, y0 = Math.min(...inner.map((c) => c.y)) - 22, x1 = Math.max(...inner.map((c) => c.x + c.width)) + 14, y1 = Math.max(...inner.map((c) => c.y + c.height)) + 14;
+      mk("rect", { x: x0, y: y0, width: x1 - x0, height: y1 - y0, fill: "none", stroke: "#888", "stroke-dasharray": "5 4", rx: 6 }, svg);
+      mk("text", { x: x0 + 6, y: y0 - 6, "font-size": 11, fill: "#555" }, svg).textContent = `folded datapath, N = ${N} (one sample every ${N} clocks)`;
+    }
+    res.edges.forEach((e, i) => {
+      for (const sct of e.sections || []) {
+        const pts = [sct.startPoint, ...(sct.bendPoints || []), sct.endPoint];
+        mk("path", { d: "M" + pts.map((p) => `${p.x} ${p.y}`).join(" L"), fill: "none", stroke: "#111", "stroke-width": 1.2, "marker-end": "url(#farr)" }, svg);
+      }
+      for (const l of e.labels || []) {
+        mk("text", { x: l.x + l.width / 2, y: l.y + 10, "text-anchor": "middle", "font-size": 10.5, fill: "#1f6fb2", "font-family": "Times New Roman, serif", "font-style": "italic" }, svg).textContent = l.text;
+      }
+    });
+    for (const n of nodes) {
+      const c = C[n.id], L = lab[n.id], g = mk("g", { transform: `translate(${c.x},${c.y})` }, svg), w = c.width, h = c.height;
+      if (L.kind === "io") { mk("circle", { cx: w / 2, cy: h / 2, r: w / 2, fill: "#fff", stroke: "#111" }, g); mk("text", { x: w / 2, y: -6, "text-anchor": "middle", "font-size": 12, "font-style": "italic", "font-family": "Times New Roman, serif" }, g).textContent = L.text; }
+      else if (L.kind === "mult" || L.kind === "add") {
+        mk("circle", { cx: w / 2, cy: h / 2, r: w / 2, fill: L.kind === "mult" ? "#fff6dc" : "#eef3fb", stroke: "#111", "stroke-width": 1.3 }, g);
+        mk("text", { x: w / 2, y: h / 2 + 7, "text-anchor": "middle", "font-size": 22 }, g).textContent = L.kind === "mult" ? "×" : "+";
+        mk("text", { x: w / 2, y: h + 13, "text-anchor": "middle", "font-size": 10.5, fill: "#555" }, g).textContent = `${L.text} (P = ${fg.P[L.kind]})`;
+      } else if (L.kind === "reg") { mk("rect", { width: w, height: h, fill: "#fff", stroke: "#111" }, g); mk("text", { x: w / 2, y: h / 2 + 4, "text-anchor": "middle", "font-size": 11 }, g).textContent = "D"; }
+      else if (L.kind === "mux") { mk("path", { d: `M 0 0 L ${w} 5 L ${w} ${h - 5} L 0 ${h} Z`, fill: "#f4f4f2", stroke: "#111" }, g); }
+      else if (L.kind === "coef") {
+        mk("rect", { width: w, height: h, fill: "#fff", stroke: "#999", "stroke-dasharray": "2 2", rx: 3 }, g);
+        L.text.forEach((t, i) => { mk("text", { x: 7, y: 15 + 14 * i, "font-size": 11, "font-family": "Times New Roman, serif", "font-style": "italic" }, g).textContent = t; });
+      }
+      mk("title", {}, g).textContent = L.kind === "reg" ? `register ${n.id.split(":")[2]} of the chain at ${n.id.split(":")[1]}` : L.kind === "mux" ? "switch: selects the input labelled with the current time N·l + v" : L.kind === "coef" ? "coefficient switch (time slot of each multiplication)" : n.id;
+    }
+  }
+
   async function drawGraph(svg, graph, opts = {}) {
     const NS = "http://www.w3.org/2000/svg";
     const mk = (t, a, p) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); p.appendChild(e); return e; };
