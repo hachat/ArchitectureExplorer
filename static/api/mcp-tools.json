@@ -2134,6 +2134,157 @@
    }
   },
   {
+   "name": "transfer_matrix",
+   "description": "Transfer matrix of a signal-flow graph: entry (output, input) is the exact sum, over the paths from that input to that output, of the products of the gains along the path, with z⁻ᵈ for d clocks of delay (Lean Arch.eval_eq). Designs with the same matrix compute the same outputs (Arch.equiv_of_implements). start: a second graph to compare with, also when one of them takes several samples per clock (parallel, unfolded) or has more latency; returns equal, latency and the differing entries. N (2, 4, 8, 16) makes c<i> = cos(iπ/2N), for DCT graphs; without it names stay symbols. cell [output index, input index] lists the paths behind one entry. sources / sinks: inner node ids, to compare one block. Recursive graphs: compared over the first 8 clocks, the first 2 or 3 written out. Not for folded designs.",
+   "inputSchema": {
+    "properties": {
+     "graph": {
+      "additionalProperties": true,
+      "title": "Graph",
+      "type": "object"
+     },
+     "start": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Start"
+     },
+     "N": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "N"
+     },
+     "sources": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Sources"
+     },
+     "sinks": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Sinks"
+     },
+     "cell": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "integer"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Cell"
+     }
+    },
+    "required": [
+     "graph"
+    ],
+    "title": "transfer_matrixArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "oneOf": [
+     {
+      "type": "object",
+      "required": [
+       "inputs",
+       "outputs",
+       "cells",
+       "recursive",
+       "terms",
+       "start"
+      ],
+      "properties": {
+       "inputs": {
+        "type": "array"
+       },
+       "outputs": {
+        "type": "array"
+       },
+       "recursive": {
+        "type": "boolean"
+       },
+       "terms": {
+        "type": "integer",
+        "description": "clocks compared"
+       },
+       "shown": {
+        "type": "integer",
+        "description": "clocks written out in the cells and the paths"
+       },
+       "cells": {
+        "type": "array",
+        "description": "outputs × inputs, each {text, value, paths}"
+       },
+       "start": {
+        "type": [
+         "object",
+         "null"
+        ],
+        "description": "{cells, equal, latency (samples), different, samples_per_clock}"
+       },
+       "cell": {
+        "type": "object",
+        "description": "{output, input, text, value, count, complete, tally, paths: [{nodes, gains, delay, text, value}]}"
+       },
+       "lean": {
+        "type": "array"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "required": [
+       "error"
+      ],
+      "properties": {
+       "error": {
+        "type": "string"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
    "name": "systolic_matmul",
    "description": "2D systolic array for matrix multiplication C = A·B (Parhi §7.5; Lean DspKb/Systolic.lean). The 3D DG node (i, j, t) does c += a·b; edges a = (0,1,0), b = (1,0,0), c = (0,0,1). Give solution (sol1 … sol6; sol2 with the corrected Pᵀ row (0 1 1); sol2_printed and sol7_printed are the book's misprints and come back infeasible) or d, P (two rows), s. Checks Pᵀd = 0, sᵀd ≠ 0, rank Pᵀ = 2, gives HUE, the edge mapping (Table 7.9), processors and clock of every node, and runs the array clock by clock on A (R × K) and B (K × C), returning product (what the array computes), reference (A·B) and correct: DG.matArray_correct proves they agree for every feasible mapping.",
    "inputSchema": {

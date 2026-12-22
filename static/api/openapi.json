@@ -1215,6 +1215,158 @@
     }
    }
   },
+  "/api/transfer": {
+   "post": {
+    "summary": "Transfer matrix of a signal-flow graph, compared with another one, with the paths of one entry (MCP transfer_matrix)",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "graph"
+        ],
+        "properties": {
+         "graph": {
+          "$ref": "schemas/graph.schema.json"
+         },
+         "start": {
+          "$ref": "schemas/graph.schema.json"
+         },
+         "N": {
+          "enum": [
+           2,
+           4,
+           8,
+           16,
+           null
+          ]
+         },
+         "sources": {
+          "type": [
+           "array",
+           "null"
+          ],
+          "items": {
+           "type": "string"
+          }
+         },
+         "sinks": {
+          "type": [
+           "array",
+           "null"
+          ],
+          "items": {
+           "type": "string"
+          }
+         },
+         "cell": {
+          "type": [
+           "array",
+           "null"
+          ],
+          "items": {
+           "type": "integer"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "oneOf": [
+          {
+           "type": "object",
+           "required": [
+            "inputs",
+            "outputs",
+            "cells",
+            "recursive",
+            "terms",
+            "start"
+           ],
+           "properties": {
+            "inputs": {
+             "type": "array"
+            },
+            "outputs": {
+             "type": "array"
+            },
+            "recursive": {
+             "type": "boolean"
+            },
+            "terms": {
+             "type": "integer",
+             "description": "clocks compared"
+            },
+            "shown": {
+             "type": "integer",
+             "description": "clocks written out in the cells and the paths"
+            },
+            "cells": {
+             "type": "array",
+             "description": "outputs × inputs, each {text, value, paths}"
+            },
+            "start": {
+             "type": [
+              "object",
+              "null"
+             ],
+             "description": "{cells, equal, latency (samples), different, samples_per_clock}"
+            },
+            "cell": {
+             "type": "object",
+             "description": "{output, input, text, value, count, complete, tally, paths: [{nodes, gains, delay, text, value}]}"
+            },
+            "lean": {
+             "type": "array"
+            }
+           }
+          },
+          {
+           "type": "object",
+           "required": [
+            "error"
+           ],
+           "properties": {
+            "error": {
+             "type": "string"
+            }
+           }
+          }
+         ]
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "bad request",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "error"
+         ],
+         "properties": {
+          "error": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/archmap": {
    "post": {
     "summary": "What the op archmap can do to a graph: 4-multiplier blocks (Fig. 9.13(a)), and the structures if it is a DCT",

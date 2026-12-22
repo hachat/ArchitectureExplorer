@@ -28,6 +28,10 @@
   "url": "py/dct.py"
  },
  {
+  "path": "transfer.py",
+  "url": "py/transfer.py"
+ },
+ {
   "path": "ppa.py",
   "url": "py/ppa.py"
  },

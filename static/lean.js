@@ -804,6 +804,9 @@
       <tr><td>When it pays</td><td>area drops iff A<sub>M</sub> · (multipliers saved) &gt; A<sub>A</sub> · (adders added)</td><td><code>Arch.strength_pays_iff</code></td></tr>
       <tr><td>Completeness of the check</td><td>two linear architectures are equivalent as soon as they have the same transfer matrix; this is what the tool computes, exactly</td><td><code>Arch.equiv_of_implements</code></td></tr>
       <tr><td>Transposition</td><td>the reversed circuit has the transposed matrix, the same multipliers, and adders + inputs = the old adders + outputs</td><td><code>Arch.toMat_transpose</code>, <code>mults_transpose</code>, <code>adds_transpose</code></td></tr></table>
+      <p><b>Seeing the equivalence.</b> Every output of a linear circuit is a weighted sum of its inputs (<code>Arch.eval_eq</code>). The weight of one input in one output is found by following every path between them, multiplying the gains
+      along each path and adding the paths. Example: after the 3-multiplier rule the path a = c<sub>3</sub> has become two paths, (c<sub>3</sub> − c<sub>5</sub>) and c<sub>5</sub>. They add up to c<sub>3</sub> again, because c<sub>5</sub> cancels.
+      The <b>Transfer matrix</b> pane of the <a href="#explorer">Explorer</a> shows the table of all weights next to the drawing; click a weight to light up its paths and see what cancels. On MCP: <code>transfer_matrix</code>.</p>
       <p><b>Mapping rules of Fig. 9.13.</b> Rotator and XC blocks in 4- and 3-multiplier form (<code>Arch.xc_eq_xc3</code>, <code>rot_eq_rot3</code>, <code>rot_eq_xc_reversed</code>), merging two rotators (<code>rot_rot</code>), a rotation by π/4
       (<code>rot_quarter</code>), and the two shapes the tool looks for in any graph: symmetric [a b; b d] (<code>sym4_eq_sym3</code>) and rotating [a −b; b d] (<code>skew4_eq_skew3</code>), each with 3 multipliers and 3 adders instead of 4 and 2.</p>
       <p><b>Orthogonal transforms</b> (<code>Arch.OrthTransform</code>): a matrix with orthogonal rows and invertible weights. The inverse is the weighted transpose (<code>inv_fwd</code>, <code>fwd_inv</code>), energy is preserved (<code>parseval</code>),
@@ -880,7 +883,7 @@
     if (n.type === "systolic" && !facts.length) facts.push("systolic_exec", "systolic", "systolic_2d", "dg_delays", "hue", "sched_ineq", "dg");
     if (n.type === "generality" && !facts.length) facts.push("retime", "pipeline", "finegrain", "nodesplit", "gdfg", "lookahead", "cascade", "lti", "iir", "fastfir", "unfold", "fold");
     if (n.type === "strengthfir" && !facts.length) facts.push("strength_reduction", "polyphase", "subfilter", "fastfir", "transpose", "fast_conv");
-    if (n.type === "archmap" && !facts.length) facts.push("archmap", "strength_reduction", "rotator", "orth_transform");
+    if (n.type === "archmap" && !facts.length) facts.push("archmap", "transfer_matrix", "strength_reduction", "rotator", "orth_transform");
     if (n.type === "dct" && !facts.length) facts.push("dct", "idct", "orth_transform");
     if (n.type === "dctarch" && !facts.length) facts.push("fast_dct", "dct", "archmap", "rotator", "strength_reduction");
     if (n.type === "fastconv" && !facts.length) facts.push("fast_conv", "cook_toom", "mod_cook_toom", "crt_poly", "winograd", "mod_winograd", "iterated_conv", "cyclic_conv", "conv_inspection", "fastfir");
@@ -1057,15 +1060,19 @@
       results: null, nb: null, view: -1, live: null, inp: "impulse", clk: 0, vals: true, playing: null, gaText: null, gaRes: null,
       gv: { mode: "sfg", lay: "grid", cp: true }, lt: { circ: false, per: true }, rtab: "transform", mcache: new Map() };
     // dockable panes: left / right column or the bottom row; drag a title bar or use its dock buttons; kept in localStorage
-    const PANES = { tool: "Tool", metrics: "Graph metrics", tech: "Technology & spec", editor: "JSON editor", sim: "Simulation", life: "Lifetime chart", recipe: "Recipe", dg: "Dependence graph" };
-    const DEF_LAYOUT = { left: [["editor"]], right: [["tool"], ["metrics", "tech"]], bottom: [["sim", "life"], ["recipe", "dg"]], hidden: [], collapsed: [], act: {} };
+    const PANES = { tool: "Tool", metrics: "Graph metrics", tech: "Technology & spec", editor: "JSON editor", sim: "Simulation", life: "Lifetime chart", recipe: "Recipe", dg: "Dependence graph", matrix: "Transfer matrix" };
+    const DEF_LAYOUT = { left: [["matrix", "editor"]], right: [["tool"], ["metrics", "tech"]], bottom: [["sim", "life"], ["recipe", "dg"]], hidden: [], collapsed: [], act: {} };
     const ZONES = ["left", "right", "bottom"];
     // each zone is a list of stacks; a stack with several panes shows them as tabs (drop a pane on another pane's title bar to stack it)
     st.layout = (() => { try { const l = JSON.parse(localStorage.getItem("xl-layout-v1"));
       if (l && ZONES.every((z) => Array.isArray(l[z]))) { l.hidden = l.hidden || []; l.collapsed = l.collapsed || []; l.act = l.act || {};
         const seen = new Set();
         for (const z of ZONES) l[z] = l[z].map((x) => (Array.isArray(x) ? x : [x]).filter((id) => PANES[id] && !seen.has(id) && seen.add(id))).filter((x) => x.length);
-        for (const id of Object.keys(PANES)) if (!seen.has(id)) l.right.push([id]); return l; } } catch (e) { /* default */ }
+        for (const id of Object.keys(PANES)) if (!seen.has(id)) {
+          // a pane added since the layout was saved: the matrix goes next to the drawing, as a tab in front of the JSON editor
+          const k = id === "matrix" ? ZONES.flatMap((z) => l[z]).find((x) => x.includes("editor")) : null;
+          if (k) { k.unshift(id); k.forEach((x) => { l.act[x] = x === id; }); } else l[id === "matrix" ? "left" : "right"].push([id]); }
+        return l; } } catch (e) { /* default */ }
       return JSON.parse(JSON.stringify(DEF_LAYOUT)); })();
     const saveLayout = () => { try { localStorage.setItem("xl-layout-v1", JSON.stringify(st.layout)); } catch (e) { /* private mode */ } };
     const visible = (id) => !st.layout.hidden.includes(id);
@@ -1179,6 +1186,7 @@
       if (s) { st.tree = s.tree; st.node = s.node; st.fold = s.fold; st.custom = s.custom; st.form = s.form; st.steps = pathOf(st.node).map((x) => x.step); }
       else { st.custom = null; st.form = "direct"; st.fold = new Set(); newTree(); }
       st.tool = "design"; st.mcache.clear(); popup(null); reset(); showPane("tool"); render(); };
+    const x3 = (s) => s.params.blocks || null;   // the blocks a 3-multiplier step replaced (null = every block)
     async function replay() {
       // the start design (direct / transposed FIR, or any graph from the analyzer); every step is re-applied and re-checked by the KB
       let g = st.custom || (st.problem === "iir" ? iirGraphJS(st.iir.b.length - 1) : st.problem === "dct" ? (await fetchDCT()).graph : firGraphJS(st.h.length));
@@ -1649,7 +1657,13 @@
               ${st.lt.circ ? "Partition j collects cycles j, j + N, j + 2N, … of every lifetime (Fig. 6.9); the number in brackets is how many values are live there." : st.lt.per ? "Below each dashed line the next iteration starts; a + b = this iteration + later ones (Fig. 6.7(c))." : "One iteration only (Fig. 6.7(a)); tick “all iterations” to see the overlap that decides the register count."}</p>`; })();
       // dependence graph pane (app/static/dg.js)
       const dgCtx = { N: st.h.length, graph: () => g, post, tm: +st.tech.tm, ta: +st.tech.ta, render };
-      const body = { dg: window.DGPane ? DGPane.html(st, dgCtx) : "", tool: sidePane(), metrics: metricsPane(st.gaRes || st.mcache.get(g), res[0].values, st.gaRes ? "the edited JSON" : shownLabel), tech: techPane(), editor: editorPane(), sim: simPane, life: lifePane, recipe: recipePane };
+      // transfer matrix pane (app/static/matrix.js): a folded design is shown by the graph it was folded from
+      const mxi = res.indexOf(shown), mxg = [...res.slice(0, mxi + 1)].reverse().find((x) => x.graph && x.graph.kind !== "folded") || res[0];
+      const mxk = res.findLastIndex((x, i) => i <= mxi && i > 0 && x.graph && x.step && x.step.op === "archmap" && x.step.params.rule === "three_mult");
+      const mxCtx = { graph: mxg.graph, start: g0, label: mxg.step ? opLabel(mxg.step) : mxg.label, startLabel: res[0].label, folded: g.kind === "folded", onCanvas: mxg.graph === g,
+        problem: st.problem, N: st.problem === "dct" ? st.dct.N : null, inverse: st.problem === "dct" && st.dct.inverse, post,
+        block: mxk > 0 ? { before: res[mxk - 1].graph, after: res[mxk].graph, ids: x3(res[mxk].step), onCanvas: res[mxk].graph === g } : null };
+      const body = { matrix: window.MXPane ? MXPane.html(st) : "", dg: window.DGPane ? DGPane.html(st, dgCtx) : "", tool: sidePane(), metrics: metricsPane(st.gaRes || st.mcache.get(g), res[0].values, st.gaRes ? "the edited JSON" : shownLabel), tech: techPane(), editor: editorPane(), sim: simPane, life: lifePane, recipe: recipePane };
       const title = { ...PANES, tool: `${T.ic} ${T.name}` };
       const stackHtml = (k) => { const vis = k.filter(visible), id = activeOf(k), c = st.layout.collapsed.includes(id);
         const others = Object.keys(PANES).filter((x) => visible(x) && !k.includes(x));
@@ -1732,6 +1746,7 @@
             if (horiz ? e.clientY < r0.bottom && e.clientX < r0.left + r0.width / 2 : e.clientY < r0.top + r0.height / 2) { near = p0.dataset.pane; break; } }
           movePane(id, near ? { near } : { zone: z.dataset.zone }); render(); }; });
       if (window.DGPane) DGPane.wire(host, st, dgCtx);
+      if (window.MXPane) MXPane.wire(host, st, mxCtx);
       on("#xl-undo", "onclick", () => { if (st.node.parent) goTo(st.node.parent); });
       on("#xl-clear", "onclick", () => goTo(st.tree));
       host.querySelectorAll("[data-node]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); const n = findNode(+a.dataset.node); if (n) { st.clk = 0; goTo(n); } }));
@@ -1766,7 +1781,7 @@
       // the document event "dspkb:highlight", e.g. the dependence graph): keys are node ids, "×(a→b)" multipliers, "e:a>b" edges, units
       const ltKeys = (v) => { const o = lfg && lfg.ops && lfg.ops[v], m = /^×\((.+)→(.+?)\)/.exec(v), k = [v];
         if (o) k.push(o.unit); if (m) k.push(m[1], "e:" + m[1] + ">" + m[2]); if (lfg && !o) { k.push("input"); } return k; };
-      const applyHl = (keys) => { const K = new Set(keys || []);
+      const applyHl = (keys) => { const K = new Set(keys && keys.length ? keys : (st.mx && st.mx.keys) || []);
         host.querySelectorAll("#xl-gv [data-hl]").forEach((el) => el.classList.toggle("hl", K.has(el.dataset.hl)));
         host.querySelectorAll(".lt-var[data-var]").forEach((el) => el.classList.toggle("hl", K.has(el.dataset.var))); };
       const hl = (keys) => { applyHl(keys); document.dispatchEvent(new CustomEvent("dspkb:highlight", { detail: { source: "explorer", keys: keys || [] } })); };
@@ -1856,7 +1871,7 @@
       const keepView = () => { const w = q("#xl-gv"); if (w && w._gv) host._gvKeep = w._gv; };
       const w = q("#xl-gv"); if (host._gvKeep) { w._gv = host._gvKeep; host._gvKeep = null; } else if (host._gvLast && host._gvLast.graph === g) w._gv = host._gvLast;
       await drawIt(g, "");
-      host._gvLast = w._gv;
+      host._gvLast = w._gv; host._applyHl([]);
       if (wire) wire(host);
     }
     function nbTable() {

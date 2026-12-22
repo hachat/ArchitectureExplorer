@@ -392,6 +392,23 @@ nav .menu.shut .menu-items { display: none; }
 #xl-gv .added:not(path) { filter: drop-shadow(0 0 2px #19a35b) drop-shadow(0 0 2px #19a35b); }
 #xl-gv path.added { stroke: #19a35b !important; }
 #xl-gv path.edge.added { stroke-width: 2.6 !important; }
+/* transfer matrix pane (matrix.js) */
+.mx-bar { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+.mx-modes button { border-radius: 0; margin: 0 -1px 0 0; } .mx-modes button.on { background: #e8eefa; border-color: #4e79a7; font-weight: 600; }
+.mx-scroll { overflow: auto; max-height: 520px; margin: 6px 0; }
+.mx-tab { border-collapse: separate; border-spacing: 1px; font-size: 12px; }
+.mx-tab th { font-weight: 600; padding: 2px 3px; white-space: nowrap; color: #444; background: none; border: 0; } .mx-tab th.on { color: #b35c00; }
+.mx-corner span { font-weight: 400; font-size: 10.5px; color: #777; }
+.mx-tab td { position: relative; min-width: 33px; padding: 4px 0; text-align: center; cursor: pointer; border: 1px solid #e3e1da; border-radius: 4px; background: #fff; }
+.mx-tab td:hover { border-color: #4e79a7; } .mx-tab td.on { outline: 2.5px solid #ff8a00; } .mx-tab td.bad { outline: 2px solid #b3261e; }
+.mx-tab td small { display: block; font-size: 8px; line-height: 9px; letter-spacing: -0.2px; color: #666; white-space: nowrap; } .mx-was { font-size: 10.5px; color: #b3261e; }
+.mx-hint { background: #fff7ea; border: 1px solid #f1d9ae; border-radius: 4px; padding: 4px 8px; }
+.mx-two { display: flex; flex-wrap: wrap; gap: 8px; } .mx-two > div { flex: 1 1 220px; border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; } .mx-two > .this { border-color: #ff8a00; }
+.mx-two h5 { margin: 2px 0 4px; font-size: 12.5px; }
+.mx-paths { margin: 0; padding-left: 22px; max-height: 190px; overflow: auto; font-size: 12.5px; } .mx-paths li { padding: 1px 4px; } .mx-paths li[data-mxp]:hover, .mx-paths li[data-mxp]:focus { background: #fff1dc; }
+.mx-v { float: right; font-variant-numeric: tabular-nums; }
+.mx-sum { border-top: 1px dashed var(--line); margin-top: 4px; padding-top: 3px; font-size: 12px; } .mx-sum .gone { color: #999; } .mx-sum .gone b { text-decoration: line-through; } .mx-sum .gone span { color: #b35c00; }
+.mx-eq { margin: 4px 0 2px; border-top: 1px solid var(--line); padding-top: 3px; font-size: 13px; }
 
 .py-toast { position: fixed; right: 16px; bottom: 16px; z-index: 50; max-width: 420px; padding: 10px 14px; border-radius: 8px;
   background: #1d1d1b; color: #fff; font-size: 13.5px; box-shadow: 0 4px 14px rgba(0,0,0,.25); display: none; }

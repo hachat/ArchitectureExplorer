@@ -2580,6 +2580,32 @@
       "techniques": []
     },
     {
+      "id": "transfer_matrix",
+      "label": "Transfer matrix",
+      "kind": "representation",
+      "status": "proved",
+      "book": "(9.46), §9.3.1, printed p. 277–282",
+      "pdf_page": 291,
+      "lean": "DSP.Arch.toMat, DSP.Arch.eval_eq, DSP.Arch.equiv_of_implements",
+      "definition": "The table of weights of a linear design: entry (output, input) says how much of that input is in that output. It is the sum, over all paths from the input to the output, of the product of the gains on the path, times z⁻¹ for every delay. Every output is the sum of the inputs times the weights of its row, so two designs with the same table give the same outputs for every input, however different their circuits are.",
+      "aliases": [
+        "transfer function matrix",
+        "path sum",
+        "sum over paths",
+        "matrix of a signal-flow graph",
+        "weight table",
+        "why two designs are equivalent"
+      ],
+      "facts": [
+        "eval_eq: the outputs are the matrix times the inputs, for every linear architecture over any commutative ring (Lean, proved)",
+        "equiv_of_implements: same matrix, same function (Lean, proved)",
+        "toMat_transpose: reversing every branch transposes the matrix (Lean, proved)",
+        "Implements.seq: the matrix of a cascade is the product of the matrices (Lean, proved)",
+        "For the graph on the Explorer canvas the matrix is computed exactly by app/transfer.py (symbols, or cosines in ℚ[x]/(x^{2N} + 1)), not rounded; this computation is tested, not itself proved in Lean"
+      ],
+      "techniques": []
+    },
+    {
       "id": "rotator",
       "label": "Rotator and XC± blocks",
       "kind": "structure",
@@ -4004,6 +4030,16 @@
       "from": "dct",
       "to": "dsp",
       "rel": "is-a"
+    },
+    {
+      "from": "archmap",
+      "to": "transfer_matrix",
+      "rel": "preserves"
+    },
+    {
+      "from": "dct",
+      "to": "transfer_matrix",
+      "rel": "defined-by"
     }
   ]
 }

@@ -13,6 +13,7 @@ from urllib.parse import parse_qs
 import api_contract
 import dependence as DGM
 import dct as DCTM
+import transfer as TM
 import fastconv as FCM
 import dse_demo
 import graphs as G
@@ -80,6 +81,12 @@ def route(method: str, path: str, query: dict, body):
         try:
             return 200, DCTM.view(int(b.get("N", 8)), b.get("structure") or "", bool(b.get("inverse", False)), b.get("x"))
         except (DCTM.DCTError, TypeError, ValueError) as e:
+            return 400, {"error": str(e)}
+    if path == "/api/transfer":
+        b = body if isinstance(body, dict) else {}
+        try:
+            return 200, TM.view(b.get("graph") or {}, b.get("start"), b.get("N"), b.get("sources"), b.get("sinks"), b.get("cell"))
+        except (G.GraphError, KeyError, TypeError, ValueError) as e:
             return 400, {"error": str(e)}
     if path == "/api/archmap":
         try:
