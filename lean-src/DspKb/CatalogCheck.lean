@@ -24,6 +24,7 @@ import DspKb.Systolic
 import DspKb.FastConv
 import DspKb.GeneralDFG
 import DspKb.LookAhead
+import DspKb.LookAheadPipe
 import DspKb.LTI
 import DspKb.FastFIRAny
 import DspKb.Polyphase
@@ -231,6 +232,12 @@ import DspKb.DCTArch
 #check @DSP.LookAhead.run_lookahead
 #check @DSP.LookAhead.scalarRec_eq
 #check @DSP.LookAhead.scalarRec_one
+#check @DSP.LookAheadPipe.clusterP_clears
+#check @DSP.LookAheadPipe.clusterP_zero
+#check @DSP.LookAheadPipe.lookahead_iff
+#check @DSP.LookAheadPipe.scatter2_clears
+#check @DSP.LookAheadPipe.scatter2_up
+#check @DSP.LookAheadPipe.up_mul
 #check @DSP.LowPower.breakEven
 #check @DSP.LowPower.eq315
 #check @DSP.LowPower.eq323

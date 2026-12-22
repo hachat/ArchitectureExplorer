@@ -37,6 +37,7 @@ import DspKb.GeneralDFG
 import DspKb.LookAhead
 import DspKb.LTI
 import DspKb.RingSeries
+import DspKb.LookAheadPipe
 import DspKb.Polyphase
 import DspKb.ArchMap
 import DspKb.DCT

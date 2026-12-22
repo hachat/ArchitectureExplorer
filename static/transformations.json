@@ -128,6 +128,24 @@
      "SFG.transpose_iirResponse",
      "SFG.Causal.transpose"
     ]
+   },
+   "tool": {
+    "kind": "graph",
+    "designs": [
+     "fir",
+     "iir"
+    ],
+    "start": {
+     "problem": "fir",
+     "N": 4
+    },
+    "explorer": "transpose",
+    "pages": [
+     "transpose-thm",
+     "transpose-commute",
+     "transpose-metrics"
+    ],
+    "mcp": "list_moves, apply_moves"
    }
   },
   {
@@ -339,6 +357,23 @@
      "SFG.loop_cut_not_feedForward",
      "SFG.iir1Cut_invalid"
     ]
+   },
+   "tool": {
+    "kind": "graph",
+    "designs": [
+     "fir",
+     "iir",
+     "dct"
+    ],
+    "start": {
+     "problem": "fir",
+     "N": 4
+    },
+    "explorer": "pipeline",
+    "pages": [
+     "cutset"
+    ],
+    "mcp": "list_moves, apply_moves"
    }
   },
   {
@@ -449,6 +484,21 @@
      "SFG.loop_cut_not_feedForward",
      "SFG.iir1Cut_invalid"
     ]
+   },
+   "tool": {
+    "kind": "graph",
+    "designs": [
+     "fir",
+     "iir",
+     "dct"
+    ],
+    "start": {
+     "problem": "fir",
+     "N": 4
+    },
+    "explorer": "finegrain",
+    "pages": [],
+    "mcp": "list_moves, apply_moves"
    }
   },
   {
@@ -575,6 +625,23 @@
      "SFG.ffCut_loop_uncut",
      "SFG.iir1Cut_invalid"
     ]
+   },
+   "tool": {
+    "kind": "graph",
+    "designs": [
+     "fir",
+     "iir",
+     "dct"
+    ],
+    "start": {
+     "problem": "fir",
+     "N": 4
+    },
+    "explorer": "finegrain",
+    "pages": [
+     "finegrain"
+    ],
+    "mcp": "list_moves, apply_moves"
    }
   },
   {
@@ -864,6 +931,21 @@
      "unfold_sol",
      "blockIIR1_correct"
     ]
+   },
+   "tool": {
+    "kind": "graph",
+    "designs": [
+     "fir"
+    ],
+    "start": {
+     "problem": "fir",
+     "N": 6
+    },
+    "explorer": "parallel",
+    "pages": [
+     "parallel"
+    ],
+    "mcp": "list_moves, apply_moves"
    }
   },
   {
@@ -1110,11 +1192,27 @@
      "PFA.correct",
      "SFG.iir1_not_fir"
     ]
+   },
+   "tool": {
+    "kind": "graph",
+    "designs": [
+     "fir"
+    ],
+    "start": {
+     "problem": "fir",
+     "N": 6
+    },
+    "explorer": "fastfir",
+    "pages": [
+     "fastfir",
+     "strengthfir"
+    ],
+    "mcp": "list_moves, apply_moves"
    }
   },
   {
    "id": "lookahead",
-   "name": "Look-ahead (parallel / block IIR)",
+   "name": "Look-ahead (pipelining and block processing of IIR filters)",
    "onto": "lookahead",
    "status": "proved",
    "level": [
@@ -1122,28 +1220,52 @@
    ],
    "parameters": [
     {
+     "name": "method",
+     "meaning": "clustered (any M, may add unstable poles), scattered (M a power of 2, one section per doubling) or scattered_direct (one section)"
+    },
+    {
+     "name": "M",
+     "meaning": "registers wanted in the feedback loop (pipelining levels)"
+    },
+    {
      "name": "L",
-     "meaning": "block size (or pipelining levels)"
+     "meaning": "block size of the L-parallel form (proved, not a graph tool yet)"
     }
    ],
-   "precondition": "none for correctness: any state recursion x(n+1) = F(x(n), u(n)), y(n) = G(x(n), u(n)) (LookAhead.blockRec_correct); a FIXED loop (one block delay, loop matrix A^L) needs a linear state recursion x(n+1) = A·x(n) + B·u(n) of any order N (LookAhead.blockLin_correct); every N-th order scalar recursion is one (companion form, LookAhead.blockScalar_correct)",
+   "precondition": "pipelining form (the tool): one input, one output, all loops through one node, so H = N/D with D(0) = 1; the multiplier polynomial P has P(0) = 1. Clustered look-ahead of order ≥ 2 also needs a stability check for the coefficients in use. Block form: none for correctness: any state recursion x(n+1) = F(x(n), u(n)), y(n) = G(x(n), u(n)) (LookAhead.blockRec_correct); a FIXED loop (one block delay, loop matrix A^L) needs a linear state recursion x(n+1) = A·x(n) + B·u(n) of any order N (LookAhead.blockLin_correct); every N-th order scalar recursion is one (companion form, LookAhead.blockScalar_correct)",
    "preserves": {
     "function": "exactly",
     "latency_samples": 0
    },
    "metrics": {
-    "loop": {
-     "formula": "loop matrix A^L (N × N, precomputed), one block delay; input terms A^{L−1−r}·B, r < L; first order: a^L",
+    "function": {
+     "formula": "D·Y = N·U ⟺ (P·D)·Y = (P·N)·U for every P with P(0) = 1",
      "status": "proved-general",
      "lean": [
+      "LookAheadPipe.lookahead_iff"
+     ],
+     "note": "any order, any commutative ring; exact arithmetic (rounding is not covered)"
+    },
+    "loop": {
+     "formula": "M registers in the loop: P·D has no terms z⁻¹ … z^{−(M−1)}. Block form: loop matrix A^L, one block delay, input terms A^{L−1−r}·B, r < L",
+     "status": "proved-general",
+     "lean": [
+      "LookAheadPipe.clusterP_clears",
+      "LookAheadPipe.scatter2_clears",
+      "LookAheadPipe.scatter2_up",
       "LookAhead.lin_lookahead",
       "LookAhead.blockLin_correct",
       "iir1_lookahead"
      ],
-     "note": "any order N (state-space / companion form)"
+     "note": "any order N"
     },
     "multipliers": {
-     "formula": "straightforward block form: L² multiply-adds (p. 340); incremental block processing fewer",
+     "formula": "order N: clustered 2N + M; scattered in log₂ M sections 2N + 1 + N·log₂ M; scattered in one section N·M + N + 1; block form L² multiply-adds",
+     "status": "book",
+     "note": "p. 328, 333, 334, 340"
+    },
+    "iteration_bound": {
+     "formula": "T∞ / M: (T_M + T_A)/M for the first-order loop",
      "status": "book"
     },
     "latency": {
@@ -1153,16 +1275,18 @@
       "blockIIR1_correct"
      ]
     },
-    "iteration_bound": {
-     "formula": "per sample (T_M + T_A)/L for the first-order loop",
-     "status": "book"
-    },
     "throughput": {
-     "formula": "×L",
+     "formula": "up to ×M (pipelined, after retiming the loop) or ×L (block form)",
      "status": "book"
     }
    },
    "lean": [
+    "LookAheadPipe.lookahead_iff",
+    "LookAheadPipe.clusterP_zero",
+    "LookAheadPipe.clusterP_clears",
+    "LookAheadPipe.scatter2_clears",
+    "LookAheadPipe.scatter2_up",
+    "LookAheadPipe.up_mul",
     "iir1_lookahead",
     "blockIIR1_correct",
     "LookAhead.run_lookahead",
@@ -1175,6 +1299,16 @@
    ],
    "book": [
     {
+     "what": "§10.4.1 clustered look-ahead, eq. 10.30, Example 10.4.1",
+     "printed": 327,
+     "pdf": 340
+    },
+    {
+     "what": "§10.4.3–10.4.4 scattered look-ahead, eq. 10.36, 10.45",
+     "printed": 330,
+     "pdf": 343
+    },
+    {
      "what": "§10.5 Example 10.5.1, eq. 10.51",
      "printed": 340,
      "pdf": 353
@@ -1182,18 +1316,37 @@
    ],
    "techniques": [],
    "examples": [
+    "Example 10.4.1: order 2, clustered M = 2, 3 (unstable)",
+    "Example 10.4.4: order 2, scattered",
     "first-order IIR, L = 4 (Fig. 10.14–10.15)"
    ],
-   "pending": "higher order, scattered look-ahead pipelining, stability, incremental block processing",
+   "pending": "stability is a numerical check, not a Lean theorem; scattered look-ahead for M not a power of 2; the block (L-parallel) form as a graph tool; incremental block processing",
    "iir": {
     "verdict": "valid",
-    "note": "Designed for IIR: the L-parallel structure equals the original for every recursion (any order, linear or not) and every L; for linear recursions the loop is the fixed matrix A^L.",
+    "note": "Designed for IIR: the L-parallel structure equals the original for every recursion (any order, linear or not) and every L; for linear recursions the loop is the fixed matrix A^L. The pipelined form keeps every output for any order.",
     "lean": [
+     "LookAheadPipe.lookahead_iff",
      "LookAhead.blockRec_correct",
      "LookAhead.blockScalar_correct",
      "blockIIR1_correct",
      "iir1_lookahead"
     ]
+   },
+   "tool": {
+    "kind": "graph",
+    "designs": [
+     "iir"
+    ],
+    "start": {
+     "problem": "iir",
+     "N": 2
+    },
+    "explorer": "lookahead",
+    "pages": [
+     "lookahead-pipe",
+     "iir"
+    ],
+    "mcp": "list_moves, apply_moves"
    }
   },
   {
@@ -1258,6 +1411,11 @@
      "SFG.iir_cascade_comm",
      "SFG.iirResponse_eq_conv"
     ]
+   },
+   "tool": {
+    "kind": "none",
+    "reason": "Reordering is proved in Lean, but no program finds the cascaded stages in a graph yet.",
+    "pages": []
    }
   },
   {
@@ -1402,6 +1560,22 @@
      "DFG.retime_loopBound",
      "SFG.fig41_same"
     ]
+   },
+   "tool": {
+    "kind": "graph",
+    "designs": [
+     "fir",
+     "iir"
+    ],
+    "start": {
+     "problem": "iir",
+     "N": 2
+    },
+    "explorer": "retime",
+    "pages": [
+     "retiming"
+    ],
+    "mcp": "list_moves, apply_moves"
    }
   },
   {
@@ -1586,6 +1760,24 @@
     "lean": [
      "Fold.Folding.folded_correct"
     ]
+   },
+   "tool": {
+    "kind": "graph",
+    "designs": [
+     "fir",
+     "iir",
+     "dct"
+    ],
+    "start": {
+     "problem": "fir",
+     "N": 4
+    },
+    "explorer": "fold",
+    "pages": [
+     "folding",
+     "lifetime"
+    ],
+    "mcp": "list_moves, apply_moves"
    }
   },
   {
@@ -1771,6 +1963,22 @@
      "DG.ofGDFG_periodic_iff",
      "DG.delaySched_iff"
     ]
+   },
+   "tool": {
+    "kind": "graph",
+    "designs": [
+     "fir"
+    ],
+    "start": {
+     "problem": "fir",
+     "N": 4
+    },
+    "explorer": "systolic",
+    "pages": [
+     "systolic",
+     "dependence"
+    ],
+    "mcp": "list_moves, apply_moves"
    }
   },
   {
@@ -1877,6 +2085,23 @@
      "fold_sol",
      "unfold_determinate"
     ]
+   },
+   "tool": {
+    "kind": "graph",
+    "designs": [
+     "fir",
+     "iir",
+     "dct"
+    ],
+    "start": {
+     "problem": "iir",
+     "N": 2
+    },
+    "explorer": "unfold",
+    "pages": [
+     "block"
+    ],
+    "mcp": "list_moves, apply_moves"
    }
   },
   {
@@ -1991,6 +2216,21 @@
     "lean": [
      "DG.matArray_correct"
     ]
+   },
+   "tool": {
+    "kind": "calculation",
+    "api": "/api/systolic/matmul",
+    "explorer": "systolic",
+    "pages": [],
+    "mcp": "systolic_matmul",
+    "start": {
+     "problem": "fir",
+     "N": 4
+    },
+    "option": {
+     "open": "mm"
+    },
+    "option_label": "2D arrays for matrix multiplication"
    }
   },
   {
@@ -2073,6 +2313,21 @@
     "verdict": "open",
     "note": "(7.24) gives the schedule of a recursive DG; the clock-level array theorem with loops is not yet in Lean",
     "lean": []
+   },
+   "tool": {
+    "kind": "calculation",
+    "api": "/api/systolic/delays",
+    "explorer": "systolic",
+    "pages": [],
+    "mcp": "systolic_delays",
+    "start": {
+     "problem": "fir",
+     "N": 4
+    },
+    "option": {
+     "open": "dl"
+    },
+    "option_label": "DGs with delays"
    }
   },
   {
@@ -2160,6 +2415,24 @@
     "lean": [
      "SFG.iir1_not_fir"
     ]
+   },
+   "tool": {
+    "kind": "calculation",
+    "api": "/api/fastconv",
+    "explorer": "fastconv",
+    "pages": [],
+    "mcp": "fast_convolution",
+    "start": {
+     "problem": "fir",
+     "N": 4
+    },
+    "option": {
+     "fc": {
+      "method": "cook_toom",
+      "L": 2
+     }
+    },
+    "option_label": "Cook–Toom"
    }
   },
   {
@@ -2233,6 +2506,28 @@
     "lean": [
      "SFG.iir1_not_fir"
     ]
+   },
+   "tool": {
+    "kind": "graph",
+    "designs": [
+     "fir"
+    ],
+    "start": {
+     "problem": "fir",
+     "N": 8
+    },
+    "explorer": "fastconv",
+    "pages": [
+     "fastconv"
+    ],
+    "mcp": "list_moves, apply_moves",
+    "option": {
+     "fc": {
+      "method": "modified_cook_toom",
+      "L": 2
+     }
+    },
+    "option_label": "modified Cook–Toom"
    }
   },
   {
@@ -2313,6 +2608,24 @@
     "lean": [
      "SFG.iir1_not_fir"
     ]
+   },
+   "tool": {
+    "kind": "calculation",
+    "api": "/api/fastconv",
+    "explorer": "fastconv",
+    "pages": [],
+    "mcp": "fast_convolution",
+    "start": {
+     "problem": "fir",
+     "N": 4
+    },
+    "option": {
+     "fc": {
+      "method": "winograd",
+      "L": 2
+     }
+    },
+    "option_label": "Winograd"
    }
   },
   {
@@ -2380,6 +2693,26 @@
     "lean": [
      "SFG.iir1_not_fir"
     ]
+   },
+   "tool": {
+    "kind": "graph",
+    "designs": [
+     "fir"
+    ],
+    "start": {
+     "problem": "fir",
+     "N": 8
+    },
+    "explorer": "fastconv",
+    "pages": [],
+    "mcp": "list_moves, apply_moves",
+    "option": {
+     "fc": {
+      "method": "iterated",
+      "L": 4
+     }
+    },
+    "option_label": "iterated"
    }
   },
   {
@@ -2445,6 +2778,24 @@
     "lean": [
      "SFG.iir1_not_fir"
     ]
+   },
+   "tool": {
+    "kind": "calculation",
+    "api": "/api/fastconv",
+    "explorer": "fastconv",
+    "pages": [],
+    "mcp": "fast_convolution",
+    "start": {
+     "problem": "fir",
+     "N": 4
+    },
+    "option": {
+     "fc": {
+      "method": "cyclic",
+      "L": 4
+     }
+    },
+    "option_label": "cyclic"
    }
   },
   {
@@ -2603,6 +2954,23 @@
     "lean": [
      "Arch.clocked_replace"
     ]
+   },
+   "tool": {
+    "kind": "graph",
+    "designs": [
+     "dct"
+    ],
+    "start": {
+     "problem": "dct",
+     "N": 8
+    },
+    "explorer": "archmap",
+    "pages": [
+     "archmap",
+     "dctarch",
+     "transfer-matrix"
+    ],
+    "mcp": "list_moves, apply_moves"
    }
   },
   {
@@ -2675,6 +3043,20 @@
     "lean": [
      "SFG.iir1_not_fir"
     ]
+   },
+   "tool": {
+    "kind": "calculation",
+    "api": "/api/dct",
+    "explorer": "transpose",
+    "pages": [
+     "dct"
+    ],
+    "mcp": "dct_design",
+    "start": {
+     "problem": "dct",
+     "N": 8
+    },
+    "option_label": "inverse transform"
    }
   }
  ],

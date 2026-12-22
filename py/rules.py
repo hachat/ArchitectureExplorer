@@ -179,6 +179,12 @@ GLOBAL_OPS = [
      "params": {"rule": "three_mult (any SFG: 4-multiplier 2 × 2 blocks → 3 multipliers, Fig. 9.13(a)) | structure (a DCT or inverse DCT graph, recognised by its exact matrix)",
                 "blocks": "three_mult: list of block ids u,v>p,q (default: every block found)",
                 "structure": "structure: direct | evenodd | rotators | fig914 | fast"}, "function_metric": "function"},
+    {"id": "lookahead", "catalogue": "lookahead", "apply": "lookahead",
+     "relation": "same output for every input (exact arithmetic): numerator and denominator multiplied by the same P(z), so the loop holds M registers "
+                 "(LookAheadPipe.lookahead_iff); follow with retiming to use them",
+     "params": {"method": "clustered (any M) | scattered (M = 2, 4, 8, 16; one section per doubling) | scattered_direct (one section)",
+                "M": "registers wanted in the loop, ≥ 2", "values": "optional {a1: 0.5, …}: checks that clustered look-ahead adds no unstable pole"},
+     "function_metric": "function"},
 ]
 
 
@@ -301,6 +307,9 @@ def _checks(op: str, graph: dict, params: dict, t_mult: float = 2.0, t_add: floa
     elif op == "archmap":
         import dct
         c += dct.checks(graph, params)
+    elif op == "lookahead":
+        import lookahead
+        c += lookahead.checks(graph, params)
     elif op == "retime":
         r = {str(k): int(v) for k, v in (params.get("r") or {}).items()}
         ids = {n["id"] for n in nodes}
@@ -318,6 +327,9 @@ def _apply_algorithm(op: str, graph: dict, params: dict) -> dict:
     if op == "archmap":
         import dct
         return dct.apply(graph, params)
+    if op == "lookahead":
+        import lookahead
+        return lookahead.apply(graph, params)
     taps = graphs.fir_taps(graph)
     if op == "fastconv":
         import fastconv
@@ -349,7 +361,7 @@ def apply_global(op: str, graph: dict, params: dict | None = None, analyze: bool
            "checks": checks, "metrics": meta["metrics"]}
     if valid:
         try:
-            g2 = _apply_algorithm(op, graph, params) if op in ("fastconv", "systolic", "archmap") else \
+            g2 = _apply_algorithm(op, graph, params) if op in ("fastconv", "systolic", "archmap", "lookahead") else \
                 graphs.transform(graph, meta["apply"], **({**params, "t_mult": t_mult} if op == "split" else {**params, "t_mult": t_mult, "t_add": t_add} if op == "fold" else params))
         except graphs.GraphError as e:
             return {**out, "valid": False, "safe": False, "error": str(e)}
@@ -382,14 +394,31 @@ def _arrivals(graph: dict, t_mult: float, t_add: float) -> dict:
     return arr
 
 
+def arrival_cuts(graph: dict, t_mult: float = 2.0, t_add: float = 1.0) -> list[tuple[str, dict, str]]:
+    """The arrival-time cutsets S = {v : arrival(v) <= tau}, one per distinct arrival time, as pipeline steps."""
+    kind, nodes, edges = graphs._norm(graph)
+    try:
+        arr = _arrivals(graph, t_mult, t_add)
+    except graphs.GraphError:
+        return []
+    ids, cands, seen = [n["id"] for n in nodes], [], set()
+    outs = {n["id"] for n in nodes if n.get("op") == "output"}
+    for tau in sorted({arr[v] for v in ids if v not in outs and arr.get(v, 0) > 0}):
+        S = {v for v in ids if arr.get(v, 0) <= tau}
+        cut = tuple(sorted({(e["from"], e["to"]) for e in edges if e["from"] in S and e["to"] not in S}))
+        if cut and cut not in seen:
+            seen.add(cut)
+            cands.append(("pipeline", {"edges": [list(c) for c in cut], "k": 1}, f"pipeline cut after t = {tau:g} u.t. ({len(cut)} edges)"))
+    return cands
+
+
 def neighbours(graph: dict, t_mult: float = 2.0, t_add: float = 1.0, max_nodes: int = 600) -> dict:
     """Systematic one-step exploration: every global operator with a systematic set of parameters, applied to `graph`
     with the same validity checks as apply_global (so each valid result carries its Lean theorems), plus its metrics.
     Pipeline cuts are the arrival-time cutsets S = {v : arrival(v) <= tau} (one per distinct arrival time), the
-    systematic family that splits the critical path (Parhi §3.2); retiming for a minimum clock is §4.4 (not yet in the KB)."""
+    systematic family that splits the critical path (Parhi §3.2); retiming for the shortest clock is §4.4.2 (retiming.py)."""
     if graph.get("kind") == "folded":
         raise graphs.GraphError("a folded architecture is final here; explore from the design before folding")
-    kind, nodes, edges = graphs._norm(graph)
     before = graphs.analyze(graph, t_mult, t_add)["values"]
     cands: list[tuple[str, dict, str]] = [("transpose", {}, "transpose")]
     nm = before.get("multipliers") or 0
@@ -409,22 +438,16 @@ def neighbours(graph: dict, t_mult: float = 2.0, t_add: float = 1.0, max_nodes: 
     if who["ok"]:
         for e in dct.entries(who["N"]):
             cands.append(("archmap", {"rule": "structure", "structure": e["structure"]}, f"map to: {e['name']}"))
-    try:
-        arr = _arrivals(graph, t_mult, t_add)
-        sfg_ids = [n["id"] for n in nodes]
-        outs = {n["id"] for n in nodes if n.get("op") == "output"}
-        taus = sorted({arr[v] for v in sfg_ids if v not in outs and arr.get(v, 0) > 0})
-        seen = set()
-        for tau in taus:
-            S = {v for v in sfg_ids if arr.get(v, 0) <= tau}
-            cut = sorted({(e["from"], e["to"]) for e in edges if e["from"] in S and e["to"] not in S})
-            key = tuple(cut)
-            if not cut or key in seen:
-                continue
-            seen.add(key)
-            cands.append(("pipeline", {"edges": [list(c) for c in cut], "k": 1}, f"pipeline cut after t = {tau:g} u.t. ({len(cut)} edges)"))
-    except graphs.GraphError:
-        pass
+    import lookahead        # scattered only: it never adds an unstable pole, whatever the coefficients
+    cands += [("lookahead", p, f"look-ahead: {label}") for p, label in lookahead.options(graph) if p["method"] == "scattered"]
+    import retiming
+    clock = before.get("critical_path") or 0
+    for k in (0, 1, 2):
+        s = retiming.shortest_clock(graph, t_mult, t_add, k)
+        if s and s[1] and s[0] < clock - 1e-9:
+            clock = s[0]
+            cands.append(("retime", {"r": s[1]}, "retime for the shortest clock" + (f", output {k} sample{'s' if k > 1 else ''} later" if k else "")))
+    cands += arrival_cuts(graph, t_mult, t_add)
     out = []
     for op, params, label in cands:
         r = apply_global(op, graph, params, False, t_mult, t_add)

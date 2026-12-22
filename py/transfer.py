@@ -56,7 +56,10 @@ def _mul(a: dict, b: dict, N: int | None) -> dict:
     return out
 
 
-_TOK = re.compile(r"\s*(?:(\d+(?:\.\d+)?)|([a-zA-Z]+\d*)|([-+*/()]))")
+_TOK = re.compile(r"\s*(?:(\d+(?:\.\d+)?)|([a-zA-Z]+\d*)|([-+*/()])|([⁰¹²³⁴⁵⁶⁷⁸⁹]+))")
+
+
+_UNSUP = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹", "0123456789")
 
 
 def gain(g, N: int | None) -> dict:
@@ -75,6 +78,12 @@ def gain(g, N: int | None) -> dict:
         m = _TOK.match(s, i)
         if not m:
             raise TransferError(f"cannot read the gain {g!r}")
+        if m.group(4):          # a power, a1² = a1·a1
+            if not toks or toks[-1][0] == "o":
+                raise TransferError(f"cannot read the gain {g!r}")
+            toks += [("o", "*"), toks[-1]] * (int(m.group(4).translate(_UNSUP)) - 1)
+            i = m.end()
+            continue
         toks.append(("n", Fr(m.group(1))) if m.group(1) else ("s", m.group(2)) if m.group(2) else ("o", m.group(3)))
         i = m.end()
     if any(t == ("o", "/") for t in toks) and any(t[0] == "s" for t in toks):

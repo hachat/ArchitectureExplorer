@@ -16,9 +16,18 @@ removal version, and are only removed in the next MAJOR.
 """
 from __future__ import annotations
 
-API_VERSION = "2.10.0"
+API_VERSION = "2.11.0"
 
 CHANGELOG = [
+    {"version": "2.11.0", "date": "2026-12-22",
+     "changes": ["MCP `list_moves` / POST /api/moves {graph, transformation?, values?}: every systematic way a catalogue transformation fits a design, "
+                 "as checked step lists; MCP `apply_moves` / POST /api/moves/apply {graph, steps}: apply such a list step by step. The Explorer's "
+                 "ready-made options and an automatic search use the same calls. Additive.",
+                 "Global op `lookahead` {method: clustered | scattered | scattered_direct, M, values?}: M registers in the feedback loop of an IIR filter "
+                 "(Parhi §10.4; lean/DspKb/LookAheadPipe.lean), with a numerical stability check. Additive.",
+                 "Retiming for the shortest clock (§4.4.2) is proposed by list_moves and explore_rewrites; look-ahead is proposed too. Additive.",
+                 "transformations.json: every entry has a `tool` record saying how it is executed (kind graph, calculation or none). Additive.",
+                 "Gains may contain powers (a1² = a1·a1). Additive."]},
     {"version": "2.10.0", "date": "2026-12-22",
      "changes": ["MCP `dct_design` / POST /api/dct {N, structure?, inverse?, x?}: the DCT and inverse DCT (Parhi §9.3; lean/DspKb/DCT.lean, DCTArch.lean) "
                  "with every architecture proved to compute it, as signal-flow graphs with symbolic cosines c<i> = cos(iπ/2N). Additive.",
@@ -164,6 +173,12 @@ TRANSFORMATION_SCHEMA = {
                 "description": "validity on recursive (IIR) graphs, backed by Lean (IIR.lean, Retiming.lean)",
                 "properties": {"verdict": {"enum": ["valid", "valid-restricted", "invalid", "not-applicable", "open"]},
                                "note": {"type": "string"}, "lean": _LEAN_NAMES}},
+        "tool": {"type": "object", "required": ["kind"], "description": "how the transformation is executed: graph (list_moves / apply_moves), calculation (its own API) or none (reason)",
+                 "properties": {"kind": {"enum": ["graph", "calculation", "none"]}, "explorer": {"type": ["string", "null"], "description": "ribbon tool of the Explorer"},
+                                "option": {"type": "object", "description": "what to preselect in that tool"}, "option_label": {"type": "string"},
+                                "start": {"type": "object", "description": "a design it fits"}, "designs": {"type": "array", "items": {"enum": ["fir", "iir", "dct"]}},
+                                "pages": {"type": "array", "items": {"type": "string"}, "description": "knowledge base pages"},
+                                "mcp": {"type": "string"}, "api": {"type": "string"}, "reason": {"type": "string"}}},
     },
 }
 
@@ -433,6 +448,15 @@ TOOL_OUTPUTS: dict[str, dict] = {
             "op": {"type": "string"}, "params": _OBJ, "label": {"type": "string"}, "valid": {"type": "boolean"}, "safe": {"type": "boolean"},
             "checks": {"type": "array"}, "lean": {"type": "array", "items": {"type": "string"}}, "relation": {"type": ["string", "null"]},
             "error": {"type": ["string", "null"]}, "after": _OBJ, "graph": _OBJ}}}}},
+    "list_moves": {"oneOf": [{"type": "object", "required": ["before", "moves"], "properties": {
+        "transformation": {"type": ["string", "null"]}, "before": _OBJ,
+        "moves": {"type": "array", "items": {"type": "object", "required": ["transformation", "label", "steps", "valid", "safe", "lean", "why_not", "after"], "properties": {
+            "transformation": {"type": "string"}, "label": {"type": "string"}, "valid": {"type": "boolean"}, "safe": {"type": "boolean"},
+            "steps": {"type": "array", "items": {"type": "object", "required": ["op", "params"]}}, "lean": {"type": "array", "items": {"type": "string"}},
+            "relation": {"type": ["string", "null"]}, "why_not": {"type": ["string", "null"]}, "after": {"type": ["object", "null"]}}}}}}, _ERR]},
+    "apply_moves": {"oneOf": [{"type": "object", "required": ["valid", "steps"], "properties": {
+        "valid": {"type": "boolean"}, "steps": {"type": "array", "items": {"type": "object", "required": ["op", "params", "valid", "safe", "checks"]}},
+        "error": {"type": ["string", "null"]}, "graph": _OBJ, "before": _OBJ, "after": _OBJ}}, _ERR]},
     "apply_global_rewrite": {"oneOf": [{"type": "object", "required": ["op", "valid", "safe", "checks"], "properties": {
         "op": {"type": "string"}, "valid": {"type": "boolean"}, "safe": {"type": "boolean"}, "status": {"type": "string"},
         "function_status": {"type": "string"}, "lean": {"type": "array"}, "relation": {"type": "string"},
@@ -622,6 +646,17 @@ ROUTES: dict[str, dict] = {
                                        "requestBody": {"required": True, "content": {_J: {"schema": {"type": "object", "required": ["graph"], "properties": {
                                            "graph": _ref("graph"), "t_mult": {"type": "number"}, "t_add": {"type": "number"}}}}}},
                                        "responses": {**_ok(TOOL_OUTPUTS["explore_rewrites"]), "400": {"description": "bad request", "content": {_J: {"schema": _ERR}}}}}},
+    "/api/moves": {"post": {"summary": "Every systematic way a transformation fits a design (MCP list_moves)",
+                            "requestBody": {"required": True, "content": {_J: {"schema": {"type": "object", "required": ["graph"], "properties": {
+                                "graph": _ref("graph"), "transformation": {"type": "string", "description": "catalogue id; empty = all"},
+                                "values": {"type": "object", "description": "coefficient values {a1: 0.5, …} for the stability check of look-ahead"},
+                                "t_mult": {"type": "number"}, "t_add": {"type": "number"}}}}}},
+                            "responses": {**_ok(TOOL_OUTPUTS["list_moves"]), "400": {"description": "bad request", "content": {_J: {"schema": _ERR}}}}}},
+    "/api/moves/apply": {"post": {"summary": "Apply a list of checked steps (MCP apply_moves)",
+                                  "requestBody": {"required": True, "content": {_J: {"schema": {"type": "object", "required": ["graph", "steps"], "properties": {
+                                      "graph": _ref("graph"), "steps": {"type": "array", "items": {"type": "object", "required": ["op"], "properties": {"op": {"type": "string"}, "params": _OBJ}}},
+                                      "t_mult": {"type": "number"}, "t_add": {"type": "number"}}}}}},
+                                  "responses": {**_ok(TOOL_OUTPUTS["apply_moves"]), "400": {"description": "bad request", "content": {_J: {"schema": _ERR}}}}}},
     "/api/runs/demo": {"post": {"summary": "Run the toy demo DSE search for an N-tap FIR and return the run (format dspkb-run, Lean tab X15)",
                                 "requestBody": {"required": True, "content": {_J: {"schema": {"type": "object", "properties": {
                                     "taps": {"type": ["integer", "array"], "description": "N (1..64, symbolic taps h0..h(N-1)) or a list of tap values"},

@@ -1,5 +1,5 @@
 {
- "api_version": "2.10.0",
+ "api_version": "2.11.0",
  "endpoint": "/mcp (streamable HTTP, stateless, JSON responses)",
  "auth": "Authorization: Bearer <ACCESS_TOKEN>",
  "tools": [
@@ -1407,7 +1407,7 @@
   },
   {
    "name": "apply_global_rewrite",
-   "description": "Apply a global graph operator (an OpenEvolve-style mutation) to an SFG/DFG after executable validity checks: op = pipeline (params {edges: [[from,to],...], k}), unfold ({J}), transpose, retime ({r: {node: int}}), split ({edges, m1}), fold ({N, sets?, pipelined?}: folding with retiming for folding, Fold.Folding.folded_correct), parallel ({ffa: 'plain2'…}), fastfir ({ffa: '2'|'3'}). Returns valid, safe (behaviour preservation proved in Lean AND preconditions checked), each check with detail, the relation to the input (e.g. 'same output delayed by k samples'), the Lean theorem names, the catalogue metric formulas, and when valid the new graph with metrics before/after. Graph JSON: {\"kind\": \"sfg\"|\"dfg\", \"nodes\": [{\"id\", \"op\": input|output|add|mult|node, \"time\"}], \"edges\": [{\"from\", \"to\", \"delay\": int, \"gain\"}]}. SFG: branches carry gain and delays, a node sums its inputs, gain != 1 is a multiplier. DFG: nodes are operations with execution time 'time' (u.t.), edges carry delays.",
+   "description": "Apply a global graph operator (an OpenEvolve-style mutation) to an SFG/DFG after executable validity checks: op = pipeline (params {edges: [[from,to],...], k}), unfold ({J}), transpose, retime ({r: {node: int}}), split ({edges, m1}), lookahead ({method: clustered|scattered|scattered_direct, M, values?}: M registers in the loop of an IIR filter), fold ({N, sets?, pipelined?}: folding with retiming for folding, Fold.Folding.folded_correct), parallel ({ffa: 'plain2'…}), fastfir ({ffa: '2'|'3'}). Returns valid, safe (behaviour preservation proved in Lean AND preconditions checked), each check with detail, the relation to the input (e.g. 'same output delayed by k samples'), the Lean theorem names, the catalogue metric formulas, and when valid the new graph with metrics before/after. Graph JSON: {\"kind\": \"sfg\"|\"dfg\", \"nodes\": [{\"id\", \"op\": input|output|add|mult|node, \"time\"}], \"edges\": [{\"from\", \"to\", \"delay\": int, \"gain\"}]}. SFG: branches carry gain and delays, a node sums its inputs, gain != 1 is a multiplier. DFG: nodes are operations with execution time 'time' (u.t.), edges carry delays.",
    "inputSchema": {
     "properties": {
      "op": {
@@ -1619,6 +1619,241 @@
       }
      }
     }
+   }
+  },
+  {
+   "name": "list_moves",
+   "description": "Every systematic way one catalogue transformation (id from list_transformations, e.g. pipeline, finegrain, retime, unfold, parallel, fastfir, lookahead, fold, systolic, archmap; empty = all of them) fits a design. Each move is a named list of steps {op, params} that was applied and checked against the Lean preconditions, with metrics after and why_not when it does not fit. Feed a move's steps to apply_moves. These are the moves of an automatic design space search. values {a1: 0.5, …} lets look-ahead check stability. Graph JSON: {\"kind\": \"sfg\"|\"dfg\", \"nodes\": [{\"id\", \"op\": input|output|add|mult|node, \"time\"}], \"edges\": [{\"from\", \"to\", \"delay\": int, \"gain\"}]}. SFG: branches carry gain and delays, a node sums its inputs, gain != 1 is a multiplier. DFG: nodes are operations with execution time 'time' (u.t.), edges carry delays.",
+   "inputSchema": {
+    "properties": {
+     "graph": {
+      "additionalProperties": true,
+      "title": "Graph",
+      "type": "object"
+     },
+     "transformation": {
+      "default": "",
+      "title": "Transformation",
+      "type": "string"
+     },
+     "t_mult": {
+      "default": 2.0,
+      "title": "T Mult",
+      "type": "number"
+     },
+     "t_add": {
+      "default": 1.0,
+      "title": "T Add",
+      "type": "number"
+     },
+     "values": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Values"
+     }
+    },
+    "required": [
+     "graph"
+    ],
+    "title": "list_movesArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "oneOf": [
+     {
+      "type": "object",
+      "required": [
+       "before",
+       "moves"
+      ],
+      "properties": {
+       "transformation": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "before": {
+        "type": "object"
+       },
+       "moves": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": [
+          "transformation",
+          "label",
+          "steps",
+          "valid",
+          "safe",
+          "lean",
+          "why_not",
+          "after"
+         ],
+         "properties": {
+          "transformation": {
+           "type": "string"
+          },
+          "label": {
+           "type": "string"
+          },
+          "valid": {
+           "type": "boolean"
+          },
+          "safe": {
+           "type": "boolean"
+          },
+          "steps": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "required": [
+             "op",
+             "params"
+            ]
+           }
+          },
+          "lean": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "relation": {
+           "type": [
+            "string",
+            "null"
+           ]
+          },
+          "why_not": {
+           "type": [
+            "string",
+            "null"
+           ]
+          },
+          "after": {
+           "type": [
+            "object",
+            "null"
+           ]
+          }
+         }
+        }
+       }
+      }
+     },
+     {
+      "type": "object",
+      "required": [
+       "error"
+      ],
+      "properties": {
+       "error": {
+        "type": "string"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "apply_moves",
+   "description": "Apply a sequence of transformation steps [{op, params}, …] (a move from list_moves, or your own; ops as in apply_global_rewrite) one after the other. Every step is checked; the sequence stops at the first one that does not fit. Returns the checks of every step, the new graph and the metrics before and after. Graph JSON: {\"kind\": \"sfg\"|\"dfg\", \"nodes\": [{\"id\", \"op\": input|output|add|mult|node, \"time\"}], \"edges\": [{\"from\", \"to\", \"delay\": int, \"gain\"}]}. SFG: branches carry gain and delays, a node sums its inputs, gain != 1 is a multiplier. DFG: nodes are operations with execution time 'time' (u.t.), edges carry delays.",
+   "inputSchema": {
+    "properties": {
+     "graph": {
+      "additionalProperties": true,
+      "title": "Graph",
+      "type": "object"
+     },
+     "steps": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Steps",
+      "type": "array"
+     },
+     "t_mult": {
+      "default": 2.0,
+      "title": "T Mult",
+      "type": "number"
+     },
+     "t_add": {
+      "default": 1.0,
+      "title": "T Add",
+      "type": "number"
+     }
+    },
+    "required": [
+     "graph",
+     "steps"
+    ],
+    "title": "apply_movesArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "oneOf": [
+     {
+      "type": "object",
+      "required": [
+       "valid",
+       "steps"
+      ],
+      "properties": {
+       "valid": {
+        "type": "boolean"
+       },
+       "steps": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": [
+          "op",
+          "params",
+          "valid",
+          "safe",
+          "checks"
+         ]
+        }
+       },
+       "error": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "graph": {
+        "type": "object"
+       },
+       "before": {
+        "type": "object"
+       },
+       "after": {
+        "type": "object"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "required": [
+       "error"
+      ],
+      "properties": {
+       "error": {
+        "type": "string"
+       }
+      }
+     }
+    ]
    }
   },
   {

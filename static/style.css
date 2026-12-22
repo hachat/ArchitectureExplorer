@@ -344,6 +344,7 @@ nav .menu.shut .menu-items { display: none; }
 .rt-m { color: var(--muted); flex-basis: 100%; padding-left: 18px; }
 .rt-del { color: #b55; text-decoration: none; font-size: 12px; }
 .xl-why { background: #f3f8ee; border: 1px solid #cfe3bf; border-radius: 6px; padding: 5px 8px; margin: 0 0 8px; font-size: 13px; }
+.xf-run { margin: 4px 0; } .xf-tools { margin: 6px 0 12px; } #xf-index .xl-why, #xf-index .xf-run { margin: 0; }
 .xl-why b { color: #3f6f22; margin-right: 4px; }
 /* Technology & spec pane */
 .tgrp { margin: 4px 0 8px; } .tgrp > b { font-size: 12px; }

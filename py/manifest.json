@@ -32,6 +32,18 @@
   "url": "py/transfer.py"
  },
  {
+  "path": "lookahead.py",
+  "url": "py/lookahead.py"
+ },
+ {
+  "path": "retiming.py",
+  "url": "py/retiming.py"
+ },
+ {
+  "path": "xform.py",
+  "url": "py/xform.py"
+ },
+ {
   "path": "ppa.py",
   "url": "py/ppa.py"
  },

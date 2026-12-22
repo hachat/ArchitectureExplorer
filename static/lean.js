@@ -593,6 +593,20 @@
       computes the same as G₂ after G₁. Reversing a cascade x → G₁ → G₂ → y gives x → G₂ᵀ → G₁ᵀ → y (stages in reverse order, each transposed), and
       <code>transpose_cascade</code> proves it computes the same as the original. These need linearity: with the nonlinear counterexample of F7, square
       then ×2 and ×2 then square do not commute.</p>`,
+    lookahead: `<div class="mathbox">H(z) = N(z) / D(z) = P(z)·N(z) / (P(z)·D(z)), &nbsp; P(0) = 1</div>
+      <p><b>The problem.</b> In a recursive filter the output feeds back into its own computation. Registers cannot be added to a loop (that would change the
+      filter), so the time around the loop divided by its registers, the iteration bound T<sub>∞</sub>, limits the sample rate whatever else is pipelined.</p>
+      <p><b>The idea</b> (§10.4, <a href="#page/340">p. 327</a>–<a href="#page/348">335</a>). Compute y(n) from outputs that are M samples old instead of one sample old. Multiplying numerator and denominator by the same
+      P(z) does this when P·D has no terms z<sup>−1</sup> … z<sup>−(M−1)</sup>. The loop then holds M registers; T<sub>∞</sub> drops by M, and retiming can cut the loop into M pieces.
+      <code>LookAheadPipe.lookahead_iff</code>: D·Y = N·U holds exactly when (P·D)·Y = (P·N)·U, so every output is the same, for any order and any commutative ring.</p>
+      <table class="mtab"><tr><th></th><th>P(z)</th><th>multipliers, order N</th><th>stable?</th><th>Lean</th></tr>
+      <tr><td>clustered (10.30)</td><td>the first M terms of 1/D: r<sub>i</sub> = Σ a<sub>k</sub> r<sub>i−k</sub></td><td>2N + M</td><td>not always: order ≥ 2 can get poles outside the unit circle (Example 10.4.2)</td><td><code>LookAheadPipe.clusterP_clears</code></td></tr>
+      <tr><td>scattered, one section per doubling (10.45)</td><td>D(−z)·D₂(−z²)·…, M = 2, 4, 8, …</td><td>2N + 1 + N·log₂ M</td><td>yes: the added poles have the radius of the old ones</td><td><code>LookAheadPipe.scatter2_clears</code>, <code>LookAheadPipe.scatter2_up</code></td></tr>
+      <tr><td>scattered, one section (10.36)</td><td>the same P, multiplied out</td><td>N·M + N + 1</td><td>yes</td><td>as above</td></tr></table>
+      <p><b>Example.</b> Order 2, T<sub>M</sub> = 2, T<sub>A</sub> = 1: the direct form II has a critical path of 7 u.t. and retiming alone reaches 4. Scattered look-ahead with M = 2, then retiming with one
+      sample of latency, reaches 3 u.t. with 7 multipliers instead of 5.</p>
+      <p><b>What is proved and what is not.</b> The identity and the cleared terms are Lean theorems. Exact arithmetic is assumed: with rounding, inexact pole–zero cancellation adds small errors (p. 324). Stability of the
+      clustered form is a numerical check for the coefficients in use. The block (L-parallel) form of §10.5 is proved in <code>LookAhead.lean</code> and is not a tool yet.</p>`,
     retiming: `<div class="mathbox">w<sub>r</sub>(e) = w(e) + r(V) − r(U) &nbsp; for every edge e = U → V &nbsp; (eq. 4.1)</div>
       <p><b>Book.</b> "Retiming is a transformation technique used to change the locations of delay elements in a circuit without affecting the
       input/output characteristics of the circuit" (§4.1, p. 91 [107]). A retiming gives each node V a value r(V); it is <i>feasible</i> if
@@ -924,6 +938,7 @@
     if (n.type === "archmap" && !facts.length) facts.push("archmap", "transfer_matrix", "strength_reduction", "rotator", "orth_transform");
     if (n.type === "tmatrix" && !facts.length) facts.push("transfer_matrix", "archmap", "orth_transform", "transpose");
     if (n.type === "dct" && !facts.length) facts.push("dct", "idct", "orth_transform");
+    if (n.type === "lookahead" && !facts.length) facts.push("lookahead", "retime", "iir");
     if (n.type === "dctarch" && !facts.length) facts.push("fast_dct", "dct", "archmap", "rotator", "strength_reduction");
     if (n.type === "fastconv" && !facts.length) facts.push("fast_conv", "cook_toom", "mod_cook_toom", "crt_poly", "winograd", "mod_winograd", "iterated_conv", "cyclic_conv", "conv_inspection", "fastfir");
     const hasSfg = n.type === "form" || n.type === "fir";
@@ -941,6 +956,7 @@
          ${(n.techniques || []).length ? `<h4>Related techniques</h4>${n.techniques.map((t) => `<div class="src"><a href="#${t}">${t}</a></div>`).join("")}` : ""}</div>
        <div class="subpane" data-p="lean">${sourcePane(n.file)}</div>`;
     wireSubtabs(D);
+    addToolLines(D, (t) => t.tool && (t.tool.pages || []).includes(n.id));
     const src = wireSource(D, n.file);
     if (hasFig) { await renderFig318($("#fig318")); await renderFfaConfig($("#ffacfg")); }
     if (hasRules) await renderRuleSet($("#ruleset"));
@@ -984,7 +1000,9 @@
    *  "c4", "(c7 − c1)", "1/(2c3)"). */
   function gainValue(g, h) {
     if (typeof g === "number") return g;
-    const t = String(g).replace(/−/g, "-").replace(/·/g, "*").replace(/h(\d+)/g, (_, i) => `(${+h[+i] || 0})`)
+    const t = String(g).replace(/−/g, "-").replace(/·/g, "*")
+      .replace(/([hab]\d+)([⁰¹²³⁴⁵⁶⁷⁸⁹]+)/g, (_, v, k) => `(${Array(+[...k].map((c) => "⁰¹²³⁴⁵⁶⁷⁸⁹".indexOf(c)).join("")).fill(v).join("*")})`)
+      .replace(/(\d)(?=[ab]\d)/g, "$1*").replace(/h(\d+)/g, (_, i) => `(${+h[+i] || 0})`)
       .replace(/\b([ab])(\d+)\b/g, (_, c, i) => `(${+((h[c] || [])[+i]) || 0})`)
       .replace(/c(\d+)/g, (_, i) => `(${h.N ? Math.cos((+i * Math.PI) / (2 * h.N)) : NaN})`).replace(/([\d)])\s*\(/g, "$1*(");
     if (!/^[-+*/(). 0-9e]*$/.test(t)) return NaN;
@@ -1094,7 +1112,7 @@
 
   function initTransformLab(host, init, wire) {
     // design problem (ribbon's ▾ menu, right): "fir" (default) or "iir"; each problem keeps its own recipe tree while you switch
-    const st = { problem: "fir", iir: { b: [1, 2, 1], a: [0, 0.5, -0.25] }, dct: { N: 8, inverse: false }, dctInfo: null, am: { rule: "structure", structure: "evenodd", blocks: null }, amPrev: null, ft: false, saved: {}, h: init.h, form: init.form, custom: null, steps: [], tool: "design", cut: new Set(), split: new Set(), m1: 0.5, gpos: "before", FN: 2, fpip: true, fsets: null, cmp: null, k: 1, r: {}, J: 2, L: 2, F: "2", fc: { method: "modified_cook_toom", L: 2, points: "", moduli: "", instance: "ex861" }, fcPrev: null, sy: { design: "W2", d: "1,0", p: "0,1", s: "1,2" }, syPrev: null,
+    const st = { problem: "fir", iir: { b: [1, 2, 1], a: [0, 0.5, -0.25] }, dct: { N: 8, inverse: false }, dctInfo: null, am: { rule: "structure", structure: "evenodd", blocks: null }, amPrev: null, ft: false, saved: {}, h: init.h, form: init.form, custom: null, steps: [], tool: "design", cut: new Set(), split: new Set(), m1: 0.5, gpos: "before", FN: 2, fpip: true, fsets: null, cmp: null, k: 1, r: {}, J: 2, L: 2, F: "2", fc: { method: "modified_cook_toom", L: 2, points: "", moduli: "", instance: "ex861" }, fcPrev: null, la: { method: "scattered", M: 2 }, mv: null, opt: null, olive: null, optOpen: true, sy: { design: "W2", d: "1,0", p: "0,1", s: "1,2" }, syPrev: null,
       mm: { solution: "sol1", R: 3, C: 3, K: 3, res: null }, dl: { s1: 1, s2: 1, N1: 4, res: null },
       results: null, nb: null, view: -1, live: null, inp: "impulse", clk: 0, vals: true, playing: null, gaText: null, gaRes: null,
       gv: { mode: "sfg", lay: "grid", cp: true }, lt: { circ: false, per: true }, rtab: "transform", mcache: new Map() };
@@ -1156,6 +1174,8 @@
         what: "Pipeline inside the multipliers: split each selected multiplier into two stages (m1 + m2 = T_M, a node split f = f₂ ∘ f₁, same response), then put a pipelining cut between the stages, so the clock can drop below T_M." },
       retime: { ic: "⟳", why: "Moves the registers you already have to balance the paths: a faster clock or fewer registers, usually with no new hardware.", name: "Retime", group: "Timing", op: "retime", book: "§4.2", lean: "SFG.retime_iirResponse",
         what: "Move delays across nodes: w_r(e) = w(e) + r(v) − r(u). Legal when no edge gets a negative delay; the input keeps r = 0, the output is delayed by r(output)." },
+      lookahead: { ic: "↻", why: "Recursive (IIR) filters that must run faster than their feedback loop allows. No register can be added to a loop, so its delay limits the clock; look-ahead computes the loop M samples ahead, which puts M registers in it. Retiming then spreads them and the clock gets shorter. Costs a few extra multipliers.", name: "Look-ahead", group: "Timing", op: "lookahead", book: "§10.4, eq. 10.30–10.45", lean: "LookAheadPipe.lookahead_iff",
+        what: "Multiply numerator and denominator of H(z) = N(z)/D(z) by the same polynomial P(z), chosen so that the first M − 1 delays vanish from the loop. The output stays exactly the same." },
       unfold: { ic: "⧉", why: "Handles J samples per clock: J times the data rate, or the same rate at a lower clock and supply voltage (lower power). Costs about J times the hardware.", name: "Unfold", group: "Parallelism", op: "unfold", book: "Ch. 5", lean: "J-unfolding",
         what: "J copies of every node; an edge with w delays from U to V becomes edges from U_i to V_(i+w) mod J with ⌊(i+w)/J⌋ delays. Processes J samples per clock." },
       parallel: { ic: "∥", why: "Higher data rate (samples per second) by processing L samples at once, or the same rate at a lower clock and voltage for low power. Costs L times the multipliers.", name: "Parallel", group: "Parallelism", op: "parallel", book: "§3.3, Fig. 3.18(b)", lean: "FastFIR (plainFFA)",
@@ -1179,17 +1199,21 @@
       : s.op === "fastconv" ? `fast FIR from ${s.params.instance ? "book " + s.params.instance : FCM[s.params.method] + " L = " + s.params.L}`
       : s.op === "systolic" ? `systolic array ${s.params.design || `d = (${s.params.d}), p = (${s.params.p}), s = (${s.params.s})`}`
       : s.op === "archmap" ? (s.params.rule === "three_mult" ? `3-multiplier rule on ${s.params.blocks ? s.params.blocks.length : "every"} block${s.params.blocks && s.params.blocks.length === 1 ? "" : "s"}` : `map to ${DCTS[s.params.structure] || s.params.structure}`)
+      : s.op === "lookahead" ? `look-ahead: ${LAM[s.params.method]}, M = ${s.params.M}`
       : s.op === "unfold" ? `unfold J = ${s.params.J}` : s.op === "parallel" ? `${s.params.ffa.slice(5)}-parallel (plain block)` : s.op === "fastfir" ? `${s.params.transposed ? "transposed " : ""}fast FIR ${String(s.params.ffa)[0]}-parallel (FFA${s.params.ffa === "2d" ? ", H₀ − H₁" : ""})` : s.op);
-    const paramsOf = (t) => t === "fold" ? { N: st.FN, pipelined: st.fpip, ...(st.fsets ? { sets: st.fsets } : {}) } : t === "pipeline" ? { edges: [...st.cut].map((s) => s.split(">")), k: st.k, ...(st.gpos === "after" ? { gain: "after" } : {}) } : t === "finegrain" ? { edges: [...st.split].map((s) => s.split(">")), m1: st.m1 * st.tech.tm } : t === "retime" ? { r: { ...st.r } }
+    const LAM = { scattered: "scattered", scattered_direct: "scattered, one section", clustered: "clustered" };
+    const iirValues = () => (st.problem === "iir" && !st.custom ? { values: Object.fromEntries([...st.iir.a.slice(1).map((v, i) => ["a" + (i + 1), v]), ...st.iir.b.map((v, i) => ["b" + i, v])]) } : {});
+    const paramsOf = (t) => t === "lookahead" ? { method: st.la.method, M: st.la.M, ...iirValues() } : t === "fold" ? { N: st.FN, pipelined: st.fpip, ...(st.fsets ? { sets: st.fsets } : {}) } : t === "pipeline" ? { edges: [...st.cut].map((s) => s.split(">")), k: st.k, ...(st.gpos === "after" ? { gain: "after" } : {}) } : t === "finegrain" ? { edges: [...st.split].map((s) => s.split(">")), m1: st.m1 * st.tech.tm } : t === "retime" ? { r: { ...st.r } }
       : t === "fastconv" ? fcParams() : t === "systolic" ? syParams()
       : t === "unfold" ? { J: st.J } : t === "parallel" ? { ffa: "plain" + st.L } : t === "fastfir" ? { ffa: st.F, ...(st.ft ? { transposed: true } : {}) }
       : t === "archmap" ? (st.am.rule === "three_mult" ? { rule: "three_mult", blocks: [...(st.am.blocks || [])] } : { rule: "structure", structure: st.am.structure }) : {};
     const DCTS = { direct: "direct form", evenodd: "even–odd decomposition", rotators: "4-multiplier rotators", fig914: "3-multiplier rotators (Fig. 9.14)", fast: "fast DCT (decimation in frequency)" };
-    const FCM = { modified_cook_toom: "modified Cook–Toom", cook_toom: "Cook–Toom", winograd: "Winograd", modified_winograd: "modified Winograd", iterated: "iterated", book: "book example" };
+    const FCM = { modified_cook_toom: "modified Cook–Toom", cook_toom: "Cook–Toom", winograd: "Winograd", modified_winograd: "modified Winograd", iterated: "iterated", cyclic: "cyclic", book: "book example" };
     const FCBOOK = { ex823: ["Example 8.2.3: 2 × 2 modified Cook–Toom", 2], ex861: ["Example 8.6.1: 3 × 3 by inspection", 3], ex841: ["Example 8.4.1: 4 × 4 iterated", 4] };
     const nums = (t) => String(t || "").split(",").map((v) => v.trim()).filter(Boolean);
     function fcParams() { const f = st.fc;
       if (f.method === "book") return { instance: f.instance, L: FCBOOK[f.instance][1] };
+      if (f.method === "cyclic") return { method: "cyclic", n: +f.L };
       return { method: f.method, L: +f.L, ...(f.method === "iterated" ? { block: 2 } : {}),
         ...(/cook_toom/.test(f.method) && nums(f.points).length ? { points: nums(f.points) } : {}),
         ...(/winograd/.test(f.method) && nums(f.moduli).length ? { moduli: nums(f.moduli) } : {}) }; }
@@ -1232,6 +1256,7 @@
       const base = !st.custom && st.form === "transposed" ? [{ op: "transpose", params: {}, label: "transposed form (start)" }] : [];
       const res = [{ graph: g, values: (await post("/api/graph/analyze", { graph: g, params: TP() })).values, label: st.custom ? `${st.custom.name || "your graph"} (start)` : st.problem === "iir" ? "direct form II (start)" : st.problem === "dct" ? `${st.dct.N}-point ${st.dct.inverse ? "inverse DCT" : "DCT"}, direct form (start)` : "direct form (start)" }];
       for (const s of [...base, ...st.steps]) {
+        if (s.op === "lookahead" && s.params.values) s.params = { ...s.params, ...iirValues() };   // the stability check follows the coefficients
         const r = await post("/api/rules/global", { op: s.op, graph: g, params: s.op === "split" && s.share ? (s.params = { ...s.params, m1: s.share * st.tech.tm }) : s.params, t_mult: +st.tech.tm, t_add: +st.tech.ta });
         res.push({ step: s, r, graph: r.graph, values: r.graph ? (await post("/api/graph/analyze", { graph: r.graph, params: TP() })).values : r.after, ok: !!(r.valid && r.graph) });
         if (!(r.valid && r.graph)) break;
@@ -1243,7 +1268,7 @@
       st.tree.values = res[off - 1].values; st.tree.label = res[off - 1].step ? res[off - 1].step.label : res[0].label;
       path.forEach((n, j) => { const x = res[off + j]; if (x) { n.values = x.values; n.r = x.r; n.ok = x.ok; } else { n.ok = false; } });
     }
-    const reset = () => { st.results = null; st.nb = null; st.live = null; st.cut.clear(); st.r = {}; st.am.blocks = null; st.clk = 0; st.gaText = null; st.gaRes = null; };
+    const reset = () => { st.results = null; st.nb = null; st.live = null; st.mv = null; st.opt = null; st.olive = null; st.cut.clear(); st.r = {}; st.am.blocks = null; st.clk = 0; st.gaText = null; st.gaRes = null; };
     const addStep = (s) => {
       const key = JSON.stringify([s.op, s.params]);
       let c = st.node.kids.find((k) => JSON.stringify([k.step.op, k.step.params]) === key);   // the same step again: reuse that branch
@@ -1251,7 +1276,24 @@
       st.fold.delete(st.node.id);
       return goTo(c);
     };
+    /** A ready-made option: several steps at once (each one is its own node of the recipe). */
+    const addSteps = (list) => {
+      let n = st.node;
+      for (const s of list) {
+        const key = JSON.stringify([s.op, s.params]);
+        let c = n.kids.find((k) => JSON.stringify([k.step.op, k.step.params]) === key);
+        if (!c) { c = mkNode(s, n); n.kids.push(c); }
+        st.fold.delete(n.id); n = c;
+      }
+      if (list.some((s) => s.op === "fold")) st.gv.mode = "block";
+      return goTo(n);
+    };
     const WHY = {
+      recursive_siso: "Look-ahead needs a recursive filter with one input and one output whose loops all pass through one node (choose IIR filter with ▾ at Design; apply it before unfolding).",
+      levels: "Choose another number of loop registers M: scattered look-ahead doubles at every step, so M must be 2, 4, 8 or 16; clustered takes any M ≥ 2.", method: "Unknown look-ahead method.",
+      order: "The filter order is too high for this tool.", loop_cleared: "The loop still has a path with fewer than M registers.",
+      coefficients: "The new coefficients become very long expressions; choose a smaller M.",
+      stable: "Clustered look-ahead would make this filter unstable: the added poles lie outside the unit circle. Use the scattered form, which never does that.",
       multipliers: "Fine-grain splits multipliers only: pick multiplier branches (with a coefficient) that are not split yet.",
       stage_times: "The two stages must share the multiplier time: m1 + m2 = T_M with both > 0.",
       no_conflict: "Two operations are on the same unit in the same time slot: a unit can do only one operation per clock. Move one to another slot or unit.",
@@ -1294,13 +1336,40 @@
     const check = async () => { const T = TOOLS[st.tool]; const r = await post("/api/rules/global", { op: T.op, graph: st.cur, params: paramsOf(st.tool), t_mult: +st.tech.tm, t_add: +st.tech.ta }); st.live = { ...r, graph: undefined, preview: r.graph }; };
     function verdict() {
       const L = st.live; if (!L) return "";
-      const m = L.valid && L.before && L.after ? KEYS.filter(([k]) => L.before[k] !== L.after[k]).map(([k, l]) => `${l} ${fmt(L.before[k])} → <b>${fmt(L.after[k])}</b>`).join("<br>") : "";
+      const m = L.valid && L.before && L.after ? [...KEYS, ["iteration_bound", "T∞"]].filter(([k]) => L.before[k] !== L.after[k] && L.after[k] !== undefined).map(([k, l]) => `${l} ${fmt(L.before[k])} → <b>${fmt(L.after[k])}</b>`).join("<br>") : "";
       return `<div style="background:${L.valid ? "#eef8ee" : "#fdeeee"};border-radius:6px;padding:6px 8px;margin-top:8px">
         <b>${L.valid ? "✓ Valid" : "✗ Not valid"}</b>${L.valid ? ` — ${esc(L.relation || "")}` : ""}
         ${(L.checks || []).map((c) => `<div class="small">${c.ok ? "✓" : "✗"} <b>${esc(c.id)}</b>: ${esc(c.detail)}</div>`).join("")}
         ${L.valid ? `<div class="small" style="margin-top:4px">Lean: <span class="fact"><code>${(L.lean || []).map(esc).join(", ")}</code></span></div>${m ? `<div class="small" style="margin-top:4px"><b>If applied</b><br>${m}</div>` : ""}` : ""}</div>`;
     }
-    function sidePane() {
+    // the catalogue entries whose systematic options a tool lists (POST /api/moves); fast convolution and mapping have their own lists
+    const MOVES = { pipeline: ["pipeline"], finegrain: ["finegrain", "nodesplit"], retime: ["retime"], lookahead: ["lookahead"], unfold: ["unfold"], parallel: ["parallel"], fastfir: ["fastfir"], fold: ["fold"],
+      systolic: ["systolic"], transpose: ["transpose"], fastconv: ["mod_cook_toom", "iterated_conv"], archmap: ["archmap"] };
+    const hasMoves = () => !!MOVES[st.tool] && !(st.tool === "transpose" && st.problem === "dct" && !st.custom) && !(st.tool === "fastconv" && st.fc.method === "cyclic");
+    const sidePane = () => sidePane0() + (hasMoves() ? `<div id="xl-opts"></div>` : "");
+    /** The ready-made options of the current tool for the current design: pick one → Check → Apply. */
+    function optHtml() {
+      const O = st.mv; if (!O || !O.list) return `<p class="muted small" style="margin-top:12px">Trying the ready-made options on this design…</p>`;
+      const ok = O.list.map((m, i) => ({ m, i })).filter(({ m }) => m.valid), no = O.list.filter((m) => !m.valid), b = O.before || {}, loop = b.iteration_bound > 0, par = ok.some(({ m }) => m.after.parallelism !== b.parallelism);
+      const cells = (v) => `<td>${fmt(v.multipliers)}</td><td>${fmt(v.adders)}</td><td>${fmt(v.delays)}</td><td>${fmt(v.critical_path)}</td>${loop ? `<td>${fmt(v.iteration_bound)}</td>` : ""}${par ? `<td>${fmt(v.sample_period)}</td>` : ""}`;
+      const sel = st.opt !== null ? O.list[st.opt] : null, V = st.olive, ck = V ? V.steps.flatMap((s) => (s.checks || []).map((c) => ({ ...c, op: s.op }))) : [];
+      return `<details class="small xl-optd" style="margin-top:12px"${st.optOpen ? " open" : ""}><summary><b>Ready-made options</b> for this design (${ok.length})</summary>
+        ${O.error ? `<p class="bad small">${esc(O.error)}</p>` : ""}
+        ${ok.length ? `<table class="mtab small"><tr><th></th><th>option</th><th title="multipliers">M</th><th title="adders">A</th><th title="registers">R</th><th title="critical path, u.t.: the shortest clock">CP</th>${loop ? '<th title="iteration bound: no retiming can make the clock per sample shorter than this">T∞</th>' : ""}${par ? '<th title="clock period divided by samples per clock">T/L</th>' : ""}</tr>
+          <tr class="muted"><td></td><td>now</td>${cells(b)}</tr>
+          ${ok.map(({ m, i }) => `<tr class="xl-opt" data-i="${i}" style="cursor:pointer${i === st.opt ? ";background:#eef5ff" : ""}"><td><input type="radio" name="xl-opt"${i === st.opt ? " checked" : ""}></td><td>${esc(m.label)}</td>${cells(m.after)}</tr>`).join("")}</table>
+          <div class="row"><button id="xl-ocheck"${sel ? "" : " disabled"}>Check option</button> <button id="xl-oapply"${V && V.valid ? "" : " disabled"} title="Enabled once the KB has accepted it">Apply</button>${V && V.graph ? ' <a href="#" id="xl-oview">preview</a>' : ""}</div>` : `<p class="muted">None of them fits this design.</p>`}
+        ${V ? `<div style="background:${V.valid ? "#eef8ee" : "#fdeeee"};border-radius:6px;padding:6px 8px;margin-top:6px"><b>${V.valid ? "✓ Valid" : "✗ Not valid"}</b>${V.valid ? `: ${esc(V.steps.map((s) => s.relation).join("; then "))}` : ""}
+          ${ck.map((c) => `<div>${c.ok ? "✓" : "✗"} <b>${V.steps.length > 1 ? esc(c.op) + " " : ""}${esc(c.id)}</b>: ${esc(c.detail)}</div>`).join("")}<div style="margin-top:4px">Lean: <span class="fact"><code>${esc([...new Set(V.steps.flatMap((s) => s.lean || []))].join(", "))}</code></span></div></div>` : ""}
+        ${no.length ? `<details style="margin-top:4px"><summary class="muted">${no.length} more do not fit</summary>${no.map((m) => `<div><b>${esc(m.label)}</b>: <span class="muted">${esc(m.why_not || "")}</span></div>`).join("")}</details>` : ""}</details>`;
+    }
+    function laPane() {
+      const L = st.la, Ms = L.method === "clustered" ? [2, 3, 4, 5, 6, 8] : [2, 4, 8, 16];
+      return `<div class="row">method <select id="xl-lam">${Object.entries({ scattered: "scattered: always stable, short sections", scattered_direct: "scattered, one long section", clustered: "clustered: fewest multipliers, may be unstable" }).map(([k, v]) => `<option value="${k}"${k === L.method ? " selected" : ""}>${v}</option>`).join("")}</select>
+        M <select id="xl-laM" title="registers in the loop after this step">${Ms.map((v) => `<option${v === L.M ? " selected" : ""}>${v}</option>`).join("")}</select></div>
+        <p class="muted small" style="margin:2px 0 6px">M is the number of registers the feedback loop gets. The clock itself only gets shorter when these registers are spread through the loop: Apply, then Retime › shortest clock, or take an option below that does both.</p>`;
+    }
+    function sidePane0() {
       const T = TOOLS[st.tool], N = st.h.length;
       const why = T.why ? `<div class="xl-why"><b>Good for</b> ${esc(T.why)}</div>` : "";
       const head = why + `${T.what ? `<p class="small" style="margin-top:0">${esc(T.what)}</p>` : ""}${T.book ? `<p class="muted small">Book ${esc(T.book)} · Lean <code>${esc(T.lean)}</code></p>` : ""}`;
@@ -1383,6 +1452,10 @@
       if (st.tool === "retime") return head + `<ol class="small" style="padding-left:18px"><li>Click nodes on the canvas: r(v) cycles 0 → +1 → −1 → 0.</li><li>Press <b>Check retiming</b>.</li><li>Apply if it is legal.</li></ol>
         <div class="row chips">${Object.keys(st.r).length ? Object.entries(st.r).map(([v, r]) => `<span>r(${esc(v)}) = ${r > 0 ? "+" : ""}${r}</span>`).join("") : '<span class="muted" style="background:none;border:0">no nodes selected</span>'} ${Object.keys(st.r).length ? '<button id="xl-clearsel">clear</button>' : ""}</div>
         ${cta(Object.keys(st.r).length > 0, "Check retiming")}`;
+      if (st.tool === "lookahead") return head + laPane() + cta(true, "Check look-ahead");
+      if (st.tool === "transpose" && st.problem === "dct" && !st.custom) return head + `<p class="small"><b>For a transform, reversal gives the inverse.</b> A DCT circuit with every branch reversed computes the inverse DCT (up to the factor 2/N) with the same number of multipliers (<code>DCT.idct_of_dct</code>). It is another function, so it is not a step of the recipe: the button reverses the start design and the whole recipe with it.</p>
+        <div class="row"><button data-dctinv="${st.dct.inverse ? 0 : 1}">Reverse into the ${st.dct.inverse ? "DCT" : "inverse DCT"}</button></div>`;
+      if (st.tool === "fastconv" && st.fc.method === "cyclic") return head + fcPane() + `<p class="small muted">A cyclic convolution wraps around, so it cannot replace a FIR filter by itself. This tool builds and checks the algorithm only; there is nothing to apply to the design.</p>`;
       if (st.tool === "fastconv") return head + fcPane() + cta(true, "Check");
       if (st.tool === "systolic") return head + syPane() + cta(true, "Check");
       if (st.tool === "archmap") return head + amPane() + cta(!!st.amPrev && (st.am.rule === "structure" || !!(st.am.blocks && st.am.blocks.size)), "Check mapping");
@@ -1430,7 +1503,7 @@
       const f = st.fc, P = st.fcPrev && st.fcPrev.res, N = st.h.length;
       const sel = `<select id="xl-fcm">${Object.entries(FCM).map(([k, v]) => `<option value="${k}"${k === f.method ? " selected" : ""}>${v}</option>`).join("")}</select>`;
       const Lsel = f.method === "book" ? `<select id="xl-fci">${Object.entries(FCBOOK).map(([k, v]) => `<option value="${k}"${k === f.instance ? " selected" : ""}>${v[0]}</option>`).join("")}</select>`
-        : `L <select id="xl-fcL">${(f.method === "iterated" ? [4, 6, 8] : [2, 3, 4]).map((v) => `<option${v === +f.L ? " selected" : ""}>${v}</option>`).join("")}</select>`;
+        : `L <select id="xl-fcL">${(f.method === "iterated" ? [4, 6, 8] : f.method === "cyclic" ? [2, 3, 4, 6] : [2, 3, 4]).map((v) => `<option${v === +f.L ? " selected" : ""}>${v}</option>`).join("")}</select>`;
       const extra = /cook_toom/.test(f.method) ? `<div class="row small">points <input id="xl-fcpts" placeholder="default 0, 1, −1, 2, …" value="${esc(f.points)}" style="width:12em"> <span class="muted">${f.method === "cook_toom" ? "L + L − 1" : "L + L − 2"} distinct numbers</span></div>`
         : /winograd/.test(f.method) ? `<div class="row small">moduli <input id="xl-fcmod" placeholder="e.g. p, p - 1, p + 1" value="${esc(f.moduli)}" style="width:12em"> <span class="muted">coprime, total degree ${f.method === "winograd" ? "≥ 2L − 1" : "= 2L − 2"}</span></div>` : "";
       let pv = `<p class="muted small">Building the algorithm…</p>`;
@@ -1439,11 +1512,11 @@
         const mat = (M, lab) => `<table class="mtab small" style="display:inline-table;margin:2px 6px 2px 0"><caption class="muted">${lab}</caption>${M.map((r) => `<tr>${r.map((v) => `<td style="text-align:right">${esc(v)}</td>`).join("")}</tr>`).join("")}</table>`;
         const L = A.N, subN = N % L ? null : N / L;
         pv = `<div style="background:${P.valid ? "#f3f8f3" : "#fdeeee"};border-radius:6px;padding:6px 8px;margin:6px 0" class="small">
-          <b>${P.valid ? "✓" : "✗"} ${esc(A.name || FCM[A.method] || A.method || "algorithm")}</b>: ${A.N} × ${A.L} linear convolution with <b>${c.mults}</b> multiplications instead of ${c.direct_mults}
+          <b>${P.valid ? "✓" : "✗"} ${esc(A.name || FCM[A.method] || A.method || "algorithm")}</b>: ${f.method === "cyclic" ? `${A.N}-point cyclic` : `${A.N} × ${A.L} linear`} convolution with <b>${c.mults}</b> multiplications instead of ${c.direct_mults}
           ${A.points ? `<br>points ${A.points.map(esc).join(", ")}` : ""}${A.moduli ? `<br>moduli ${A.moduli.map(esc).join(" · ")}` : ""}
           <br>${P.valid ? "valid" : "not valid"}: Σᵢ C·A·D = convolution (Lean <code>${esc((P.lean && (P.lean.construction || P.lean.normal_form)) || "FC.eval_correct")}</code>)
-          <br>as an L = ${L} parallel FIR of N = ${N} taps: ${subN ? `<b>${c.mults}</b> sub-filters of ${subN} taps = ${c.mults * subN} multipliers (plain parallel: ${L * N})` : `L must divide N (now N = ${N})`}
-          ${frac ? `<br><span class="bad">fractions in A, D or C: proved as a convolution, not yet as a fast FIR (Lean FFA tables are integers)</span>` : ""}
+          ${f.method === "cyclic" ? "" : `<br>as an L = ${L} parallel FIR of N = ${N} taps: ${subN ? `<b>${c.mults}</b> sub-filters of ${subN} taps = ${c.mults * subN} multipliers (plain parallel: ${L * N})` : `L must divide N (now N = ${N})`}`}
+          ${frac && f.method !== "cyclic" ? `<br><span class="bad">fractions in A, D or C: proved as a convolution, not yet as a fast FIR (Lean FFA tables are integers)</span>` : ""}
           <details style="margin-top:4px"><summary>A (pre-add coefficients), D (pre-add data), C (post-add)</summary>${mat(A.A, "A")}${mat(A.D, "D")}${mat(A.C, "C")}
             <p class="muted">s = C·diag(A h)·(D x). Pre-additions ${c.adds_data}, post-additions ${c.adds_post} (no sharing).</p></details></div>`; }
       return `<div class="row">${sel} ${Lsel}</div>${extra}${pv}`;
@@ -1595,7 +1668,7 @@
         }
       }
       if (st.tool === "fastconv") { const pr = fcParams(), key = JSON.stringify(pr);
-        if (!st.fcPrev || st.fcPrev.key !== key) st.fcPrev = { key, res: await post("/api/fastconv", pr.instance ? { instance: pr.instance } : { ...pr, N: pr.L }) }; }
+        if (!st.fcPrev || st.fcPrev.key !== key) st.fcPrev = { key, res: await post("/api/fastconv", pr.instance ? { instance: pr.instance } : pr.n ? pr : { ...pr, N: pr.L }) }; }
       if (st.tool === "archmap" && (!st.amPrev || st.amPrev.g !== st.cur)) {
         const r0 = st.cur.kind === "sfg" ? await post("/api/archmap", { graph: st.cur }) : { blocks: [], structures: [], dct: { ok: false, detail: "this is a folded or DFG design; map before folding" } }; st.amPrev = { g: st.cur, res: r0 };
         if (!r0.error) { st.am.blocks = new Set(r0.blocks.map((b) => b.id)); st.am.rule = r0.dct.ok || !r0.blocks.length ? "structure" : "three_mult";
@@ -1797,7 +1870,9 @@
       on("#xl-latest", "onclick", (e) => { e.preventDefault(); st.view = -1; render(); });
       on("#xl-check", "onclick", async () => { await check(); await render(); popup(st.live); });
       on("#xl-apply", "onclick", () => { popup(null); const T = TOOLS[st.tool]; if (T.op === "fold") st.gv.mode = "block"; return addStep({ op: T.op, params: paramsOf(st.tool), ...(T.op === "split" ? { share: st.m1 } : {}) }); });
-      on("#xl-fcm", "onchange", (e) => { st.fc.method = e.target.value; if (e.target.value === "iterated" && ![4, 6, 8].includes(+st.fc.L)) st.fc.L = 4; if (e.target.value !== "iterated" && +st.fc.L > 4) st.fc.L = 2; st.live = null; popup(null); render(); });
+      on("#xl-lam", "onchange", (e) => { st.la.method = e.target.value; if (e.target.value !== "clustered" && ![2, 4, 8, 16].includes(st.la.M)) st.la.M = 4; if (e.target.value === "clustered" && st.la.M > 8) st.la.M = 8; st.live = null; popup(null); render(); });
+      on("#xl-laM", "onchange", (e) => { st.la.M = +e.target.value; st.live = null; popup(null); render(); });
+      on("#xl-fcm", "onchange", (e) => { st.fc.method = e.target.value; if (e.target.value === "iterated" && ![4, 6, 8].includes(+st.fc.L)) st.fc.L = 4; if (!["iterated", "cyclic"].includes(e.target.value) && +st.fc.L > 4) st.fc.L = 2; st.live = null; popup(null); render(); });
       on("#xl-fcL", "onchange", (e) => { st.fc.L = +e.target.value; st.live = null; popup(null); render(); });
       on("#xl-fci", "onchange", (e) => { st.fc.instance = e.target.value; st.live = null; popup(null); render(); });
       on("#xl-fcpts", "onchange", (e) => { st.fc.points = e.target.value; st.live = null; popup(null); render(); });
@@ -1908,6 +1983,27 @@
           ? { selEdges: st.cut, onEdge: (e) => { const k = e.from + ">" + e.to; st.cut.has(k) ? st.cut.delete(k) : st.cut.add(k); st.live = null; popup(null); keepView(); render(); } }
           : { nodeTag: (id) => (st.r[id] ? `r = ${st.r[id] > 0 ? "+" : ""}${st.r[id]}` : ""), onNode: (id) => { const v = st.r[id] || 0, nv = v === 0 ? 1 : v === 1 ? -1 : 0; if (nv) st.r[id] = nv; else delete st.r[id]; st.live = null; popup(null); keepView(); render(); } }) : null }); };
       const keepView = () => { const w = q("#xl-gv"); if (w && w._gv) host._gvKeep = w._gv; };
+      // ready-made options: fetched after the pane is drawn, so a large design never blocks the tool
+      const fillOpts = () => {
+        const el = q("#xl-opts"); if (!el) return;
+        el.innerHTML = optHtml();
+        const d = el.querySelector(".xl-optd"); if (d) d.ontoggle = (e) => { if (e.target === d) st.optOpen = d.open; };
+        el.querySelectorAll(".xl-opt").forEach((r) => (r.onclick = () => { st.opt = +r.dataset.i; st.olive = null; fillOpts(); }));
+        on("#xl-ocheck", "onclick", async () => { const steps = st.mv.list[st.opt].steps; st.olive = await post("/api/moves/apply", { graph: cur, steps, t_mult: +st.tech.tm, t_add: +st.tech.ta }); if (st.olive.steps) fillOpts(); });
+        on("#xl-oapply", "onclick", () => { popup(null); addSteps(st.mv.list[st.opt].steps); });
+        on("#xl-oview", "onclick", (e) => { e.preventDefault(); drawIt(st.olive.graph, `preview: ${st.mv.list[st.opt].label} (not applied; Apply adds it)`); });
+        if (wire) wire(el);
+      };
+      if (hasMoves()) {
+        const tl = st.tool, key = [tl, st.tech.tm, st.tech.ta, JSON.stringify(iirValues())].join("|");
+        if (!st.mv || st.mv.g !== cur || st.mv.key !== key) {
+          const mv = st.mv = { g: cur, key }; st.opt = null; st.olive = null;
+          Promise.all(MOVES[tl].map((id) => post("/api/moves", { graph: cur, transformation: id, t_mult: +st.tech.tm, t_add: +st.tech.ta, ...(tl === "lookahead" ? iirValues() : {}) }))).then((rs) => {
+            mv.list = rs.flatMap((r) => r.moves || []); mv.before = (rs.find((r) => r.before) || {}).before; mv.error = (rs.find((r) => r.error) || {}).error;
+            if (st.mv === mv && st.tool === tl) fillOpts(); });
+        }
+        fillOpts();
+      }
       const w = q("#xl-gv"); if (host._gvKeep) { w._gv = host._gvKeep; host._gvKeep = null; } else if (host._gvLast && host._gvLast.graph === g) w._gv = host._gvLast;
       await drawIt(g, "");
       host._gvLast = w._gv; host._applyHl([]);
@@ -1924,22 +2020,57 @@
         ${nb.candidates.map((c, i) => `<tr><td>${front.has(i) ? '<b style="color:#1f6fb2">●</b> ' : ""}${esc(c.label)}${c.valid ? "" : `<div class="muted">✗ ${esc((c.checks || []).filter((k) => !k.ok).map((k) => k.id).join(", ") || c.error || "")}</div>`}</td>
           ${c.after ? `<td>${obj(c)[0]}</td><td>${fmt(c.after.sample_period)}</td>` : "<td></td><td></td>"}
           <td style="white-space:nowrap">${c.valid && c.graph ? `<a href="#" data-nbv="${i}">preview</a> <button data-nb="${i}">Apply</button>` : ""}</td></tr>`).join("")}</table>
-        <p class="muted small">Folding (Ch. 6) is in the list with N = 2, 4 and N = the number of multipliers (folding sets in ASAP order; use the Fold tool to choose your own). Retiming for the minimum clock (Parhi §4.4) joins it when it is formalized.</p>`;
+        <p class="muted small">Folding (Ch. 6) is in the list with N = 2, 4 and N = the number of multipliers (folding sets in ASAP order; use the Fold tool to choose your own). Retiming is listed with the registers placed for the shortest clock (§4.4.2); IIR designs also get look-ahead.</p>`;
     }
     render();
-    return { change: (c) => { st.h = c.h; st.form = c.form; clearValues(); reset(); render(); } };
+    /** Open a tool from the knowledge base: the design it needs (problem, size), the ribbon tool and its option.
+     *  Work in progress is kept: another problem has its own recipe, and the current recipe tree keeps all its branches. */
+    const run = (T) => {
+      const s = T.start || {}, o = T.option || {};
+      if (s.problem && s.problem !== st.problem) setProblem(s.problem);
+      if (s.N && !st.tree.kids.length && !st.custom) {
+        if (st.problem === "fir" && st.h.length !== s.N) st.h = Array.from({ length: s.N }, (_, i) => st.h[i] ?? i + 1);
+        if (st.problem === "dct") st.dct = { ...st.dct, N: s.N };
+        clearValues();
+      }
+      st.steps = []; st.node = st.tree; popup(null); reset();
+      if (o.fc) st.fc = { ...st.fc, points: "", moduli: "", ...o.fc };
+      if (o.open) st[o.open].open = true;
+      st.tool = T.explorer; showPane("tool"); return render(); };
+    return { run, change: (c) => { st.h = c.h; st.form = c.form; clearValues(); reset(); render(); } };
   }
 
   /** The Explorer tab: a full page for transforming a filter step by step and exploring systematically. */
   async function openExplorer(D) {
     if (!CAT) await init();
     const pend = sessionStorage.getItem("xl-start"); sessionStorage.removeItem("xl-start");
+    const run = sessionStorage.getItem("xl-run"); sessionStorage.removeItem("xl-run");
+    if (D._lab && run) return D._lab.run(JSON.parse(run));
     const start = pend ? JSON.parse(pend) : { h: [1, -2, 3, 4], form: "direct" };
     if (D._lab && !pend) return;   // keep the work when you come back to the tab
     // no sub-tabs: the Lean source is a third ribbon tab (Transform · View · Lean 4 source) of the lab
     D.innerHTML = `<div id="xlhost"></div><div id="xlsrc" style="display:none">${sourcePane("DspKb/Pipeline.lean")}</div>`;
     const src = wireSource(D, CAT.library.files.includes("DspKb/Pipeline.lean") ? "DspKb/Pipeline.lean" : CAT.library.files[0]);
     D._lab = initTransformLab(D.querySelector("#xlhost"), { ...start, standalone: true, src: D.querySelector("#xlsrc") }, (scope) => wireFactLinks(D, src, scope));
+    if (run) D._lab.run(JSON.parse(run));
+  }
+
+  // ---------------------------------------------------------------- from the knowledge base to the tool that executes a transformation
+  const TOOL_NAMES = { transpose: "⇄ Transpose", pipeline: "✂ Pipeline cut", finegrain: "⫶ Fine-grain", retime: "⟳ Retime", lookahead: "↻ Look-ahead", unfold: "⧉ Unfold", parallel: "∥ Parallel", fastfir: "⚡ Fast FIR", fold: "⤓ Fold",
+    fastconv: "⊛ Fast conv.", systolic: "▦ Systolic", archmap: "⇆ Alg–arch map" };
+  let XF = null;
+  const loadXF = async () => XF || (XF = (await (await fetch("static/transformations.json", { cache: "no-cache" })).json()));
+  const toolLine = (t, named) => { const T = t.tool || { kind: "none", reason: "" };
+    return T.kind === "none" ? `<p class="xl-why">${named ? `<b>${esc(t.name)}</b> ` : ""}<b>No tool yet</b> ${esc(T.reason)}</p>`
+      : `<p class="xf-run"><button data-run="${esc(t.id)}" title="Opens the Explorer with this tool selected and a design it fits">Open in the Explorer: ${TOOL_NAMES[T.explorer]}${T.option_label ? ` › ${esc(T.option_label)}` : ""}</button>${named ? ` <span class="muted small">${esc(t.name)}</span>` : ""}</p>`; };
+  document.addEventListener("click", async (e) => {
+    const b = e.target.closest && e.target.closest("[data-run]"); if (!b) return;
+    const t = (await loadXF()).transformations.find((x) => x.id === b.dataset.run);
+    sessionStorage.setItem("xl-run", JSON.stringify(t.tool)); location.hash = "explorer"; });
+  /** Under the title of a page: the tools of the transformations it explains. */
+  async function addToolLines(D, pick) {
+    const ts = (await loadXF()).transformations.filter(pick), h = D.querySelector("h2"); if (!ts.length || !h || D.querySelector(".xf-tools")) return;
+    const el = document.createElement("div"); el.className = "xf-tools"; el.innerHTML = ts.map((t) => toolLine(t, ts.length > 1)).join(""); h.after(el);
   }
 
   // ---------------------------------------------------------------- Fig. 3.18: original → (b) → (c), generated from the Lean FFA tables
@@ -2316,7 +2447,7 @@
         const labC = R && R.comps ? R.comps.find((c) => c.kind === "label") : null;
         // the gain shown for the second stage of a split multiplier is the one of its first stage (one multiplication, two parts)
         const e1 = e.stage === 2 ? edges.find((x) => x.to === e.from && x.stage === 1) : null;
-        const gtxt = (x) => (String(x.gain) === "1" && x.multiplier !== true ? "" : String(x.gain).replace(/^\((.*)\)$/, "$1").replace(/(\b[hab]|c)(\d+)\b/g, (_, c, k) => c + sub(k)).replace(/\+ [−-]/g, "− ").replace(/^-1$/, "−1"));
+        const gtxt = (x) => (String(x.gain) === "1" && x.multiplier !== true ? "" : String(x.gain).replace(/^\((.*)\)$/, "$1").replace(/([habc])(\d+)/g, (_, c, k) => c + sub(k)).replace(/\+ [−-]/g, "− ").replace(/^-1$/, "−1"));
         const g = e1 ? gtxt(e1) : gtxt(e), part = e.stage ? (e.stage === 1 ? "①" : "②") : "";
         for (const c of comps) {
           if (c.kind === "mult") {
@@ -2441,16 +2572,25 @@
    *  so every edge is a straight horizontal or vertical wire; mirrored when transposed; unfolded copies _j in bands. */
   function iirPositions(graph) {
     const splits = graph.nodes.filter((n) => n.split_of);
-    const RE = /^(w|[dsv])(\d*)(?:_(\d+))?$/, IO = /^([xy])(?:_(\d+))?$/, DX = 110, ROW = 90, X0 = 100, Y0 = 60;
+    const RE = /^(p\d+[dv]|w|[dsv])(\d*)(?:_(\d+))?$/, IO = /^([xy])(?:_(\d+))?$/, DX = 110, ROW = 90, X0 = 100, Y0 = 60;
     const inner = graph.nodes.filter((n) => n.op !== "input" && n.op !== "output" && !n.split_of);
     if (!inner.length || !inner.some((n) => /^w(_\d+)?$/.test(n.id)) || !inner.every((n) => RE.test(n.id) && (RE.exec(n.id)[1] === "w") === !RE.exec(n.id)[2])) return null;
     const io = graph.nodes.filter((n) => n.op === "input" || n.op === "output");
     if (!io.every((n) => IO.test(n.id))) return null;
     const P = Math.max(0, ...inner.map((n) => +RE.exec(n.id)[2] || 0)), BAND = (P + 1) * ROW + 70;
     const transposed = io.some((n) => n.op === "input" && n.id[0] === "y");
-    const X = (c) => X0 + (transposed ? 4 - c : c) * DX, COL = { s: 1, w: 1, d: 2, v: 3 }, pos = {};
-    for (const n of inner) { const [, r, k, j] = RE.exec(n.id); pos[n.id] = [X(COL[r]), Y0 + (+j || 0) * BAND + (+k || 0) * ROW]; }
-    for (const n of io) { const [, r, j] = IO.exec(n.id); pos[n.id] = [X(r === "x" ? 0 : 4), Y0 + (+j || 0) * BAND]; }
+    // look-ahead sections (app/lookahead.py): each has a delay line p<i>d and accumulators p<i>v, two more columns to the right
+    const S = Math.max(0, ...inner.map((n) => +(/^p(\d+)/.exec(n.id) || [0, 0])[1])), LAST = 4 + 2 * S, pos = {};
+    const col = (id) => { const [, r] = RE.exec(id), p = /^p(\d+)([dv])$/.exec(r); return p ? 2 + 2 * +p[1] + (p[2] === "v") : { s: 1, w: 1, d: 2, v: 3 }[r]; };
+    // a column gap is as wide as the longest coefficient written over it (a₁² + 2a₂)
+    const gap = Array(LAST).fill(DX), at = [0];
+    for (const e of graph.edges) if (RE.test(e.from) && RE.test(e.to) && window.DrawKit.isMult(e)) {
+      const a = col(e.from), b = col(e.to), w = [...window.DrawKit.multLabel(e, graph.edges)].length * 10 + 40;
+      if (Math.abs(a - b) === 1) gap[Math.min(a, b)] = Math.max(gap[Math.min(a, b)], Math.ceil(w / 20) * 20); }
+    gap.forEach((w, i) => at.push(at[i] + w));
+    const X = (c) => X0 + (transposed ? at[LAST] - at[c] : at[c]);
+    for (const n of inner) { const [, , k, j] = RE.exec(n.id); pos[n.id] = [X(col(n.id)), Y0 + (+j || 0) * BAND + (+k || 0) * ROW]; }
+    for (const n of io) { const [, r, j] = IO.exec(n.id); pos[n.id] = [X(r === "x" ? 0 : LAST), Y0 + (+j || 0) * BAND]; }
     if (splits.length && !window.DrawKit.placeSplits(pos, graph)) return null;
     return pos;
   }
@@ -3010,7 +3150,7 @@ M ${o(c).mults}, A ${o(c).adds}, R ${o(c).regs}, L ${c.intrinsics.par}; cp ops/s
 
   // ---------------------------------------------------------------- transformation catalogue (DSE)
   async function openXforms(D, n) {
-    const X = await (await fetch("static/transformations.json")).json();
+    const X = await loadXF();
     const pg = (b) => `<a href="#page/${b.pdf}">p. ${b.printed}</a>`;
     const EV = { "proved-general": "proved, general", "proved-FIR": "proved for FIR", "proved-example": "proved on example only", "construction": "by construction", "book": "book only", "tested": "tested", "open": "open" };
     const cls = (st) => ({ "proved-general": "proved", "proved-FIR": "proved-example", "proved-example": "proved-example", "construction": "construction", "book": "book", "tested": "tested", "open": "unverified" }[st] || "unverified");
@@ -3020,13 +3160,15 @@ M ${o(c).mults}, A ${o(c).adds}, R ${o(c).regs}, L ${c.intrinsics.par}; cp ops/s
         <td><b>${esc(m.formula)}</b>${m.fir ? `<div>FIR: ${esc(m.fir.formula)} ${badge(m.fir.status)} ${codes(m.fir.lean)}</div>` : ""}${m.note ? `<div class="muted">${esc(m.note)}</div>` : ""}</td>
         <td>${badge(m.status)}</td><td>${codes(m.lean)}</td>
         <td>${m.example ? `${esc(m.example.value)}${m.example.lean ? `<div>${codes(m.example.lean)}</div>` : ""}` : ""}</td></tr>`;
-    D.innerHTML = header(n) + `<p>${esc(X.about)} The same data is served by the MCP tools <code>list_transformations</code> / <code>get_transformation</code>
+    D.innerHTML = header(n) + `<p>Every rule below is proved once and used three ways: by hand in the Explorer's ribbon, by another program through <code>list_moves</code> and <code>apply_moves</code>, and later by the automatic search, which takes its moves from the same list.</p>
+      <table class="mtab" id="xf-index"><tr><th>Transformation</th><th>Tool in the Explorer</th></tr>${X.transformations.map((t) => `<tr><td><a href="#" data-xf="${t.id}">${esc(t.name)}</a></td><td>${toolLine(t)}</td></tr>`).join("")}</table>
+      <h3>Details of every rule</h3><p>${esc(X.about)} The same data is served by the MCP tools <code>list_transformations</code> / <code>get_transformation</code>
       and by <a href="api/transformations">/api/transformations</a>. Every entry is a <a href="#lean/c-transpose">structure-to-structure transformation</a> in the ontology.</p>
       <p>Every metric is a formula in the input graph's parameters (${Object.entries(X.parameters).map(([k, v]) => `<b>${esc(k)}</b> ${esc(v)}`).join("; ")}),
       with its status: ${Object.entries(X.status_levels).map(([k, v]) => `${badge(k)} ${esc(v)}`).join("; ")}. Numbers from one book figure are kept apart, in the Example column.
       A consistency check (<code>tools/catalog_check.py</code>, the generated <code>DspKb/CatalogCheck.lean</code> and the server health check) fails if a cited
       Lean name disappears or a "proved" metric cites no theorem, and the auto-deploy then keeps the previous version.</p>` +
-      X.transformations.map((t) => `<div class="xf"><h3><a href="#lean/c-${t.onto}">${esc(t.name)}</a> <span class="badge ${t.status}">${t.status}</span></h3>
+      X.transformations.map((t) => `<div class="xf" id="xf-${t.id}"><h3><a href="#lean/c-${t.onto}">${esc(t.name)}</a> <span class="badge ${t.status}">${t.status}</span></h3>${toolLine(t)}
         <p><b>Acts on:</b> ${esc(t.level.join(", "))}${t.parameters.length ? `; <b>parameters:</b> ${t.parameters.map((q) => `${esc(q.name)} (${esc(q.meaning)})`).join("; ")}` : ""}</p>
         <p><b>Precondition:</b> ${esc(t.precondition || "—")}</p>
         ${t.iir ? `<p><b>On IIR (recursive) graphs:</b> <span class="badge ${t.iir.verdict === "open" ? "planned" : "done"}">${esc(t.iir.verdict)}</span> ${esc(t.iir.note)}
@@ -3037,6 +3179,7 @@ M ${o(c).mults}, A ${o(c).adds}, R ${o(c).regs}, L ${c.intrinsics.par}; cp ops/s
         ${t.pending ? `<p class="muted">Pending: ${esc(t.pending)}</p>` : ""}
         <p><b>Lean:</b> ${t.lean.length ? t.lean.map((l) => `<code>${esc(l)}</code>`).join(", ") : "—"}</p>
         <p><b>Book:</b> ${t.book.map((b) => `${esc(b.what)} ${pg(b)}`).join("; ") || "—"} · <b>Techniques:</b> ${t.techniques.map((x) => `<a href="#${x}">${x}</a>`).join(", ") || "—"}</p></div>`).join("");
+    D.querySelectorAll("[data-xf]").forEach((a) => a.addEventListener("click", (ev) => { ev.preventDefault(); D.querySelector("#xf-" + a.dataset.xf)?.scrollIntoView(); }));
   }
 
   // ---------------------------------------------------------------- errata and open concerns
@@ -3309,7 +3452,7 @@ M ${o(c).mults}, A ${o(c).adds}, R ${o(c).regs}, L ${c.intrinsics.par}; cp ops/s
     svg.innerHTML = "";
     const ops = fg.ops, io = fg.io, unitOf = (v) => (ops[v] ? ops[v].unit : v);
     const sub = (k) => String(k).replace(/\d/g, (d) => "₀₁₂₃₄₅₆₇₈₉"[+d]);
-    const gl = (g) => String(g).replace(/^\((.*)\)$/, "$1").replace(/(\b[hab]|c)(\d+)\b/g, (_, c, k) => c + sub(k));
+    const gl = (g) => String(g).replace(/^\((.*)\)$/, "$1").replace(/([habc])(\d+)/g, (_, c, k) => c + sub(k));
     // the chain at each source's output, as long as its longest folded edge
     const chain = {};
     for (const e of fg.folded_edges) { const s = unitOf(e.from); chain[s] = Math.max(chain[s] || 0, e.DF); }
@@ -3586,6 +3729,7 @@ HTTP: curl -X POST -H 'Content-Type: application/json' -d '{"graph": {...}, "par
     $("#cdecls").innerHTML = found.length ? found.map(([nm, d], i) => `<details ${i < 3 ? "open" : ""} class="decl"><summary><code>${esc(nm)}</code>
         <span class="muted">${esc(d.file)}, line ${d.range[0] + 1}</span></summary><div class="leancode" style="max-height:none">${renderCode(d.code, null)}</div></details>`).join("")
       : `<p class="muted">Not formalized in Lean yet.</p>`;
+    addToolLines(D, (t) => t.onto === o.id);
   }
   function openConceptIndex(D, n) {
     const list = n.kind ? ONTO.nodes.filter((o) => o.kind === n.kind) : ONTO.nodes;

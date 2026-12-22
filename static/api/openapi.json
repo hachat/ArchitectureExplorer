@@ -2,7 +2,7 @@
  "openapi": "3.1.0",
  "info": {
   "title": "Parhi VLSI DSP knowledge base API",
-  "version": "2.10.0",
+  "version": "2.11.0",
   "description": "REST API of the DSP knowledge base. The same data is served as MCP tools at /mcp (see /static/api/mcp-tools.json). Versioning and deprecation policy: docs/API.md. Every response carries the header X-KB-API-Version."
  },
  "servers": [
@@ -2462,6 +2462,296 @@
            }
           }
          }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "bad request",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "error"
+         ],
+         "properties": {
+          "error": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/moves": {
+   "post": {
+    "summary": "Every systematic way a transformation fits a design (MCP list_moves)",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "graph"
+        ],
+        "properties": {
+         "graph": {
+          "$ref": "schemas/graph.schema.json"
+         },
+         "transformation": {
+          "type": "string",
+          "description": "catalogue id; empty = all"
+         },
+         "values": {
+          "type": "object",
+          "description": "coefficient values {a1: 0.5, …} for the stability check of look-ahead"
+         },
+         "t_mult": {
+          "type": "number"
+         },
+         "t_add": {
+          "type": "number"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "oneOf": [
+          {
+           "type": "object",
+           "required": [
+            "before",
+            "moves"
+           ],
+           "properties": {
+            "transformation": {
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "before": {
+             "type": "object"
+            },
+            "moves": {
+             "type": "array",
+             "items": {
+              "type": "object",
+              "required": [
+               "transformation",
+               "label",
+               "steps",
+               "valid",
+               "safe",
+               "lean",
+               "why_not",
+               "after"
+              ],
+              "properties": {
+               "transformation": {
+                "type": "string"
+               },
+               "label": {
+                "type": "string"
+               },
+               "valid": {
+                "type": "boolean"
+               },
+               "safe": {
+                "type": "boolean"
+               },
+               "steps": {
+                "type": "array",
+                "items": {
+                 "type": "object",
+                 "required": [
+                  "op",
+                  "params"
+                 ]
+                }
+               },
+               "lean": {
+                "type": "array",
+                "items": {
+                 "type": "string"
+                }
+               },
+               "relation": {
+                "type": [
+                 "string",
+                 "null"
+                ]
+               },
+               "why_not": {
+                "type": [
+                 "string",
+                 "null"
+                ]
+               },
+               "after": {
+                "type": [
+                 "object",
+                 "null"
+                ]
+               }
+              }
+             }
+            }
+           }
+          },
+          {
+           "type": "object",
+           "required": [
+            "error"
+           ],
+           "properties": {
+            "error": {
+             "type": "string"
+            }
+           }
+          }
+         ]
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "bad request",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "error"
+         ],
+         "properties": {
+          "error": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/moves/apply": {
+   "post": {
+    "summary": "Apply a list of checked steps (MCP apply_moves)",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "graph",
+         "steps"
+        ],
+        "properties": {
+         "graph": {
+          "$ref": "schemas/graph.schema.json"
+         },
+         "steps": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "required": [
+            "op"
+           ],
+           "properties": {
+            "op": {
+             "type": "string"
+            },
+            "params": {
+             "type": "object"
+            }
+           }
+          }
+         },
+         "t_mult": {
+          "type": "number"
+         },
+         "t_add": {
+          "type": "number"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "oneOf": [
+          {
+           "type": "object",
+           "required": [
+            "valid",
+            "steps"
+           ],
+           "properties": {
+            "valid": {
+             "type": "boolean"
+            },
+            "steps": {
+             "type": "array",
+             "items": {
+              "type": "object",
+              "required": [
+               "op",
+               "params",
+               "valid",
+               "safe",
+               "checks"
+              ]
+             }
+            },
+            "error": {
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "graph": {
+             "type": "object"
+            },
+            "before": {
+             "type": "object"
+            },
+            "after": {
+             "type": "object"
+            }
+           }
+          },
+          {
+           "type": "object",
+           "required": [
+            "error"
+           ],
+           "properties": {
+            "error": {
+             "type": "string"
+            }
+           }
+          }
+         ]
         }
        }
       }

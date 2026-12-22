@@ -446,7 +446,8 @@
         "pipelining = retiming with r = 1 outside a feed-forward cut (SFG.latchCut_eq_retime, p. 99)",
         "Fig. 4.1: critical path 3 → 2 u.t., registers 4 → 5, same output (DFG.fig41a/b_criticalPath, fig41_registers, SFG.fig41_same)",
         "registers D_r = D + Σ_e (r(V) − r(U)) (DFG.retime_registers)",
-        "GDFG.retime_sol: retiming preserves the behaviour of EVERY DFG (loops, nonlinear nodes, any value type): node v is delayed by r(v); nonlinear nodes with r(v) > 0 must map zeros to zero (GDFG.retime_needs_zero) (Lean, proved)"
+        "GDFG.retime_sol: retiming preserves the behaviour of EVERY DFG (loops, nonlinear nodes, any value type): node v is delayed by r(v); nonlinear nodes with r(v) > 0 must map zeros to zero (GDFG.retime_needs_zero) (Lean, proved)",
+        "Shortest clock (§4.4.2, p. 100): the Explorer and list_moves search the r(V) with the smallest critical path for a given latency; every result is applied by the checked retiming operator (tested search, proved step)"
       ],
       "definition": "Retiming moves delays in a DFG: with an integer r(V) per node, w_r(e) = w(e) + r(V) − r(U) for each edge U → V, eq. (4.1). It is legal if all w_r(e) ≥ 0; it keeps the delays of every loop and the iteration bound (§4.2, p. 93–95 [109–111]).",
       "aliases": [
@@ -1425,27 +1426,36 @@
     },
     {
       "id": "lookahead",
-      "label": "Look-ahead (parallel / block recursion, any order)",
+      "label": "Look-ahead (pipelining or block processing of recursions)",
       "kind": "transformation",
       "status": "proved",
       "book": "§10.5, printed p. 339–340",
       "pdf_page": 352,
-      "lean": "DSP.LookAhead.blockRec_correct, DSP.LookAhead.blockLin_correct, DSP.LookAhead.blockScalar_correct, DSP.iir1_lookahead, DSP.blockIIR1",
+      "lean": "DSP.LookAheadPipe.lookahead_iff, DSP.LookAheadPipe.clusterP_clears, DSP.LookAheadPipe.scatter2_clears, DSP.LookAheadPipe.scatter2_up, DSP.LookAhead.blockRec_correct, DSP.LookAhead.blockLin_correct, DSP.LookAhead.blockScalar_correct, DSP.iir1_lookahead, DSP.blockIIR1",
       "aliases": [
         "look-ahead",
         "look-ahead computation",
         "block IIR",
         "parallel IIR",
-        "incremental block processing"
+        "incremental block processing",
+        "clustered look-ahead",
+        "scattered look-ahead",
+        "look-ahead pipelining",
+        "pipelined IIR filter",
+        "power-of-2 decomposition"
       ],
-      "definition": "Iterate the recursion so that the state is updated once per block: for y(n+1) = a·y(n) + u(n), y(n+4) = a⁴y(n) + a³u(n) + a²u(n+1) + au(n+2) + u(n+3) (eq. 10.51, p. 340 [353]). The loop keeps one block delay with multiplier a^L; the pole moves from a to a^L.",
+      "definition": "Iterate the recursion so that the state is updated once per block: for y(n+1) = a·y(n) + u(n), y(n+4) = a⁴y(n) + a³u(n) + a²u(n+1) + au(n+2) + u(n+3) (eq. 10.51, p. 340 [353]). The loop keeps one block delay with multiplier a^L; the pole moves from a to a^L. Look-ahead pipelining (§10.4): multiply numerator and denominator of H(z) = N(z)/D(z) by the same P(z) so that the loop holds M registers; clustered: P is the start of 1/D (10.30); scattered: P = D(−z)·… (10.45).",
       "facts": [
         "iir1_lookahead: y(n+t) = a^t·y(n) + Σ_{r<t} a^{t−1−r}u(n+r) (Lean, proved)",
         "blockIIR1_correct: the L-parallel first-order IIR is correct for every L (Lean, proved)",
-        "pending: higher-order IIR, scattered look-ahead pipelining, stability (|a^L| ≤ |a|) and incremental block processing",
         "LookAhead.blockRec_correct: any state recursion x(n+1) = F(x(n), u(n)), linear or not, any order, has an exact L-parallel structure with one block delay in its loop, for every L (Lean, proved)",
         "LookAhead.lin_lookahead / blockLin_correct: for a linear state recursion of any order N the loop is the fixed matrix A^L with input terms A^{L−1−r}·B (Lean, proved)",
-        "LookAhead.blockScalar_correct: every N-th order recursion y(n+N) = Σ a_i y(n+i) + u(n) (companion form), e.g. Example 10.5.3 (N = 2, L = 3) (Lean, proved)"
+        "LookAhead.blockScalar_correct: every N-th order recursion y(n+N) = Σ a_i y(n+i) + u(n) (companion form), e.g. Example 10.5.3 (N = 2, L = 3) (Lean, proved)",
+        "LookAheadPipe.lookahead_iff: multiplying N and D by the same P with P(0) = 1 changes no output, any order, any commutative ring (Lean, proved)",
+        "LookAheadPipe.clusterP_clears: clustered look-ahead clears z⁻¹ … z^{−(M−1)} from the denominator, any order, any M (Lean, proved)",
+        "LookAheadPipe.scatter2_clears / scatter2_up: scattered look-ahead with M = 2, 4, 8, … leaves only powers of z^{−M} (Lean, proved)",
+        "Explorer tool Look-ahead (global op lookahead): reads N(z)/D(z) exactly from the graph and builds the new filter; stability of the clustered form is checked numerically (Schur–Cohn), not proved",
+        "pending: stability as a theorem, scattered look-ahead for M not a power of 2, incremental block processing, the L-parallel form as a graph tool"
       ],
       "techniques": []
     },

@@ -14,6 +14,7 @@ import api_contract
 import dependence as DGM
 import dct as DCTM
 import transfer as TM
+import xform as XF
 import fastconv as FCM
 import dse_demo
 import graphs as G
@@ -118,6 +119,14 @@ def route(method: str, path: str, query: dict, body):
         except (KeyError, TypeError, ValueError) as e:
             return 400, {"error": f"need {{op, graph, params?}}: {e}"}
         return (400 if "error" in out and not out.get("checks") else 200), out
+    if path in ("/api/moves", "/api/moves/apply"):
+        try:
+            tm, ta = float(body.get("t_mult", 2.0)), float(body.get("t_add", 1.0))
+            if path.endswith("apply"):
+                return 200, XF.apply_moves(body["graph"], body["steps"], tm, ta)
+            return 200, XF.moves(body["graph"], str(body.get("transformation") or ""), tm, ta, body.get("values"))
+        except (KeyError, TypeError, ValueError, G.GraphError) as e:
+            return 400, {"error": f"{e}" if isinstance(e, XF.XformError) else f"need {{graph{', steps' if path.endswith('apply') else ''}}}: {e}"}
     if path == "/api/rules/neighbours":
         try:
             return 200, RULES.neighbours(body["graph"], float(body.get("t_mult", 2.0)), float(body.get("t_add", 1.0)))

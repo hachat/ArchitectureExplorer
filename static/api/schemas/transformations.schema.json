@@ -273,6 +273,66 @@
         "description": "Lean 4 names relative to namespace DSP (e.g. FastFIR.ffa_correct); every one is checked to exist"
        }
       }
+     },
+     "tool": {
+      "type": "object",
+      "required": [
+       "kind"
+      ],
+      "description": "how the transformation is executed: graph (list_moves / apply_moves), calculation (its own API) or none (reason)",
+      "properties": {
+       "kind": {
+        "enum": [
+         "graph",
+         "calculation",
+         "none"
+        ]
+       },
+       "explorer": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "ribbon tool of the Explorer"
+       },
+       "option": {
+        "type": "object",
+        "description": "what to preselect in that tool"
+       },
+       "option_label": {
+        "type": "string"
+       },
+       "start": {
+        "type": "object",
+        "description": "a design it fits"
+       },
+       "designs": {
+        "type": "array",
+        "items": {
+         "enum": [
+          "fir",
+          "iir",
+          "dct"
+         ]
+        }
+       },
+       "pages": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        },
+        "description": "knowledge base pages"
+       },
+       "mcp": {
+        "type": "string"
+       },
+       "api": {
+        "type": "string"
+       },
+       "reason": {
+        "type": "string"
+       }
+      }
      }
     }
    }

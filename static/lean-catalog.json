@@ -42,6 +42,7 @@
    "DspKb/FastConvExport.lean",
    "DspKb/GeneralDFG.lean",
    "DspKb/LookAhead.lean",
+   "DspKb/LookAheadPipe.lean",
    "DspKb/LTI.lean",
    "DspKb/FastFIRAny.lean",
    "DspKb/RingSeries.lean",
@@ -535,6 +536,19 @@
        },
        "file": "DspKb/Retiming.lean",
        "onto": "retime"
+      },
+      {
+       "id": "lookahead-pipe",
+       "title": "Look-ahead for IIR filters",
+       "full": "Look-ahead: more registers in the loop of a recursive filter (clustered and scattered)",
+       "status": "done",
+       "type": "lookahead",
+       "book": {
+        "section": "10.4",
+        "pdf_page": 340
+       },
+       "file": "DspKb/LookAheadPipe.lean",
+       "onto": "lookahead"
       },
       {
        "id": "generality",

@@ -46,7 +46,7 @@
   /** Text beside a multiplier triangle: its coefficient, and ① / ② for the two stages of a split multiplier. */
   function multLabel(e, edges) {
     const e1 = e.stage === 2 && edges ? edges.find((x) => x.to === e.from && x.stage === 1) : null, x = e1 || e;
-    const g = unitGain(x.gain) && x.multiplier !== true ? "" : String(x.gain).replace(/^\((.*)\)$/, "$1").replace(/(\b[hab]|c)(\d+)\b/g, (_, c, k) => c + SUB(k)).replace(/\+ [−-]/g, "− ").replace(/^-1$/, "−1");
+    const g = unitGain(x.gain) && x.multiplier !== true ? "" : String(x.gain).replace(/^\((.*)\)$/, "$1").replace(/([habc])(\d+)/g, (_, c, k) => c + SUB(k)).replace(/\+ [−-]/g, "− ").replace(/^-1$/, "−1");
     return [g, e.stage ? (e.stage === 1 ? "①" : "②") : ""].filter(Boolean).join(" ");
   }
   /** Box of that text, placed as the renderer places it (left of a vertical triangle, above a horizontal one). */
@@ -360,7 +360,7 @@
     // the second stage of a split multiplier is labelled with the coefficient of its first stage: one multiplication in two parts
     const e1 = e.stage === 2 && edges ? edges.find((x) => x.to === e.from && x.stage === 1) : null;
     if (e1) e = { ...e, gain: e1.gain, multiplier: true };
-    const g = unitGain(e.gain) && e.multiplier !== true ? "" : String(e.gain).replace(/^\((.*)\)$/, "$1").replace(/(\b[hab]|c)(\d+)\b/g, (_, c, k) => c + SUB(k)).replace(/\+ [−-]/g, "− ").replace(/^-1$/, "−1");
+    const g = unitGain(e.gain) && e.multiplier !== true ? "" : String(e.gain).replace(/^\((.*)\)$/, "$1").replace(/([habc])(\d+)/g, (_, c, k) => c + SUB(k)).replace(/\+ [−-]/g, "− ").replace(/^-1$/, "−1");
     const dl = e.delay ? (e.delay === 1 ? "z⁻¹" : `z⁻${e.delay}`) : "";
     const part = e.stage ? (e.stage === 1 ? "①" : "②") : "";
     return (e.delay_first ? [dl, g, part] : [g, part, dl]).filter(Boolean).join(" ");
