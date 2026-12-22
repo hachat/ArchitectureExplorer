@@ -36,5 +36,10 @@ import DspKb.PPA
 import DspKb.GeneralDFG
 import DspKb.LookAhead
 import DspKb.LTI
+import DspKb.RingSeries
+import DspKb.Polyphase
+import DspKb.ArchMap
+import DspKb.DCT
+import DspKb.DCTArch
 import DspKb.FastFIRAny
 import DspKb.CatalogCheck

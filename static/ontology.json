@@ -329,7 +329,7 @@
         "transpose_transpose (involution)",
         "delayCount_transpose",
         "multiplierCount_transpose",
-        "MIMO transposition (symmetric transfer matrices, Ch. 9): not formalized",
+        "several inputs and outputs: PFA.transpose_valid for parallel filters (Ch. 9), Arch.toMat_transpose for transforms: the reversed graph computes the transposed matrix (Lean, proved)",
         "bcastFIR_criticalPath: the transposed (data-broadcast) FIR has critical path T_M + T_A for every M ≥ 2, the direct form T_M + (M − 1)T_A (fig31_criticalPath), so transposition shortens it by (M − 2)·T_A (Lean, proved)"
       ],
       "pdf_page": 52,
@@ -1404,18 +1404,23 @@
       "label": "Polyphase / pseudo-circulant form",
       "kind": "property",
       "status": "proved",
-      "book": "§3.3; Ch. 9",
-      "pdf_page": 87,
-      "lean": "DSP.blockDelay_polyphase, DSP.inPhase_polyphase",
+      "book": "§3.3; §9.2.1, (9.3)–(9.16), printed p. 256–260",
+      "pdf_page": 270,
+      "lean": "DSP.Polyphase.polyphase_decomp, DSP.Polyphase.polyphase_matrix, DSP.blockDelay_polyphase, DSP.inPhase_polyphase",
       "aliases": [
         "polyphase decomposition",
         "pseudo-circulant matrix",
-        "polyphase components"
+        "polyphase components",
+        "sub-sequence",
+        "polyphase matrix"
       ],
       "definition": "Split h into L polyphase components H_r(m) = h(Lm + r). In the L-parallel filter, output phase i gets H_{i−p}·X_p for input phases p ≤ i and z_B^{−1}H_{L+i−p}·X_p for p > i: a pseudo-circulant L×L transfer matrix.",
       "facts": [
         "blockDelay_polyphase: tap j = Lm + r of output phase i has block delay m + [r > i] (Lean, proved)",
-        "inPhase_polyphase: and reads input phase (i − r) mod L (Lean, proved)"
+        "inPhase_polyphase: and reads input phase (i − r) mod L (Lean, proved)",
+        "polyphase_decomp: H(z) = Σ z^{−i}·H_i(z^L), for every causal sequence (finite or IIR) and every L, over any commutative ring (Lean, proved; (9.13)–(9.14))",
+        "polyphase_mul, polyphase_matrix: the polyphase components of H·X are the pseudocirculant matrix times those of X (Lean, proved; (9.15)–(9.16))",
+        "pseudoCirc_flip: transposing the pseudocirculant matrix = reversing the order of inputs and outputs, the reason (9.27) works (Lean, proved)"
       ]
     },
     {
@@ -1769,7 +1774,10 @@
         "reduced-complexity parallel FIR",
         "fast parallel filter",
         "Karatsuba",
-        "Fig. 3.18(c)"
+        "Fig. 3.18(c)",
+        "transposed parallel filter",
+        "2-parallel fast filter",
+        "3-parallel fast filter"
       ],
       "definition": "An L-parallel FIR filter that computes the block of L outputs with fewer than L² sub-filters, trading multiplications for pre/post additions. Fig. 3.18(c) \"requires 6 multipliers as opposed to 8 required by the parallel filter in Fig. 3.18(b)\" (p. 80 [97]); \"the L-parallel filter can be implemented using approximately (2L − 1) filtering operations of length (N/L)\" (p. 260 [274]). The 2-parallel FFA is Y₀ = H₀X₀ + z⁻¹H₁X₁, Y₁ = (H₀+H₁)(X₀+X₁) − H₀X₀ − H₁X₁ (9.18). In Lean an FFA is a bilinear algorithm (A, B, C) and one theorem proves every valid one correct for every N.",
       "facts": [
@@ -1779,7 +1787,11 @@
         "ffa23_mults: 3ᵃ·6ᵇ·N/L multipliers; example921: 72 multipliers, 96/98 adders (Lean, proved)",
         "ffa2_nonlinear_fails: needs bilinear sub-filters; a squaring sub-system breaks it (Lean, proved)",
         "ex343_root, ex343_ratio: Example 3.4.3 power 43.61 % (Lean, proved)",
-        "FastFIR.ffa_any_length / nested_any_length: every valid FFA (and every nesting) computes every N-tap filter for ANY N, by zero-padding to a multiple of L (Lean, proved)"
+        "FastFIR.ffa_any_length / nested_any_length: every valid FFA (and every nesting) computes every N-tap filter for ANY N, by zero-padding to a multiple of L (Lean, proved)",
+        "PFA.correct: every valid fast algorithm is correct over any commutative ring, for finite or infinite h, any length N (Lean, proved)",
+        "PFA.transpose_valid: the transposed parallel filter (9.27)–(9.29), Fig. 9.5 computes the same outputs, for every fast algorithm (Lean, proved)",
+        "PFA.ofConv_valid: every valid L × L linear convolution algorithm, fractions included, gives an L-parallel filter (Lean, proved)",
+        "PFA.implS_correct: cascades of any valid algorithms (Lean, proved)"
       ],
       "techniques": []
     },
@@ -2514,6 +2526,202 @@
         "T050"
       ],
       "lean": "DSP.DG.delaySched_iff"
+    },
+    {
+      "id": "strength_reduction",
+      "label": "Algorithmic strength reduction",
+      "kind": "transformation",
+      "status": "proved",
+      "book": "§9.1, printed p. 255",
+      "pdf_page": 269,
+      "lean": "DSP.Arch.StrengthReduces, DSP.Arch.strength_in_context, DSP.Arch.strength_pays_iff",
+      "definition": "Replace strong operations (multiplications) by weaker ones (additions) without changing the function, by sharing substructures: \"Strength reduction leads to a reduction in hardware complexity by exploiting substructure sharing\" (p. 255 [269]). In Lean: b reduces a when both compute the same function and b has fewer multipliers. It saves area exactly when A_A·(added adders) < A_M·(removed multipliers).",
+      "aliases": [
+        "strength reduction",
+        "algorithmic strength reduction",
+        "substructure sharing",
+        "fewer multiplications",
+        "trading multipliers for adders"
+      ],
+      "facts": [
+        "strength_in_context: a strength reduction of a block is one of the whole architecture, wherever the block sits (Lean, proved)",
+        "strength_pays_iff: it saves area iff A_A·Δadders < A_M·Δmultipliers (Lean, proved)",
+        "sym4_eq_sym3, skew4_eq_skew3: every 2 × 2 block with equal or opposite off-diagonal gains needs 3 multiplications, over any commutative ring (Lean, proved)",
+        "fast parallel FIR filters (§9.2) and fast DCTs (§9.3) are its two families in the chapter"
+      ],
+      "techniques": []
+    },
+    {
+      "id": "archmap",
+      "label": "Algorithm-architecture transformation",
+      "kind": "transformation",
+      "status": "proved",
+      "book": "§9.3.1, Example 9.3.1, Fig. 9.13, printed p. 277–282",
+      "pdf_page": 291,
+      "lean": "DSP.Arch.Ctx.replace, DSP.Arch.Derives.sound, DSP.Arch.clocked_replace",
+      "definition": "\"The algorithm-architecture mapping technique works in a hierarchical way to adapt an architecture to a given algorithm or change the algorithm's description in a systematic way\" (p. 277 [291]). In Lean an algorithm is what is computed (a matrix or any function), an architecture is a term built from stages, black boxes, cascades and parallel blocks. Replacing any block by an equivalent one, anywhere, keeps the function; the cost changes by exactly the cost difference of the two blocks; and any sequence of such steps is sound.",
+      "aliases": [
+        "algorithm-architecture mapping",
+        "algorithm architecture transformation",
+        "hierarchical mapping",
+        "block replacement",
+        "graph transformation Fig. 9.13",
+        "context replacement"
+      ],
+      "facts": [
+        "Arch.Ctx.replace: replacing a block by an equivalent one in any context keeps the function; blocks may be nonlinear (Lean, proved)",
+        "Ctx.replace_mults, replace_adds: the cost changes by exactly the difference of the two blocks (Lean, proved)",
+        "Derives.sound: any number of steps (Lean, proved)",
+        "clocked_replace: also inside a clocked circuit with registers and feedback loops (Lean, proved)",
+        "equiv_of_implements: two architectures of the same matrix are interchangeable (Lean, proved)",
+        "Fig. 9.13(a)–(d): xc_eq_xc3, rot_eq_xc_reversed, rot_rot, rot_quarter (Lean, proved)",
+        "fig914_derives: Fig. 9.14 reached from its 16-multiplier form by replacing three rotators in place (Lean, proved)"
+      ],
+      "techniques": []
+    },
+    {
+      "id": "rotator",
+      "label": "Rotator and XC± blocks",
+      "kind": "structure",
+      "status": "proved",
+      "book": "(9.55), Fig. 9.11, 9.13, printed p. 279–281",
+      "pdf_page": 293,
+      "lean": "DSP.Arch.rot, DSP.Arch.xc, DSP.Arch.rot_eq_rot3",
+      "definition": "The rotator computes (x cos θ − y sin θ, x sin θ + y cos θ) (9.55). XC± computes (a·x + b·y, b·x − a·y); a rotator is XC± with a = sin θ, b = cos θ and reversed outputs. Four multiplications and two additions directly; three and three when b·(x ± y) is shared (Fig. 9.13(a)).",
+      "aliases": [
+        "rotator",
+        "plane rotation",
+        "Givens rotation",
+        "XC block",
+        "butterfly",
+        "X± block",
+        "complex multiplication"
+      ],
+      "facts": [
+        "rot_eq_rot3: 4 → 3 multiplications for any two coefficients, no trigonometry needed (Lean, proved)",
+        "rot_rot: cascaded rotators add their angles (Lean, proved)",
+        "rot_quarter: the π/4 rotator needs 2 multiplications (Lean, proved)"
+      ],
+      "techniques": []
+    },
+    {
+      "id": "subfilter",
+      "label": "Sub-filters of a parallel FIR filter",
+      "kind": "structure",
+      "status": "proved",
+      "book": "§9.2.1–9.2.2, printed p. 256–264",
+      "pdf_page": 270,
+      "lean": "DSP.Polyphase.subLen_sum, DSP.PFA.subTaps, DSP.PFA.correct",
+      "definition": "The short filters an L-parallel FIR filter is made of. Plain: the L polyphase components H_i(m) = h(Lm + i), each used L times. Fast: M < L² filters whose taps are sums such as H₀ + H₁ or H₀ − H₁, computed once. For N taps, H_i has ⌊(N + L − 1 − i)/L⌋ taps.",
+      "aliases": [
+        "subfilter",
+        "sub-filter",
+        "sub-filters",
+        "subfilters",
+        "polyphase sub-filter",
+        "H0 + H1",
+        "H0 - H1"
+      ],
+      "facts": [
+        "subLen_sum: the sub-filter lengths add up to N, for every N and L (Lean, proved)",
+        "plain_mults: L·N multiplications for the plain filter, any N and L (Lean, proved)",
+        "ffa2d_valid: the 2-parallel filter from H₀, H₁ and H₀ − H₁ (p. 262 [276], Problem 1), better for narrow-band low-pass filters (Lean, proved)",
+        "PFA.transpose_subfilters: the transposed filter uses the same sub-filters (Lean, proved)"
+      ],
+      "techniques": []
+    },
+    {
+      "id": "orth_transform",
+      "label": "Orthogonal transform",
+      "kind": "system",
+      "status": "proved",
+      "book": "§9.3, printed p. 277",
+      "pdf_page": 291,
+      "lean": "DSP.OrthTransform, DSP.OrthTransform.inv_fwd, DSP.OrthTransform.parseval",
+      "definition": "An n-point transform y = T·x whose inverse is a scaled transpose: x(i) = Σ_k T(k, i)·w(k)·y(k). \"The DCT is an orthogonal transform, i.e., the transformation matrix for IDCT is a scaled version of the transpose of that for the DCT and vice versa\" (p. 277 [291]).",
+      "aliases": [
+        "orthogonal transform",
+        "orthogonal matrix",
+        "unitary transform",
+        "Parseval",
+        "energy preservation",
+        "2-D transform",
+        "separable transform"
+      ],
+      "facts": [
+        "inv_fwd, fwd_inv: perfect reconstruction both ways (Lean, proved)",
+        "parseval: inner products and energy are kept, with the weights w (Lean, proved)",
+        "inv2_fwd2: the 2-D transform (rows, then columns) is inverted the same way (Lean, proved)",
+        "inverse_by_transposition: the transposed flow graph of any architecture for T is an architecture for the inverse (Lean, proved)"
+      ],
+      "techniques": []
+    },
+    {
+      "id": "dct",
+      "label": "Discrete cosine transform (DCT)",
+      "kind": "system",
+      "status": "proved",
+      "book": "(9.46), (9.48), printed p. 277",
+      "pdf_page": 291,
+      "lean": "DSP.DCT.D, DSP.DCT.orth",
+      "definition": "X(k) = e(k) Σ_{n<N} x(n)·cos((2n+1)kπ/2N), with e(0) = 1/√2 and e(k) = 1 otherwise (9.46). In Lean the cosines are any sequence with c(0) = 1, 2c(a)c(b) = c(a+b) + c(a−b), c(N) = 0 in a commutative ring, so results are exact; for N = 2^k such a sequence is constructed over square-root towers of ℚ.",
+      "aliases": [
+        "DCT",
+        "discrete cosine transform",
+        "DCT-II",
+        "8-point DCT",
+        "image compression transform"
+      ],
+      "facts": [
+        "DCT.orth: orthogonal with weights 2/N, for every N (Lean, proved)",
+        "direct_cost: N(N − 1) + 1 multiplications directly, 57 for N = 8 (Lean, proved; see erratum E19)",
+        "evenOdd_correct, evenOdd_cost: (N² + 2)/3 multiplications for every N = 2^m, 22 for N = 8 (Fig. 9.10, 9.12; Lean, proved)",
+        "fig914_correct, fig914_cost: 13 multiplications and 31 additions for N = 8 (Fig. 9.14; Lean, proved)",
+        "CosSeq.exists_pow_two: exact cosines exist for every N = 2^k (Lean, proved)"
+      ],
+      "techniques": []
+    },
+    {
+      "id": "idct",
+      "label": "Inverse DCT",
+      "kind": "system",
+      "status": "proved",
+      "book": "(9.47), printed p. 277",
+      "pdf_page": 291,
+      "lean": "DSP.DCT.idct_dct, DSP.DCT.idct_of_dct",
+      "definition": "x(n) = (2/N) Σ_k e(k)·X(k)·cos((2n+1)kπ/2N) (9.47). \"The IDCT can be obtained by 'transposing' the DCT\" (p. 277 [291]): reverse the flow graph.",
+      "aliases": [
+        "IDCT",
+        "inverse discrete cosine transform",
+        "DCT-III"
+      ],
+      "facts": [
+        "idct_dct: (9.47) recovers x for every N (Lean, proved)",
+        "idct_of_dct: every DCT architecture, transposed, is an inverse DCT architecture with the same number of multiplications (Lean, proved)"
+      ],
+      "techniques": []
+    },
+    {
+      "id": "fast_dct",
+      "label": "Fast DCT (decimation in frequency)",
+      "kind": "transformation",
+      "status": "proved",
+      "book": "§9.3.2, (9.56)–(9.73), Fig. 9.16, 9.17, printed p. 281–286",
+      "pdf_page": 295,
+      "lean": "DSP.DCT.fast_correct, DSP.DCT.fast_cost",
+      "definition": "A 2^m-point DCT from two 2^(m−1)-point DCTs: butterflies on x(n), x(N−1−n), gains 1/(2cos((2n+1)π/2N)) on the differences, and additions of neighbouring outputs. \"This algorithm reduces the number of multiplications to about (N/2) log₂ N\" (p. 281 [295]).",
+      "aliases": [
+        "fast DCT",
+        "fast cosine transform",
+        "decimation in frequency",
+        "Lee algorithm",
+        "fast IDCT"
+      ],
+      "facts": [
+        "fast_correct: computes (9.46) for every N = 2^m (Lean, proved)",
+        "fast_cost: exactly (N/2)·log₂N + 1 multiplications and (3N/2)·log₂N − N + 1 additions; 13 and 29 for N = 8 (Lean, proved)"
+      ],
+      "techniques": []
     }
   ],
   "edges": [
@@ -3721,6 +3929,81 @@
       "from": "dg_delays",
       "to": "dg",
       "rel": "acts-on"
+    },
+    {
+      "from": "archmap",
+      "to": "strength_reduction",
+      "rel": "applies"
+    },
+    {
+      "from": "archmap",
+      "to": "dct",
+      "rel": "acts-on"
+    },
+    {
+      "from": "strength_reduction",
+      "to": "mult",
+      "rel": "reduces"
+    },
+    {
+      "from": "fastfir",
+      "to": "strength_reduction",
+      "rel": "is-a"
+    },
+    {
+      "from": "fastfir",
+      "to": "subfilter",
+      "rel": "built-from"
+    },
+    {
+      "from": "subfilter",
+      "to": "polyphase",
+      "rel": "derived-from"
+    },
+    {
+      "from": "rotator",
+      "to": "strength_reduction",
+      "rel": "example-of (proved)"
+    },
+    {
+      "from": "dct",
+      "to": "orth_transform",
+      "rel": "is-a"
+    },
+    {
+      "from": "idct",
+      "to": "dct",
+      "rel": "transpose-of"
+    },
+    {
+      "from": "dct",
+      "to": "rotator",
+      "rel": "built-from"
+    },
+    {
+      "from": "fast_dct",
+      "to": "dct",
+      "rel": "realizes (proved)"
+    },
+    {
+      "from": "fast_dct",
+      "to": "strength_reduction",
+      "rel": "is-a"
+    },
+    {
+      "from": "orth_transform",
+      "to": "linear",
+      "rel": "is"
+    },
+    {
+      "from": "transpose",
+      "to": "idct",
+      "rel": "produces"
+    },
+    {
+      "from": "dct",
+      "to": "dsp",
+      "rel": "is-a"
     }
   ]
 }

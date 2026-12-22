@@ -27,6 +27,7 @@ RULES_EGG = API / "rules.egg"
 FIG318_JSON = API / "fig318.json"
 PPA_JSON = API / "ppa.json"
 FASTCONV_JSON = API / "fastconv.json"
+DCT_JSON = API / "dct.json"
 CATALOG = HERE / "static" / "transformations.json"
 LEAN_DIR = Path(os.environ.get("LEAN_DIR", HERE.parent / "lean"))
 HASH_KEYS = ("source_sha256", "content_sha256")
@@ -90,6 +91,8 @@ def check_export(lean_dir: Path = LEAN_DIR) -> list[str]:
         errs.append("ppa.json is older than the Lean sources: run python tools/rules_export.py --write")
     if FASTCONV_JSON.exists() and src is not None and json.loads(FASTCONV_JSON.read_text()).get("source_sha256") != src:
         errs.append("fastconv.json is older than the Lean sources: run python tools/rules_export.py --write")
+    if DCT_JSON.exists() and src is not None and json.loads(DCT_JSON.read_text()).get("source_sha256") != src:
+        errs.append("dct.json is older than the Lean sources: run python tools/rules_export.py --write")
     ids = [r["id"] for r in data.get("rules", [])]
     if len(set(ids)) != len(ids):
         errs.append("duplicate rule ids in the export")
@@ -159,7 +162,8 @@ GLOBAL_OPS = [
      "params": {"ffa": "plain2 … plain8 (p-parallel); applies to an N-tap direct-form FIR with p | N"}, "function_metric": "function"},
     {"id": "fastfir", "catalogue": "fastfir", "apply": "fastfir",
      "relation": "fast parallel FIR (FFA, Fig. 3.18(c)): output j of block k is y(pk + j)",
-     "params": {"ffa": "2 | 3 (2-FFA, 3-FFA); applies to an N-tap direct-form FIR with p | N"}, "function_metric": "function"},
+     "params": {"ffa": "2 | 3 | 2d (2-FFA, 3-FFA, 2-FFA with H₀ − H₁); applies to an N-tap direct-form FIR with p | N",
+                "transposed": "true: the transposed fast filter (DSP.PFA.transpose_valid), default false"}, "function_metric": "function"},
     {"id": "fastconv", "catalogue": "fastfir", "apply": "fastconv",
      "relation": "L-parallel FIR from an L × L fast convolution algorithm (Cook–Toom, Winograd, iterated; FastConv) used as an FFA: "
                  "output j of block k is y(Lk + j) (FastFIR.ffa_correct)",
@@ -170,6 +174,11 @@ GLOBAL_OPS = [
      "relation": "systolic array of the FIR DG (Ch. 7): the same outputs, a fixed number of samples later (DG.firArray_correct)",
      "params": {"design": "B1 | F | W2 | dualW2 (weights stay, HUE 1)", "d": "or projection vector", "p": "processor vector", "s": "scheduling vector"},
      "function_metric": "array_function"},
+    {"id": "archmap", "catalogue": "archmap", "apply": "archmap",
+     "relation": "same outputs for every input: a block, or the whole transform, is replaced by an equivalent architecture (Arch.Ctx.replace, Arch.equiv_of_implements)",
+     "params": {"rule": "three_mult (any SFG: 4-multiplier 2 × 2 blocks → 3 multipliers, Fig. 9.13(a)) | structure (a DCT or inverse DCT graph, recognised by its exact matrix)",
+                "blocks": "three_mult: list of block ids u,v>p,q (default: every block found)",
+                "structure": "structure: direct | evenodd | rotators | fig914 | fast"}, "function_metric": "function"},
 ]
 
 
@@ -289,6 +298,9 @@ def _checks(op: str, graph: dict, params: dict, t_mult: float = 2.0, t_add: floa
         except (dependence.DGError, ValueError, TypeError) as e:
             ck = [{"id": "mapping", "ok": False, "detail": str(e)}]
         c += ck
+    elif op == "archmap":
+        import dct
+        c += dct.checks(graph, params)
     elif op == "retime":
         r = {str(k): int(v) for k, v in (params.get("r") or {}).items()}
         ids = {n["id"] for n in nodes}
@@ -303,6 +315,9 @@ def _checks(op: str, graph: dict, params: dict, t_mult: float = 2.0, t_add: floa
 
 def _apply_algorithm(op: str, graph: dict, params: dict) -> dict:
     """The graphs of the Ch. 7 / Ch. 8 steps (preconditions already checked by _checks)."""
+    if op == "archmap":
+        import dct
+        return dct.apply(graph, params)
     taps = graphs.fir_taps(graph)
     if op == "fastconv":
         import fastconv
@@ -334,7 +349,7 @@ def apply_global(op: str, graph: dict, params: dict | None = None, analyze: bool
            "checks": checks, "metrics": meta["metrics"]}
     if valid:
         try:
-            g2 = _apply_algorithm(op, graph, params) if op in ("fastconv", "systolic") else \
+            g2 = _apply_algorithm(op, graph, params) if op in ("fastconv", "systolic", "archmap") else \
                 graphs.transform(graph, meta["apply"], **({**params, "t_mult": t_mult} if op == "split" else {**params, "t_mult": t_mult, "t_add": t_add} if op == "fold" else params))
         except graphs.GraphError as e:
             return {**out, "valid": False, "safe": False, "error": str(e)}
@@ -387,6 +402,13 @@ def neighbours(graph: dict, t_mult: float = 2.0, t_add: float = 1.0, max_nodes: 
             cands.append(("parallel", {"ffa": f"plain{L}"}, f"{L}-parallel (plain block)"))
         for f in ("2", "3"):
             cands.append(("fastfir", {"ffa": f}, f"fast FIR {f}-parallel (FFA)"))
+    import dct
+    if dct.find_blocks(graph):
+        cands.append(("archmap", {"rule": "three_mult"}, "3-multiplier form of every 2 × 2 block (Fig. 9.13(a))"))
+    who = dct.identify(graph)
+    if who["ok"]:
+        for e in dct.entries(who["N"]):
+            cands.append(("archmap", {"rule": "structure", "structure": e["structure"]}, f"map to: {e['name']}"))
     try:
         arr = _arrivals(graph, t_mult, t_add)
         sfg_ids = [n["id"] for n in nodes]

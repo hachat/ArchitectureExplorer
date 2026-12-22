@@ -16,6 +16,7 @@ The input node is a source that delivers x(l) at time N·l (order 0, P = 0); the
 from __future__ import annotations
 
 import math
+import re
 from collections import defaultdict
 
 import graphs as G
@@ -29,7 +30,9 @@ class FoldError(G.GraphError):
 
 def op_dfg(graph: dict, t_mult: float = 2.0, t_add: float = 1.0) -> dict:
     """The DFG with operation nodes only: branch points (1-input pass nodes) are wires and are contracted, their delays
-    added to the edges through them."""
+    added to the edges through them and their signs multiplied (an edge with sign −1 is subtracted at its adder). A sum of
+    k > 2 values is k − 1 two-input additions, and an output that sums is an adder followed by the output terminal, so
+    every operation fits one unit and every output is sampled."""
     d = G.to_dfg(graph, t_mult, t_add)
     nodes = {n["id"]: dict(n) for n in d["nodes"]}
     if any(n.get("op") == "mult2" for n in nodes.values()):
@@ -44,12 +47,49 @@ def op_dfg(graph: dict, t_mult: float = 2.0, t_add: float = 1.0) -> dict:
         edges = [e for e in edges if e["to"] != p and e["from"] != p]
         if ins:
             for o in outs:
-                edges.append({"from": ins[0]["from"], "to": o["to"], "delay": ins[0]["delay"] + o["delay"]})
+                edges.append({"from": ins[0]["from"], "to": o["to"], "delay": ins[0]["delay"] + o["delay"],
+                              **_sign(ins[0].get("sign", 1) * o.get("sign", 1))})
         del nodes[p]
-    for n in nodes.values():
-        if n.get("op") == "add" and n.get("port") == "output":
-            pass
+    for v in [v for v, n in nodes.items() if n.get("op") == "add" and n.get("port") == "output"]:
+        s, n = f"Σ{v}", nodes.pop(v)
+        nodes[s] = {**n, "id": s, "port": None}
+        nodes[v] = {"id": v, "op": "output", "time": 0}
+        edges = [{**e, "to": s} if e["to"] == v else e for e in edges] + [{"from": s, "to": v, "delay": 0}]
+    for v in [v for v, n in nodes.items() if n.get("op") == "add"]:
+        ins = [e for e in edges if e["to"] == v]
+        if len(ins) <= 2:
+            continue
+        # inputs of the tightest loops (fewest delays around) join last, so splitting the sum adds the least work to a loop
+        loop = _least_delay(edges, v)
+        ins.sort(key=lambda e: -(loop.get(e["from"], math.inf) + e["delay"]))
+        edges = [e for e in edges if e["to"] != v]
+        acc = ins[0]
+        for i, e in enumerate(ins[1:]):
+            last = i == len(ins) - 2
+            t = v if last else f"{v}#{i + 1}"
+            if not last:
+                nodes[t] = {"id": t, "op": "add", "inputs": 2, "time": t_add}
+            edges += [{**acc, "to": t}, {**e, "to": t}]
+            acc = {"from": t, "delay": 0}
+        nodes[v] = {**nodes[v], "inputs": 2, "time": t_add}
     return {"nodes": list(nodes.values()), "edges": edges}
+
+
+def _least_delay(edges: list[dict], src: str) -> dict[str, int]:
+    """Fewest delays on a path from src to every node it reaches."""
+    d = {src: 0}
+    todo = [src]
+    while todo:
+        u = todo.pop()
+        for e in edges:
+            if e["from"] == u and d[u] + e["delay"] < d.get(e["to"], math.inf):
+                d[e["to"]] = d[u] + e["delay"]
+                todo.append(e["to"])
+    return d
+
+
+def _sign(s: int) -> dict:
+    return {"sign": -1} if s == -1 else {}
 
 
 def _kind(n: dict) -> str | None:
@@ -226,13 +266,15 @@ def plan(graph: dict, N: int, sets: dict | None = None, pipelined: bool = True, 
     def DF(e, w=None):
         return N * (e["delay"] if w is None else w) - Pof(e["from"]) + order(e["to"]) - order(e["from"])
 
-    table = [{"from": e["from"], "to": e["to"], "w": e["delay"], "DF": DF(e)} for e in dfg["edges"]]
+    table = [{"from": e["from"], "to": e["to"], "w": e["delay"], "DF": DF(e), **_sign(e.get("sign", 1))} for e in dfg["edges"]]
     neg = [t for t in table if t["DF"] < 0]
     ins = [v for v, n in nodes.items() if n.get("op") == "input"]
     outs = [v for v, n in nodes.items() if n.get("op") == "output"]
     r = {v: 0 for v in nodes}
     if neg:
         cons = [(e["from"], e["to"], DF(e) // N) for e in dfg["edges"]]   # (6.5): r(U) − r(V) ≤ ⌊D_F/N⌋
+        # the terminals of one block stay together: all inputs share one r, all outputs share one latency
+        cons += [(q, w, 0) for io in (ins, outs) for a, b in zip(io, io[1:]) for q, w in ((a, b), (b, a))]
         sol = _bellman_ford(list(nodes), cons)
         why = ""
         if sol is None:
@@ -304,14 +346,14 @@ def fold(graph: dict, N: int, sets: dict | None = None, pipelined: bool = True, 
     for t in p["table"]:
         a, b = unit(t["from"]), unit(t["to"])
         sw = (sets[t["to"]][1] if t["to"] in sets else 0)
-        key = (a, b, t["DF_r"], sw)
+        key = (a, b, t["DF_r"], sw, t.get("sign", 1))
         if key in seen:
             continue
         seen.add(key)
-        fedges.append({"from": a, "to": b, "delay": t["DF_r"], "switch": f"{N}l+{sw}"})
+        fedges.append({"from": a, "to": b, "delay": t["DF_r"], "switch": f"{N}l+{sw}" + (" (−)" if t.get("sign") == -1 else "")})
     return {"kind": "folded", "name": f"folded N = {N}", "N": N, "P": p["P"], "clock": p["clock"], "pipelined": p["pipelined"],
             "nodes": gnodes, "edges": fedges, "ops": ops, "io": io,
-            "folded_edges": [{"from": t["from"], "to": t["to"], "w": t["w_r"], "DF": t["DF_r"]} for t in p["table"]],
+            "folded_edges": [{"from": t["from"], "to": t["to"], "w": t["w_r"], "DF": t["DF_r"], **_sign(t.get("sign", 1))} for t in p["table"]],
             "r": p["r"], "latency": p["latency"], "unit_registers": p["unit_registers"], "min_registers": p["min_registers"],
             "lifetimes": p["lifetimes"], "live": p["live"],
             "counts": {"mult_ops": sum(1 for v in ops.values() if v["op"] == "mult"), "add_ops": sum(1 for v in ops.values() if v["op"] == "add")}}
@@ -321,29 +363,34 @@ def metrics(fg: dict, unit_ns: float = 1.0, word_bits: int = 16, area_mult=None,
     """Graph metrics of a folded architecture (units, registers, clock, sample period N·clock)."""
     mult_units = sum(1 for n in fg["nodes"] if n["op"] == "mult")
     add_units = sum(1 for n in fg["nodes"] if n["op"] == "add")
-    T = fg["N"] * fg["clock"]
+    L = max(1, sum(1 for op in fg["io"].values() if op == "input"))   # samples per iteration (a block transform takes several)
+    T = fg["N"] * fg["clock"] / L
     thr = 1.0 / (T * unit_ns * 1e-9) if T > 0 else None
     am = G.area_model(word_bits, area_mult, area_add, area_reg)
     c = fg["counts"]
     return {"values": {
-        "multipliers": mult_units, "adders": add_units, "macs": c["mult_ops"], "ops_per_sample": c["mult_ops"] + c["add_ops"],
+        "multipliers": mult_units, "adders": add_units, "macs": c["mult_ops"] / L, "ops_per_sample": (c["mult_ops"] + c["add_ops"]) / L,
         "delays": fg["unit_registers"], "registers": fg["min_registers"], "critical_path": fg["clock"], "iteration_bound": None,
-        "parallelism": 1, "folding_factor": fg["N"], "clock_period": fg["clock"], "sample_period": T,
+        "parallelism": L, "folding_factor": fg["N"], "clock_period": fg["clock"], "sample_period": T,
         "throughput": thr, "data_rate": thr * word_bits if thr else None,
         "concurrency": round((c["mult_ops"] + c["add_ops"]) / max(1, mult_units + add_units) / fg["N"], 3),
         "area": am["A_M"] * mult_units + am["A_A"] * add_units + am["A_R"] * fg["unit_registers"]},
         "details": {"critical_path_nodes": []},
-        "notes": [f"Folded architecture, N = {fg['N']}: each unit does N operations per sample; clock {fg['clock']:g} u.t., "
-                  f"sample period N·clock = {T:g} u.t. Registers: {fg['unit_registers']} as one chain per unit (Fig. 6.4), "
+        "notes": [f"Folded architecture, N = {fg['N']}: each unit does N operations per {'block of ' + str(L) + ' samples' if L > 1 else 'sample'}; clock {fg['clock']:g} u.t., "
+                  f"sample period N·clock{f'/{L}' if L > 1 else ''} = {T:g} u.t. Registers: {fg['unit_registers']} as one chain per unit (Fig. 6.4), "
                   f"{fg['min_registers']} after register minimization (lifetime analysis, §6.3)."]}
 
 
 def simulate(fg: dict, x: list[float], samples: int | None = None) -> list[float]:
     """Run the folded hardware step by step (Fig. 6.2(b)): unit H_U writes its result at N·l + u + P_U onto its output
-    bus; edge U → V delivers the bus value D_F steps later, switched into H_V at N·l + v. Returns y(l) at the output."""
+    bus; edge U → V delivers the bus value D_F steps later, switched into H_V at N·l + v. Returns y(l) at the output;
+    with several terminals, iteration l takes x(Ll + j) at input j and gives y(Ll + j) at output j."""
     N, P = fg["N"], fg["P"]
     ops, io = fg["ops"], fg["io"]
-    L = samples or len(x)
+    num = lambda v: int(re.search(r"(\d*)$", v).group(1) or 0)   # noqa: E731
+    xs, ys = (sorted([v for v, op in io.items() if op == k], key=num) for k in ("input", "output"))
+    B = max(1, len(xs))
+    L = samples or -(-len(x) // B)
     ins = defaultdict(list)
     for e in fg["folded_edges"]:
         ins[e["to"]].append(e)
@@ -355,13 +402,12 @@ def simulate(fg: dict, x: list[float], samples: int | None = None) -> list[float
     def read(e, l):
         v = e["to"]
         t = N * l + (ops[v]["order"] if v in ops else 0) - e["DF"]
-        return bus.get((unit(e["from"]), t), 0.0)
+        return e.get("sign", 1) * bus.get((unit(e["from"]), t), 0.0)
     events = sorted([(ops[v]["order"], v) for v in ops])
     y = []
     for l in range(L):
-        for v, op in io.items():
-            if op == "input":
-                bus[(v, N * l)] = x[l] if l < len(x) else 0.0
+        for j, v in enumerate(xs):
+            bus[(v, N * l)] = x[B * l + j] if B * l + j < len(x) else 0.0
         # every unit fires its nodes at N·l + order; results appear P steps later, after every read of this period
         # that could need them (D_F ≥ 0 keeps reads at or after the write time)
         for _, v in events:
@@ -371,7 +417,6 @@ def simulate(fg: dict, x: list[float], samples: int | None = None) -> list[float
             key = (o["unit"], N * l + o["order"] + P[o["op"]])
             assert key not in bus, f"bus conflict at {key}"
             bus[key] = val
-        for v, op in io.items():
-            if op == "output":
-                y.append(sum(read(e, l) for e in ins[v]))
+        for v in ys:
+            y.append(sum(read(e, l) for e in ins[v]))
     return y

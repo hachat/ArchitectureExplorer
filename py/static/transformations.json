@@ -910,7 +910,15 @@
     "FastFIR.ffa2_nonlinear_fails",
     "FastFIR.ffa_any_length",
     "FastFIR.nested_any_length",
-    "FastFIR.firF_pad"
+    "FastFIR.firF_pad",
+    "Polyphase.polyphase_matrix",
+    "PFA.correct_serial",
+    "PFA.transpose_valid",
+    "PFA.ofConv_valid",
+    "PFA.ofFFA_valid",
+    "PFA.implS_correct",
+    "FastFIR.ffa2d_valid",
+    "FastFIR.ffa2T_correct"
    ],
    "book": [
     {
@@ -942,6 +950,26 @@
      "what": "cascading FFAs eqs. 9.35–9.36, Example 9.2.1",
      "printed": 268,
      "pdf": 282
+    },
+    {
+     "what": "§9.2.1 polyphase decomposition, pseudocirculant matrix (9.16)",
+     "printed": 260,
+     "pdf": 274
+    },
+    {
+     "what": "H₀ − H₁ variant for narrow-band low-pass filters",
+     "printed": 262,
+     "pdf": 276
+    },
+    {
+     "what": "§9.2.2.2 parallel filters by transposition, (9.27)–(9.29)",
+     "printed": 264,
+     "pdf": 278
+    },
+    {
+     "what": "§9.2.2.3 from linear convolutions",
+     "printed": 265,
+     "pdf": 279
     }
    ],
    "techniques": [],
@@ -974,6 +1002,21 @@
      "system": "any L, nesting FFAs and plain steps",
      "lean": "FastFIR.nested_any",
      "hardware": "Π Mᵢ sub-filters of N/L taps"
+    },
+    {
+     "system": "2-parallel with H₀ − H₁ (p. 262)",
+     "lean": "FastFIR.ffa2d_valid",
+     "hardware": "3 sub-filters of N/2 taps; fewer nonzero bits for narrow-band low-pass filters"
+    },
+    {
+     "system": "transposed form of any of them (Fig. 9.5)",
+     "lean": "PFA.transpose_valid",
+     "hardware": "the same sub-filters, reversed order of the block"
+    },
+    {
+     "system": "any L × L linear convolution algorithm, fractions included",
+     "lean": "PFA.ofConv_valid",
+     "hardware": "as many sub-filters as the algorithm has multiplications"
     }
    ],
    "metrics": {
@@ -1061,9 +1104,10 @@
    },
    "pending": "transposed FFA (§9.2.2.3); the negacyclic/cyclic (z = ±1) instance for polynomial modular multiplication (Parhi, Asilomar 2025); Cook–Toom tables with rational coefficients",
    "iir": {
-    "verdict": "not-applicable",
-    "note": "FFAs implement firF of a finite tap list; a first-order IIR with a ≠ 0 equals no finite FIR (impulse response a^n never ends).",
+    "verdict": "valid-restricted",
+    "note": "The polyphase identities hold for infinite impulse responses too (PFA.correct takes any causal h), but the sub-filters are then infinite; a finite FIR sub-filter structure needs a finite h (SFG.iir1_not_fir).",
     "lean": [
+     "PFA.correct",
      "SFG.iir1_not_fir"
     ]
    }
@@ -2398,6 +2442,236 @@
    "iir": {
     "verdict": "not-applicable",
     "note": "acts on a finite (block) linear or cyclic convolution, i.e. an FIR computation; an IIR filter is not a finite convolution (SFG.iir1_not_fir). Recursion is outside Ch. 8.",
+    "lean": [
+     "SFG.iir1_not_fir"
+    ]
+   }
+  },
+  {
+   "id": "archmap",
+   "name": "Algorithm-architecture transformation (block replacement)",
+   "onto": "archmap",
+   "status": "proved",
+   "level": [
+    "algorithm",
+    "architecture",
+    "SFG"
+   ],
+   "parameters": [
+    {
+     "name": "C",
+     "meaning": "the context: everything around the replaced block"
+    },
+    {
+     "name": "a, b",
+     "meaning": "the old and the new block, computing the same function"
+    }
+   ],
+   "precondition": "a and b have the same inputs, outputs and function (Arch.Equiv). For linear blocks: the same matrix (Arch.equiv_of_implements). The block holds no registers; the circuit around it may.",
+   "preserves": {
+    "function": "exactly: every output at every clock, in any context, with registers and loops (Arch.Ctx.replace, Arch.clocked_replace)",
+    "latency_samples": "unchanged"
+   },
+   "metrics": {
+    "function": {
+     "formula": "y_b(n) = y_a(n)",
+     "status": "proved-general",
+     "lean": [
+      "Arch.Ctx.replace",
+      "Arch.Derives.sound",
+      "Arch.clocked_replace"
+     ]
+    },
+    "multipliers": {
+     "formula": "M_new = M_old − M(a) + M(b)",
+     "status": "proved-general",
+     "lean": [
+      "Arch.Ctx.replace_mults"
+     ],
+     "example": {
+      "value": "8-point DCT: 57 → 22 → 16 → 13",
+      "lean": [
+       "DCT.direct_cost",
+       "DCT.evenOdd_cost",
+       "DCT.fig914_cost"
+      ]
+     }
+    },
+    "adders": {
+     "formula": "A_new = A_old − A(a) + A(b)",
+     "status": "proved-general",
+     "lean": [
+      "Arch.Ctx.replace_adds"
+     ],
+     "example": {
+      "value": "each 3-multiplier rotator: one adder more",
+      "lean": [
+       "Arch.xc_cost"
+      ]
+     }
+    },
+    "delays": {
+     "formula": "unchanged",
+     "status": "construction",
+     "lean": [
+      "Arch.clocked"
+     ]
+    },
+    "critical_path": {
+     "formula": "computed on the new graph; the 3-multiplier block adds one T_A to its paths",
+     "status": "tested",
+     "lean": []
+    },
+    "area": {
+     "formula": "smaller iff A_A·(A(b) − A(a)) < A_M·(M(a) − M(b))",
+     "status": "proved-general",
+     "lean": [
+      "Arch.strength_pays_iff"
+     ]
+    }
+   },
+   "lean": [
+    "Arch.Ctx.replace",
+    "Arch.Ctx.replace_mults",
+    "Arch.Ctx.replace_adds",
+    "Arch.Derives.sound",
+    "Arch.clocked_replace",
+    "Arch.equiv_of_implements",
+    "Arch.strength_in_context",
+    "Arch.strength_pays_iff",
+    "Arch.sym4_eq_sym3",
+    "Arch.skew4_eq_skew3",
+    "Arch.xc_eq_xc3",
+    "Arch.rot_eq_xc_reversed",
+    "Arch.rot_eq_rot3",
+    "Arch.rot_rot",
+    "Arch.rot_quarter",
+    "DCT.fig914_derives",
+    "DCT.fig914_correct"
+   ],
+   "variants": [
+    {
+     "system": "any SFG with a 4-multiplier 2 × 2 block",
+     "lean": "Arch.skew4_eq_skew3",
+     "hardware": "one multiplier less, one adder more per block"
+    },
+    {
+     "system": "DCT, N = 2^m, even–odd",
+     "lean": "DCT.evenOdd_correct",
+     "hardware": "(N² + 2)/3 multipliers"
+    },
+    {
+     "system": "8-point DCT, Fig. 9.14",
+     "lean": "DCT.fig914_correct",
+     "hardware": "13 multipliers, 31 adders"
+    },
+    {
+     "system": "DCT, N = 2^m, decimation in frequency",
+     "lean": "DCT.fast_correct",
+     "hardware": "(N/2)·log₂N + 1 multipliers"
+    }
+   ],
+   "book": [
+    {
+     "what": "§9.1 strength reduction, substructure sharing",
+     "printed": 255,
+     "pdf": 269
+    },
+    {
+     "what": "§9.3.1 algorithm-architecture transformation, Example 9.3.1",
+     "printed": 277,
+     "pdf": 291
+    },
+    {
+     "what": "Fig. 9.13 graph transformations",
+     "printed": 281,
+     "pdf": 295
+    },
+    {
+     "what": "Fig. 9.14 final 8-point DCT, 13 multiplications",
+     "printed": 282,
+     "pdf": 296
+    }
+   ],
+   "techniques": [],
+   "examples": [
+    "Example 9.3.1 (8-point DCT): 56 (57 with the factor of X(0)) → 22 → 13 multiplications"
+   ],
+   "iir": {
+    "verdict": "valid",
+    "note": "The replaced block is combinational; the loop registers stay in the context, so recursive circuits keep their outputs (Arch.clocked_replace).",
+    "lean": [
+     "Arch.clocked_replace"
+    ]
+   }
+  },
+  {
+   "id": "transform_transpose",
+   "name": "Inverse transform by transposition",
+   "onto": "orth_transform",
+   "status": "proved",
+   "level": [
+    "algorithm",
+    "architecture"
+   ],
+   "parameters": [
+    {
+     "name": "N",
+     "meaning": "transform size"
+    },
+    {
+     "name": "T, w",
+     "meaning": "orthogonal transform and the weights of its inverse (2/N for the DCT)"
+    }
+   ],
+   "precondition": "T is orthogonal with weights w (OrthTransform); the architecture is linear and implements T",
+   "preserves": {
+    "function": "not the same function: the reversed graph computes Tᵀ, so after scaling by w it is the inverse transform (OrthTransform.inverse_by_transposition)"
+   },
+   "metrics": {
+    "multipliers": {
+     "formula": "unchanged (plus the scaling by w)",
+     "status": "proved-general",
+     "lean": [
+      "Arch.mults_transpose"
+     ]
+    },
+    "adders": {
+     "formula": "A + outputs − inputs; unchanged for an N-point transform",
+     "status": "proved-general",
+     "lean": [
+      "Arch.adds_transpose"
+     ]
+    }
+   },
+   "lean": [
+    "OrthTransform.inverse_by_transposition",
+    "Arch.toMat_transpose",
+    "Arch.mults_transpose",
+    "Arch.adds_transpose",
+    "DCT.idct_of_dct",
+    "DCT.idct_dct",
+    "DCT.orth"
+   ],
+   "book": [
+    {
+     "what": "§9.3 IDCT by transposing the DCT",
+     "printed": 277,
+     "pdf": 291
+    },
+    {
+     "what": "Fig. 9.16, 9.17 fast IDCT and its transpose",
+     "printed": 285,
+     "pdf": 299
+    }
+   ],
+   "techniques": [],
+   "examples": [
+    "Fig. 9.17 from Fig. 9.16, 13 multiplications each"
+   ],
+   "iir": {
+    "verdict": "not-applicable",
+    "note": "A finite block transform; an IIR filter is not one (SFG.iir1_not_fir).",
     "lean": [
      "SFG.iir1_not_fir"
     ]

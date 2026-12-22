@@ -24,6 +24,10 @@
   "url": "py/fastconv.py"
  },
  {
+  "path": "dct.py",
+  "url": "py/dct.py"
+ },
+ {
   "path": "ppa.py",
   "url": "py/ppa.py"
  },
@@ -54,6 +58,10 @@
  {
   "path": "static/api/fastconv.json",
   "url": "py/static/api/fastconv.json"
+ },
+ {
+  "path": "static/api/dct.json",
+  "url": "py/static/api/dct.json"
  },
  {
   "path": "static/transformations.json",

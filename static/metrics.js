@@ -44,7 +44,7 @@
           const m2 = `×₂(${e.from}→${e.to})`;
           N.push({ id: m2, op: "mult2", time: +e.time || 0 });
           E.push({ from: e.from, to: m2, delay: 0 }, { from: m2, to: e.to, delay: e.delay });
-        } else E.push({ from: e.from, to: e.to, delay: e.delay });
+        } else E.push({ from: e.from, to: e.to, delay: e.delay, ...(Number(String(e.gain).replace("−", "-")) === -1 ? { sign: -1 } : {}) });   // a subtracting branch keeps its sign
         return;
       }
       let m = `×(${e.from}→${e.to})`;

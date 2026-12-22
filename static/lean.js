@@ -765,6 +765,8 @@
       <tr><td>Look-ahead / parallel IIR (§10.5)</td><td>first order only</td><td>any state recursion (linear or not, any order) for correctness; linear recursions of any order N get the fixed loop matrix A<sup>L</sup>; every N-th order scalar recursion via the companion form (Example 10.5.3 is N = 2, L = 3)</td><td><code>LookAhead.blockRec_correct</code>, <code>lin_lookahead</code>, <code>blockLin_correct</code>, <code>blockScalar_correct</code></td></tr>
       <tr><td>Cascade reordering</td><td>FIR (convolution) semantics; IIR open</td><td>any two causal LTI systems, recursive SFGs included: every causal LTI system is the convolution with its impulse response</td><td><code>lti_eq_conv</code>, <code>lti_cascade_comm</code>, <code>SFG.iir_cascade_comm</code></td></tr>
       <tr><td>Fast FIR (FFA, nested)</td><td>N a multiple of the block size</td><td>any N (zero-padding to ⌈N/L⌉ taps per sub-filter)</td><td><code>FastFIR.ffa_any_length</code>, <code>nested_any_length</code></td></tr>
+      <tr><td>Polyphase decomposition, parallel and fast FIR, nesting, transposed fast FIR (§9.2)</td><td>integers, finite impulse responses, integer tables</td><td>any commutative ring (e.g. W-bit two's-complement words), infinite impulse responses, tables with fractions or delays when the ring has them</td><td><code>Polyphase.polyphase_matrix</code>, <code>PFA.correct</code>, <code>PFA.implS_correct</code>, <code>PFA.transpose_valid</code>, <code>PFA.ofConv_valid</code></td></tr>
+      <tr><td>Block replacement (Fig. 9.13)</td><td>not formalized</td><td>any block with the same function, in any circuit, clocked and recursive ones included, over any commutative ring</td><td><code>Arch.Ctx.replace</code>, <code>Arch.clocked_replace</code></td></tr>
       <tr><td>Unfolding, folding, node split, block processing of any time-invariant or finite-memory system</td><td>integer signals</td><td>any value type α with a zero (fixed-point words, floating point, bit vectors, tuples)</td><td><code>unfold_sol</code>, <code>Fold.Folding.folded_correct</code>, <code>GDFG.split_sol</code>, <code>blocked_timeInvariant_iff</code>, <code>blockFM_correct</code></td></tr>
       </table>
       <p><b>Already at full scope</b> (no change needed): transposition (every SISO SFG with a source input and a sink output, loops included; nonlinear DFGs fail: <code>squareThenDouble</code>);
@@ -772,9 +774,63 @@
       <p><b>Hypotheses that are essential</b> (each has a counterexample in Lean): linearity for transposition and for FFAs (<code>ffa2_nonlinear_fails</code>); a feed-forward cut for pipelining
       (<code>SFG.iir1Cut_invalid</code>); zero-preserving nodes for retiming/pipelining nonlinear DFGs (<code>GDFG.retime_needs_zero</code>, <code>FnDFG.latch_offset_counterexample</code>);
       a finite impulse response for FIR block structures and FFAs (<code>SFG.iir1_not_fir</code>).</p>
-      <p><b>Still narrower than possible.</b> The linear-algebra theorems (transposition, FIR, FFA, linear look-ahead, LTI) are proved over the integers ℤ; the identities hold in every
+      <p><b>Still narrower than possible.</b> The remaining linear theorems (SFG transposition, the serial FIR SFG, linear look-ahead, LTI) are proved over the integers ℤ; the identities hold in every
       commutative ring (e.g. W-bit two's-complement words, ℤ/2<sup>W</sup>), but the Lean proofs are not yet stated for a general ring. Fast convolution is over ℚ (any field would do).
       The clock-level systolic theorem for DGs with loops, and the metric formulas of a combined cascade graph, are still open.</p>`,
+    strengthfir: `<div class="mathbox">H(z) = Σ<sub>i</sub> z<sup>−i</sup> H<sub>i</sub>(z<sup>L</sup>) &nbsp;·&nbsp; Y = <b>H</b> X, <b>H</b> pseudocirculant &nbsp;·&nbsp; fast: <b>H</b> = Q · diag(A H) · P with fewer than L² sub-filters</div>
+      <p><b>Strength reduction</b> replaces a costly operation by cheaper ones (§9.1, p. 255 [269]). In a parallel FIR filter the costly part is the set of sub-filters, so an algorithm with fewer sub-filters and a few more
+      additions saves area and power at the same sample rate.</p>
+      <p><b>General setting.</b> Signals are power series over <i>any commutative ring</i> R (<code>Ser R</code>, z is the delay): integers, rationals, W-bit two's-complement words. Impulse responses may be infinite.
+      <code>Ser.mul_eq_conv</code> ties the product of series to the convolution used on the other pages.</p>
+      <table class="mtab"><tr><th>Step</th><th>Statement, for every L ≥ 1</th><th>Lean</th></tr>
+      <tr><td>Polyphase decomposition (p. 256–260 [270–274])</td><td>every f is Σ z<sup>i</sup>·f<sub>i</sub>(z<sup>L</sup>), with f<sub>i</sub>(m) = f(Lm + i)</td><td><code>Polyphase.polyphase_decomp</code></td></tr>
+      <tr><td>Block filter as a matrix</td><td>phase j of h·x is row j of the pseudocirculant matrix of the h<sub>i</sub> times the phases of x; the entries above the diagonal carry one block delay</td><td><code>Polyphase.polyphase_matrix</code>, <code>pseudoCirc_flip</code></td></tr>
+      <tr><td>Sub-filters</td><td>phase i of an N-tap filter has ⌈(N − i)/L⌉ taps; together N, so plain L-parallel needs L·N multipliers, also when L does not divide N</td><td><code>Polyphase.phase_support</code>, <code>subLen_sum</code>, <code>plain_mults</code></td></tr>
+      <tr><td>Parallel filter algorithm</td><td>tables (P, A, Q) with entries in Ser R; the finite check <code>Valid</code> implies the right output for all h and x</td><td><code>PFA.correct</code>, <code>PFA.correct_serial</code></td></tr>
+      <tr><td>Transposition (p. 264–266 [278–280])</td><td>reversing a valid algorithm gives a valid algorithm with the same sub-filters</td><td><code>PFA.transpose_valid</code>, <code>transpose_subfilters</code></td></tr>
+      <tr><td>From a fast convolution</td><td>every valid L × L linear convolution (Cook–Toom, Winograd, fractions allowed when R contains them) gives a parallel filter</td><td><code>PFA.ofConv_valid</code></td></tr>
+      <tr><td>Nesting</td><td>any list of valid algorithms, applied one inside the other</td><td><code>PFA.implS_correct</code></td></tr></table>
+      <p><b>Book algorithms.</b> The 2-parallel filter with H₀ + H₁, the 3-parallel one with 6 sub-filters, and the version with H₀ − H₁ (p. 262 [276], <code>FastFIR.ffa2d_valid</code>), which can have smaller coefficients when neighbouring
+      taps are alike. All of them, and their transposed forms, are in the Explorer under <a href="#explorer">Fast FIR</a>, which also lists the taps of every sub-filter.</p>`,
+    archmap: `<div class="mathbox">block a ≡ block b &nbsp;⇒&nbsp; C[a] ≡ C[b] for every surrounding circuit C &nbsp;·&nbsp; a<b>u</b> ± b<b>v</b>, b<b>u</b> ∓ a<b>v</b>: 4 multipliers → 3</div>
+      <p><b>Idea.</b> An algorithm (a factorization of a matrix) and an architecture (a circuit) are two views of one object. A change of the algorithm that keeps the function is a legal change of the circuit, wherever the block sits
+      (§9.3.1, Fig. 9.13, p. 281 [295]).</p>
+      <p><b>The object.</b> <code>Arch R</code>: matrix stages (gain 0, ±1 or a multiplier per branch), arbitrary boxes, one after the other (<code>seq</code>) or side by side (<code>par</code>). It has a function (<code>eval</code>), and
+      multiplier and adder counts read off the structure. R is any commutative ring.</p>
+      <table class="mtab"><tr><th>Result</th><th>Statement</th><th>Lean</th></tr>
+      <tr><td>Replacement</td><td>equivalent blocks can be exchanged in any context, any number of times</td><td><code>Arch.Ctx.replace</code>, <code>Arch.Derives.sound</code></td></tr>
+      <tr><td>Also inside a clocked circuit</td><td>with registers and feedback around the block, every output in every clock stays the same</td><td><code>Arch.clocked_replace</code></td></tr>
+      <tr><td>Exact saving</td><td>the total changes by exactly the difference of the two blocks, for multipliers and for adders</td><td><code>Arch.Ctx.replace_mults</code>, <code>Ctx.replace_adds</code>, <code>strength_in_context</code></td></tr>
+      <tr><td>When it pays</td><td>area drops iff A<sub>M</sub> · (multipliers saved) &gt; A<sub>A</sub> · (adders added)</td><td><code>Arch.strength_pays_iff</code></td></tr>
+      <tr><td>Completeness of the check</td><td>two linear architectures are equivalent as soon as they have the same transfer matrix; this is what the tool computes, exactly</td><td><code>Arch.equiv_of_implements</code></td></tr>
+      <tr><td>Transposition</td><td>the reversed circuit has the transposed matrix, the same multipliers, and adders + inputs = the old adders + outputs</td><td><code>Arch.toMat_transpose</code>, <code>mults_transpose</code>, <code>adds_transpose</code></td></tr></table>
+      <p><b>Mapping rules of Fig. 9.13.</b> Rotator and XC blocks in 4- and 3-multiplier form (<code>Arch.xc_eq_xc3</code>, <code>rot_eq_rot3</code>, <code>rot_eq_xc_reversed</code>), merging two rotators (<code>rot_rot</code>), a rotation by π/4
+      (<code>rot_quarter</code>), and the two shapes the tool looks for in any graph: symmetric [a b; b d] (<code>sym4_eq_sym3</code>) and rotating [a −b; b d] (<code>skew4_eq_skew3</code>), each with 3 multipliers and 3 adders instead of 4 and 2.</p>
+      <p><b>Orthogonal transforms</b> (<code>Arch.OrthTransform</code>): a matrix with orthogonal rows and invertible weights. The inverse is the weighted transpose (<code>inv_fwd</code>, <code>fwd_inv</code>), energy is preserved (<code>parseval</code>),
+      separable 2-D transforms invert (<code>inv2_fwd2</code>), and an architecture of the transform, reversed, computes the inverse (<code>inverse_by_transposition</code>).</p>
+      <p><b>Use it:</b> <a href="#explorer">Explorer</a> › Alg–arch map, MCP <code>apply_global_rewrite</code> with op <code>archmap</code>.</p>`,
+    dct: `<div class="mathbox">X(k) = e(k) Σ<sub>n</sub> x(n) cos((2n + 1)kπ/2N) &nbsp;·&nbsp; x(n) = (2/N) Σ<sub>k</sub> e(k) X(k) cos((2n + 1)kπ/2N) &nbsp;·&nbsp; e(0) = 1/√2, e(k) = 1</div>
+      <p><b>The problem</b> (§9.3, (9.46)–(9.48), p. 277 [291]): given N samples, produce the N outputs X(k), one block per clock. The matrix is <code>DCT.D C r</code>, with r in the place of 1/√2.</p>
+      <p><b>What a cosine is here.</b> The proofs use only the algebra of cosines, so they hold for real numbers and for exact symbolic ones. <code>CosSeq R N</code> is a sequence c(i) in a commutative ring with c(0) = 1, c(N) = 0 and the product formula
+      2·c(a)·c(b) = c(a + b) + c(a − b); c(i) stands for cos(iπ/2N). Such a sequence follows from one number t with T<sub>N</sub>(t) = 0, T<sub>N</sub> the Chebyshev polynomial (<code>CosSeq.ofRoot</code>), and exists for every N = 2ᵏ
+      (<code>exists_pow_two</code>, by adjoining square roots), so the theorems are not about nothing.</p>
+      <p><b>Inverse.</b> <code>DCT.orth</code>: the rows of D are orthogonal, which makes the DCT an orthogonal transform in the sense of <a href="#lean/archmap">X23</a>, and <code>DCT.idct_dct</code>: (9.47) undoes (9.46). The proof is the telescoping sum of
+      2·sin·cos terms. It needs the sines to be cancellable (<code>CosSeq.Regular</code>), which is proved for every N = 2ᵏ when 2 is invertible (<code>regular_pow_two</code>).</p>
+      <p><b>Reversed circuits.</b> <code>DCT.idct_of_dct</code>: any architecture of the DCT, transposed and with the output scaled by 2/N, is an inverse DCT. So each structure of <a href="#lean/dctarch">X25</a> gives an inverse DCT with the same number of multipliers.</p>
+      <p><b>Use it:</b> <a href="#explorer">Explorer</a> › Design ▾ › DCT (N = 2, 4, 8, 16, forward or inverse), MCP <code>dct_design</code>.</p>`,
+    dctarch: `<div class="mathbox">8-point DCT: 57 → 22 → 16 → 13 multiplications &nbsp;·&nbsp; N = 2ᵏ: N(N − 1) + 1 → (N² + 2)/3 → (N/2)·log₂N + 1</div>
+      <table class="mtab"><tr><th>Architecture</th><th>N</th><th>Multipliers</th><th>N = 8: M / A</th><th>Lean</th></tr>
+      <tr><td>Direct form (9.46)</td><td>any</td><td>N(N − 1) + 1</td><td>57 / 56</td><td><code>DCT.direct_correct</code>, <code>direct_cost</code></td></tr>
+      <tr><td>Even–odd decomposition, applied again to the even half (Fig. 9.10, 9.12, p. 278–280 [292–294])</td><td>2ᵏ</td><td>(N² + 2)/3</td><td>22 / 28</td><td><code>DCT.evenOdd_correct</code>, <code>evenOdd_cost</code></td></tr>
+      <tr><td>Rotators with 4 multipliers (Fig. 9.13)</td><td>8</td><td>16</td><td>16 / 28</td><td><code>DCT.fig914With_rot</code></td></tr>
+      <tr><td>Rotators with 3 multipliers (Fig. 9.14, p. 282 [296])</td><td>8</td><td>13</td><td>13 / 31</td><td><code>DCT.fig914_correct</code>, <code>fig914_cost</code></td></tr>
+      <tr><td>Fast DCT, decimation in frequency (§9.3.2, Fig. 9.16, 9.17, p. 281–286 [295–300])</td><td>2ᵏ</td><td>(N/2)·log₂N + 1</td><td>13 / 29</td><td><code>DCT.fast_correct</code>, <code>fast_cost</code></td></tr></table>
+      <p>Every row is proved equal to the matrix of the definition, for every ring with a cosine sequence; the counts are proved for the same objects. The "+ 1" is the multiplier for e(0) = 1/√2.</p>
+      <p><b>The mapping step.</b> <code>DCT.fig914_derives</code> obtains the 13-multiplier circuit from the 16-multiplier one by replacing its three rotators, one at a time, with the rule of Fig. 9.13. The Explorer does the same on the drawing.</p>
+      <p><b>Fast DCT.</b> Splitting the outputs into even and odd k and writing the odd half with 1/(2c(2n + 1)) leaves two DCTs of half the size and a chain of additions. The reciprocals must exist: <code>CosSeq.exists_secants</code> shows it for every N = 2ᵏ.</p>
+      <p><b>Book check.</b> The book counts 56 multiplications for the direct form (p. 277 [291]). The matrix has 57 gains different from ±1 when e(0) is counted once; see erratum E19.</p>
+      <p><b>Graphs.</b> <code>lake exe dspkb-rules dct</code> writes these Lean values as signal-flow graphs into <a href="static/api/dct.json">dct.json</a> (checked at /healthz). The server recomputes the transfer matrix of every graph in exact arithmetic
+      with x<sup>2N</sup> = −1, not with rounded cosines.</p>`,
     fastconv: `<div class="mathbox">s = C · diag(A h) · (D x) &nbsp;·&nbsp; valid ⇔ Σ<sub>i</sub> C[k][i]·A[i][a]·D[i][b] = τ(k, a, b) &nbsp;·&nbsp; Cook–Toom: L + N − 1 mults &nbsp;·&nbsp;
         Winograd: s ≡ Σ s<sub>i</sub>N<sub>i</sub>M<sub>i</sub> (mod m)</div>
       <p><b>Book.</b> "the general form of these fast convolution algorithms" is s = C H D x (8.19), with the coefficient pre-additions precomputed (Ch. 8, p. 227–251 [242–266]).
@@ -823,6 +879,10 @@
     if (n.type === "dependence" && !facts.length) facts.push("dg", "regular_dg", "systolic", "hue", "sched_ineq", "dfg", "fold");
     if (n.type === "systolic" && !facts.length) facts.push("systolic_exec", "systolic", "systolic_2d", "dg_delays", "hue", "sched_ineq", "dg");
     if (n.type === "generality" && !facts.length) facts.push("retime", "pipeline", "finegrain", "nodesplit", "gdfg", "lookahead", "cascade", "lti", "iir", "fastfir", "unfold", "fold");
+    if (n.type === "strengthfir" && !facts.length) facts.push("strength_reduction", "polyphase", "subfilter", "fastfir", "transpose", "fast_conv");
+    if (n.type === "archmap" && !facts.length) facts.push("archmap", "strength_reduction", "rotator", "orth_transform");
+    if (n.type === "dct" && !facts.length) facts.push("dct", "idct", "orth_transform");
+    if (n.type === "dctarch" && !facts.length) facts.push("fast_dct", "dct", "archmap", "rotator", "strength_reduction");
     if (n.type === "fastconv" && !facts.length) facts.push("fast_conv", "cook_toom", "mod_cook_toom", "crt_poly", "winograd", "mod_winograd", "iterated_conv", "cyclic_conv", "conv_inspection", "fastfir");
     const hasSfg = n.type === "form" || n.type === "fir";
     const hasFig = n.type === "fastfir", hasRules = n.type === "rules", hasIir = n.type === "iir", hasPpa = n.type === "ppa", hasRuns = n.type === "runs";
@@ -878,20 +938,24 @@
         e("d0", "v0", 0, "b0", true), ...R(P).map((k) => e("d" + k, "v" + k, 0, "b" + k, true)), ...R(P).map((k) => e("v" + k, "v" + (k - 1), 0, 1)), e("v0", "y", 0, 1)] };
   }
   /** Value of a branch gain ("h3", "(h0 + h1)", "−h2", "-1", 2, IIR "a1", "b0") for the coefficients h
-   *  (an FIR tap array, or {a, b} for an IIR filter). */
+   *  (an FIR tap array, {a, b} for an IIR filter, or {N} for an N-point DCT, whose gains are c<i> = cos(iπ/2N), e.g.
+   *  "c4", "(c7 − c1)", "1/(2c3)"). */
   function gainValue(g, h) {
     if (typeof g === "number") return g;
     const t = String(g).replace(/−/g, "-").replace(/·/g, "*").replace(/h(\d+)/g, (_, i) => `(${+h[+i] || 0})`)
-      .replace(/\b([ab])(\d+)\b/g, (_, c, i) => `(${+((h[c] || [])[+i]) || 0})`);
+      .replace(/\b([ab])(\d+)\b/g, (_, c, i) => `(${+((h[c] || [])[+i]) || 0})`)
+      .replace(/c(\d+)/g, (_, i) => `(${h.N ? Math.cos((+i * Math.PI) / (2 * h.N)) : NaN})`).replace(/([\d)])\s*\(/g, "$1*(");
     if (!/^[-+*/(). 0-9e]*$/.test(t)) return NaN;
     try { return Function(`"use strict";return (${t});`)(); } catch (e) { return NaN; }
   }
   /** Simulate any SFG (L inputs x_j(k) = x(Lk + j), outputs y_j(k) = y(Lk + j)) for T clock cycles. */
   function simulateSFG(g, h, x, T) {
-    const num = (id) => { const m = /(\d+)$/.exec(id); return m ? +m[1] : 0; };
+    // samples go to the inputs in order: x_j (phase j) or x<i>, and x<i>_<j> = input i of phase j of an unfolded block transform
+    const num = (id) => { const m2 = /(\d+)_(\d+)$/.exec(id); if (m2) return +m2[2] * 1e4 + +m2[1]; const m = /(\d+)$/.exec(id); return m ? +m[1] : 0; };
     const ins = g.nodes.filter((n) => n.op === "input").map((n) => n.id).sort((a, b) => num(a) - num(b));
     const outs = g.nodes.filter((n) => n.op === "output").map((n) => n.id).sort((a, b) => num(a) - num(b));
     const L = ins.length, inc = Object.fromEntries(g.nodes.map((n) => [n.id, []]));
+    if (!Array.isArray(h) && !h.a && !h.N) h = { N: L };
     for (const e of g.edges) inc[e.to].push([e.from, e.delay || 0, gainValue(e.gain ?? 1, h)]);
     const order = [], st = {};
     const dfs = (v) => { if (st[v] === 2) return; if (st[v] === 1) throw new Error("zero-delay loop"); st[v] = 1; for (const [f, d] of inc[v]) if (!d) dfs(f); st[v] = 2; order.push(v); };
@@ -912,18 +976,22 @@
     const N = g.N, ops = g.ops, io = g.io, ins = {};
     for (const e of g.folded_edges) (ins[e.to] = ins[e.to] || []).push(e);
     const unit = (v) => (ops[v] ? ops[v].unit : v), order = (v) => (ops[v] ? ops[v].order : 0), bus = new Map();
-    const read = (e, l) => bus.get(unit(e.from) + "@" + (N * l + order(e.to) - e.DF)) || 0;
-    const ev = Object.keys(ops).sort((a, b) => ops[a].order - ops[b].order), y = new Array(T).fill(0);
+    const read = (e, l) => bus.get(unit(e.from) + "@" + (N * l + order(e.to) - e.DF)) * (e.sign || 1) || 0;
+    // several terminals (a block transform): iteration l takes samples x(Ll + j) at input j and gives y(Ll + j) at output j
+    const num = (v) => +(/(\d+)$/.exec(v) || [0, 0])[1], port = (k) => Object.keys(io).filter((v) => io[v] === k).sort((a, b) => num(a) - num(b));
+    const xs = port("input"), ys = port("output"), L = Math.max(1, xs.length);
+    if (!Array.isArray(h) && !h.a && !h.N) h = { N: L };
+    const ev = Object.keys(ops).sort((a, b) => ops[a].order - ops[b].order), y = new Array(L * T).fill(0);
     for (let l = 0; l < T; l++) {
-      for (const [v, op] of Object.entries(io)) if (op === "input") bus.set(v + "@" + N * l, x(l));
+      xs.forEach((v, j) => bus.set(v + "@" + N * l, x(L * l + j)));
       for (const v of ev) {
         const o = ops[v], vals = (ins[v] || []).map((e) => read(e, l)), key = o.unit + "@" + (N * l + o.order + g.P[o.op]);
         if (bus.has(key)) throw new Error("two results on one unit's bus at the same time");
         bus.set(key, o.op === "mult" ? gainValue(o.gain, h) * vals[0] : vals.reduce((a, b) => a + b, 0));
       }
-      for (const [v, op] of Object.entries(io)) if (op === "output") y[l] = (ins[v] || []).reduce((a, e) => a + read(e, l), 0);
+      ys.forEach((v, j) => { y[L * l + j] = (ins[v] || []).reduce((a, e) => a + read(e, l), 0); });
     }
-    return { y, L: 1, folded: true };
+    return { y, L, folded: true };
   }
   const simAny = (g, h, x, T) => (g.kind === "folded" ? simulateFolded(g, h, x, T) : simulateSFG(g, h, x, T));
 
@@ -984,7 +1052,7 @@
 
   function initTransformLab(host, init, wire) {
     // design problem (ribbon's ▾ menu, right): "fir" (default) or "iir"; each problem keeps its own recipe tree while you switch
-    const st = { problem: "fir", iir: { b: [1, 2, 1], a: [0, 0.5, -0.25] }, saved: {}, h: init.h, form: init.form, custom: null, steps: [], tool: "design", cut: new Set(), split: new Set(), m1: 0.5, gpos: "before", FN: 2, fpip: true, fsets: null, cmp: null, k: 1, r: {}, J: 2, L: 2, F: "2", fc: { method: "modified_cook_toom", L: 2, points: "", moduli: "", instance: "ex861" }, fcPrev: null, sy: { design: "W2", d: "1,0", p: "0,1", s: "1,2" }, syPrev: null,
+    const st = { problem: "fir", iir: { b: [1, 2, 1], a: [0, 0.5, -0.25] }, dct: { N: 8, inverse: false }, dctInfo: null, am: { rule: "structure", structure: "evenodd", blocks: null }, amPrev: null, ft: false, saved: {}, h: init.h, form: init.form, custom: null, steps: [], tool: "design", cut: new Set(), split: new Set(), m1: 0.5, gpos: "before", FN: 2, fpip: true, fsets: null, cmp: null, k: 1, r: {}, J: 2, L: 2, F: "2", fc: { method: "modified_cook_toom", L: 2, points: "", moduli: "", instance: "ex861" }, fcPrev: null, sy: { design: "W2", d: "1,0", p: "0,1", s: "1,2" }, syPrev: null,
       mm: { solution: "sol1", R: 3, C: 3, K: 3, res: null }, dl: { s1: 1, s2: 1, N1: 4, res: null },
       results: null, nb: null, view: -1, live: null, inp: "impulse", clk: 0, vals: true, playing: null, gaText: null, gaRes: null,
       gv: { mode: "sfg", lay: "grid", cp: true }, lt: { circ: false, per: true }, rtab: "transform", mcache: new Map() };
@@ -1054,6 +1122,8 @@
         what: "Choose a fast convolution algorithm s = C·diag(A h)·(D x); it becomes an L-parallel fast FIR: m sub-filters of N/L taps, pre-additions D on the inputs, post-additions C on the outputs. The KB checks the algorithm (FC.Valid) and the filter (FFA.check)." },
       systolic: { ic: "▦", why: "A regular, modular chip: identical processors that only talk to their neighbours, so the layout is simple, wires are short and the design scales to any number of taps by adding cells. Choose how inputs and partial sums move (broadcast, pipelined, fan-in) to trade clock speed against registers.", name: "Systolic", group: "Algorithms", op: "systolic", book: "Ch. 7, §7.2–7.3", lean: "DG.firArray_correct, DG.designs_compute_fir",
         what: "Map the dependence graph of the FIR (Fig. 7.2) onto a linear array with a projection vector d, processor vector p and scheduling vector s (§7.2): each processor keeps one weight; the input edge gets sᵀe registers per hop, the result edge too. Every run of the array computes the filter (DG.firArray_correct)." },
+      archmap: { ic: "⇆", why: "Same function, cheaper circuit: swap a piece of the algorithm for an equivalent one with fewer multipliers. A multiplier costs roughly as much area and power as a whole word of adders (W adders), so trading one multiplication for one or a few additions is a clear win. The 8-point DCT goes from 57 multipliers to 13 this way.", name: "Alg–arch map", group: "Algorithms", op: "archmap", book: "§9.1, §9.3, Fig. 9.13, 9.14", lean: "Arch.Ctx.replace, Arch.xc_eq_xc3, DCT.fig914_correct",
+        what: "Algorithm-architecture transformation: replace a block by another block with the same transfer matrix, anywhere in the circuit. Two ways: turn 4-multiplier rotator and butterfly blocks (a·u ± b·v, b·u ∓ a·v) into 3-multiplier ones, or rebuild a whole DCT as another proved structure." },
       explore: { ic: "⌕", why: "Not sure what to try next? Lists every legal next step with its cost and speed and marks the best trade-offs.", name: "Explore", group: "Explore",
         what: "Try every applicable transformation on the current design (systematic parameters, pipelining at every arrival-time cutset) and compare them. MCP explore_rewrites." },
     };
@@ -1062,10 +1132,13 @@
       : s.op === "fold" ? `fold N = ${s.params.N}${s.params.sets ? " (your folding sets)" : ""}`
       : s.op === "fastconv" ? `fast FIR from ${s.params.instance ? "book " + s.params.instance : FCM[s.params.method] + " L = " + s.params.L}`
       : s.op === "systolic" ? `systolic array ${s.params.design || `d = (${s.params.d}), p = (${s.params.p}), s = (${s.params.s})`}`
-      : s.op === "unfold" ? `unfold J = ${s.params.J}` : s.op === "parallel" ? `${s.params.ffa.slice(5)}-parallel (plain block)` : s.op === "fastfir" ? `fast FIR ${s.params.ffa}-parallel (FFA)` : s.op);
+      : s.op === "archmap" ? (s.params.rule === "three_mult" ? `3-multiplier rule on ${s.params.blocks ? s.params.blocks.length : "every"} block${s.params.blocks && s.params.blocks.length === 1 ? "" : "s"}` : `map to ${DCTS[s.params.structure] || s.params.structure}`)
+      : s.op === "unfold" ? `unfold J = ${s.params.J}` : s.op === "parallel" ? `${s.params.ffa.slice(5)}-parallel (plain block)` : s.op === "fastfir" ? `${s.params.transposed ? "transposed " : ""}fast FIR ${String(s.params.ffa)[0]}-parallel (FFA${s.params.ffa === "2d" ? ", H₀ − H₁" : ""})` : s.op);
     const paramsOf = (t) => t === "fold" ? { N: st.FN, pipelined: st.fpip, ...(st.fsets ? { sets: st.fsets } : {}) } : t === "pipeline" ? { edges: [...st.cut].map((s) => s.split(">")), k: st.k, ...(st.gpos === "after" ? { gain: "after" } : {}) } : t === "finegrain" ? { edges: [...st.split].map((s) => s.split(">")), m1: st.m1 * st.tech.tm } : t === "retime" ? { r: { ...st.r } }
       : t === "fastconv" ? fcParams() : t === "systolic" ? syParams()
-      : t === "unfold" ? { J: st.J } : t === "parallel" ? { ffa: "plain" + st.L } : t === "fastfir" ? { ffa: st.F } : {};
+      : t === "unfold" ? { J: st.J } : t === "parallel" ? { ffa: "plain" + st.L } : t === "fastfir" ? { ffa: st.F, ...(st.ft ? { transposed: true } : {}) }
+      : t === "archmap" ? (st.am.rule === "three_mult" ? { rule: "three_mult", blocks: [...(st.am.blocks || [])] } : { rule: "structure", structure: st.am.structure }) : {};
+    const DCTS = { direct: "direct form", evenodd: "even–odd decomposition", rotators: "4-multiplier rotators", fig914: "3-multiplier rotators (Fig. 9.14)", fast: "fast DCT (decimation in frequency)" };
     const FCM = { modified_cook_toom: "modified Cook–Toom", cook_toom: "Cook–Toom", winograd: "Winograd", modified_winograd: "modified Winograd", iterated: "iterated", book: "book example" };
     const FCBOOK = { ex823: ["Example 8.2.3: 2 × 2 modified Cook–Toom", 2], ex861: ["Example 8.6.1: 3 × 3 by inspection", 3], ex841: ["Example 8.4.1: 4 × 4 iterated", 4] };
     const nums = (t) => String(t || "").split(",").map((v) => v.trim()).filter(Boolean);
@@ -1091,9 +1164,13 @@
     const goTo = (n) => { st.node = n; st.steps = pathOf(n).map((x) => x.step); reset(); return render(); };
     const newTree = () => { st.tree = mkNode(null, null); st.node = st.tree; st.steps = []; st.fold.clear(); };
     // coefficients the simulation evaluates the symbolic gains with: FIR taps h_k, or IIR {b_k, a_k}
-    const coef = () => (st.problem === "iir" ? st.iir : st.h);
+    const coef = () => (st.problem === "iir" ? st.iir : st.problem === "dct" ? { N: st.dct.N } : st.h);
     const PROBLEMS = { fir: ["FIR filter", "N-tap FIR filter y(n) = Σ h(k)·x(n − k), direct or transposed form (Parhi §1.2.3, Fig. 1.22)"],
-      iir: ["IIR filter", "Order-P recursive (IIR) filter, direct form II: w(n) = x(n) + Σ a(k)·w(n − k), y(n) = Σ b(k)·w(n − k) (Parhi §1.2.3, eq. 1.6; loops need retiming / look-ahead, Ch. 4 and 10)"] };
+      iir: ["IIR filter", "Order-P recursive (IIR) filter, direct form II: w(n) = x(n) + Σ a(k)·w(n − k), y(n) = Σ b(k)·w(n − k) (Parhi §1.2.3, eq. 1.6; loops need retiming / look-ahead, Ch. 4 and 10)"],
+      dct: ["DCT", "N-point discrete cosine transform X(k) = e(k)·Σ x(n)·cos((2n + 1)kπ/2N) and its inverse, one block of N samples per clock (Parhi §9.3, eq. 9.46–9.48)"] };
+    const fetchDCT = async () => { const { N, inverse } = st.dct, key = N + (inverse ? "i" : "");
+      if (!st.dctInfo || st.dctInfo.key !== key) st.dctInfo = { key, ...(await post("/api/dct", { N, inverse, structure: "direct" })) };
+      return st.dctInfo; };
     // switch the design problem; the recipe tree of the other problem is kept and comes back when you switch back
     const setProblem = (p) => {
       if (p === st.problem || !PROBLEMS[p]) return;
@@ -1104,9 +1181,9 @@
       st.tool = "design"; st.mcache.clear(); popup(null); reset(); showPane("tool"); render(); };
     async function replay() {
       // the start design (direct / transposed FIR, or any graph from the analyzer); every step is re-applied and re-checked by the KB
-      let g = st.custom || (st.problem === "iir" ? iirGraphJS(st.iir.b.length - 1) : firGraphJS(st.h.length));
+      let g = st.custom || (st.problem === "iir" ? iirGraphJS(st.iir.b.length - 1) : st.problem === "dct" ? (await fetchDCT()).graph : firGraphJS(st.h.length));
       const base = !st.custom && st.form === "transposed" ? [{ op: "transpose", params: {}, label: "transposed form (start)" }] : [];
-      const res = [{ graph: g, values: (await post("/api/graph/analyze", { graph: g, params: TP() })).values, label: st.custom ? `${st.custom.name || "your graph"} (start)` : st.problem === "iir" ? "direct form II (start)" : "direct form (start)" }];
+      const res = [{ graph: g, values: (await post("/api/graph/analyze", { graph: g, params: TP() })).values, label: st.custom ? `${st.custom.name || "your graph"} (start)` : st.problem === "iir" ? "direct form II (start)" : st.problem === "dct" ? `${st.dct.N}-point ${st.dct.inverse ? "inverse DCT" : "DCT"}, direct form (start)` : "direct form (start)" }];
       for (const s of [...base, ...st.steps]) {
         const r = await post("/api/rules/global", { op: s.op, graph: g, params: s.op === "split" && s.share ? (s.params = { ...s.params, m1: s.share * st.tech.tm }) : s.params, t_mult: +st.tech.tm, t_add: +st.tech.ta });
         res.push({ step: s, r, graph: r.graph, values: r.graph ? (await post("/api/graph/analyze", { graph: r.graph, params: TP() })).values : r.after, ok: !!(r.valid && r.graph) });
@@ -1119,7 +1196,7 @@
       st.tree.values = res[off - 1].values; st.tree.label = res[off - 1].step ? res[off - 1].step.label : res[0].label;
       path.forEach((n, j) => { const x = res[off + j]; if (x) { n.values = x.values; n.r = x.r; n.ok = x.ok; } else { n.ok = false; } });
     }
-    const reset = () => { st.results = null; st.nb = null; st.live = null; st.cut.clear(); st.r = {}; st.clk = 0; st.gaText = null; st.gaRes = null; };
+    const reset = () => { st.results = null; st.nb = null; st.live = null; st.cut.clear(); st.r = {}; st.am.blocks = null; st.clk = 0; st.gaText = null; st.gaRes = null; };
     const addStep = (s) => {
       const key = JSON.stringify([s.op, s.params]);
       let c = st.node.kids.find((k) => JSON.stringify([k.step.op, k.step.params]) === key);   // the same step again: reuse that branch
@@ -1140,7 +1217,9 @@
       edges_exist: "A selected edge is not in the current design.", cut_given: "Select at least one edge.", k_positive: "k must be at least 1.",
       legal: "Illegal retiming: an edge would get a negative number of delays (w(e) + r(v) − r(u) < 0). Registers cannot be borrowed from the future.",
       inputs_fixed: "The input node must keep r = 0; retiming the input would shift what the filter sees.", nodes_exist: "A retimed node is not in the current design.",
-      siso: "Transposition is proved for one input and one output; this design has several (it is already parallel).",
+      siso: "Transposition is proved for one input and one output; this design has several. Reversing it computes the transposed transfer matrix, which is another function: a transposed DCT is the inverse DCT (choose Inverse in Design), and a parallel filter can be transposed with the option in Fast FIR.",
+      is_dct: "Rebuilding as another structure needs a design that computes a DCT or inverse DCT. Choose the problem DCT (▾ at Design), or use the 3-multiplier rule, which works on any circuit.",
+      structure_exists: "This structure is not available for this N (the rotator forms of Fig. 9.12 to 9.14 are for N = 8).", blocks_exist: "No such 4-multiplier block here. The rule needs two nodes that feed the same two adders through the gains a, b, b, ±a.",
       fir_direct: "This structure is built from an N-tap FIR in direct form; apply it before other steps (or start from the direct form).",
       block_divides: "The block size must divide the number of taps N.", sfg: "This is not a signal-flow graph.",
       algorithm_valid: "The algorithm does not compute the convolution: its trilinear identity fails.", algorithm: "The algorithm could not be built from these parameters.",
@@ -1192,8 +1271,18 @@
         <p class="muted small">The structure keeps a(k), b(k) symbolic; the values are used by the simulation. Changing P or the form re-applies the whole recipe.
           Parallel and Fast FIR do not apply to an IIR filter (<code>iir1_not_fir</code>); see <a href="#lean/iir">1.2 IIR</a> for which transformations are valid on loops.</p>`;
       }
+      if (st.tool === "design" && st.problem === "dct" && !st.custom) {
+        const { N: n, inverse } = st.dct, I = st.dctInfo || {};
+        return `<div class="xl-why"><b>Good for</b> Image, video and audio compression: the DCT packs most of a block's energy into a few coefficients. It is a matrix–vector product with a lot of symmetry, so the same function has circuits from ${n === 8 ? "57 down to 13" : "many down to few"} multipliers. Start from the direct form and use ⇆ Alg–arch map to get there.</div>
+        <div class="row">points N <select id="xl-dctN">${[2, 4, 8, 16].map((v) => `<option${v === n ? " selected" : ""}>${v}</option>`).join("")}</select>
+          <button data-dctinv="0" class="${inverse ? "" : "on"}" title="(9.46)">DCT</button><button data-dctinv="1" class="${inverse ? "on" : ""}" title="(9.47)">Inverse DCT</button></div>
+        <p class="small" style="margin:4px 0">${inverse ? "x(n) = (2/N) Σ<sub>k=0..N−1</sub> e(k)·X(k)·cos((2n + 1)kπ/2N)" : "X(k) = e(k) Σ<sub>n=0..N−1</sub> x(n)·cos((2n + 1)kπ/2N)"}, &nbsp; e(0) = 1/√2, e(k) = 1 otherwise<br>
+          <span class="muted">Gains: c<i>i</i> = cos(<i>i</i>π/2N), so e(0) = c${n / 2}. One clock takes a whole block of ${n} samples.${inverse ? " The circuit gives (N/2)·x(n); the scaling by 2/N, a power of two, is a shift." : ""}</span></p>
+        ${I.structures ? `<table class="mtab small" style="margin:6px 0"><tr><th>structure</th><th>M</th><th>A</th><th>M for any N</th><th>book</th></tr>${I.structures.map((x) => `<tr${x.structure === "direct" ? ' style="background:#eef5ff"' : ""}><td>${esc(x.name)}${x.structure === "direct" ? " (start)" : ""}</td><td>${x.multipliers}</td><td>${x.adders}</td><td>${esc(x.formula)}</td><td class="muted">${esc(x.book)}</td></tr>`).join("")}</table>` : ""}
+        <p class="muted small">Every structure is proved equal to the definition (<code>DCT.direct_correct</code>, <code>DCT.evenOdd_correct</code>, <code>DCT.fig914_correct</code>, <code>DCT.fast_correct</code>), and the inverse undoes the transform (<code>DCT.idct_of_dct</code>). See <a href="#lean/dct">the DCT page</a>. Changing N or the direction re-applies the whole recipe.</p>`;
+      }
       if (st.tool === "design") return why + `
-        ${st.custom ? `<p class="small">Starting from <b>${esc(st.custom.name || "your graph")}</b> (loaded in the Analyzer). <button id="xl-fir">Back to ${st.problem === "iir" ? "the IIR filter" : "an FIR"}</button></p>` : `
+        ${st.custom ? `<p class="small">Starting from <b>${esc(st.custom.name || "your graph")}</b> (loaded in the Analyzer). <button id="xl-fir">Back to ${st.problem === "iir" ? "the IIR filter" : st.problem === "dct" ? "the DCT" : "an FIR"}</button></p>` : `
         <div class="row">taps N <input id="xl-N" type="number" min="1" max="32" value="${N}" style="width:4em">
           <button data-form="direct" class="${st.form === "direct" ? "on" : ""}">Direct</button><button data-form="transposed" class="${st.form === "transposed" ? "on" : ""}">Transposed</button></div>`}
         <div class="row"><b>Coefficients</b> <span class="muted small">(used by the simulation; the structure keeps h₀…h₍N₋₁₎ symbolic)</span></div>
@@ -1249,10 +1338,45 @@
         ${cta(Object.keys(st.r).length > 0, "Check retiming")}`;
       if (st.tool === "fastconv") return head + fcPane() + cta(true, "Check");
       if (st.tool === "systolic") return head + syPane() + cta(true, "Check");
+      if (st.tool === "archmap") return head + amPane() + cta(!!st.amPrev && (st.am.rule === "structure" || !!(st.am.blocks && st.am.blocks.size)), "Check mapping");
       const par = st.tool === "unfold" ? `<div class="row">J <select id="xl-par">${[2, 3, 4].map((v) => `<option${v === st.J ? " selected" : ""}>${v}</option>`).join("")}</select></div>`
         : st.tool === "parallel" ? `<div class="row">L <select id="xl-par">${[2, 3, 4].map((v) => `<option${v === st.L ? " selected" : ""}>${v}</option>`).join("")}</select></div>`
-        : st.tool === "fastfir" ? `<div class="row">FFA <select id="xl-par">${["2", "3"].map((v) => `<option${v === st.F ? " selected" : ""}>${v}</option>`).join("")}</select> <span class="muted small">(block size)</span></div>` : "";
-      return head + par + (st.tool === "parallel" || st.tool === "fastfir" ? cmpHtml() : "") + cta(true, "Check");
+        : st.tool === "fastfir" ? `<div class="row">FFA <select id="xl-par">${[["2", "L = 2, with H₀ + H₁"], ["2d", "L = 2, with H₀ − H₁"], ["3", "L = 3"]].map(([v, l]) => `<option value="${v}"${v === st.F ? " selected" : ""}>${l}</option>`).join("")}</select>
+          <label class="small" title="The transposed fast filter (Fig. 9.5): reverse every branch and exchange inputs with outputs, last phase first; same outputs, the adders move from the inputs to the outputs (PFA.transpose_valid)"><input id="xl-ft" type="checkbox"${st.ft ? " checked" : ""}> transposed</label></div>` : "";
+      return head + par + (st.tool === "parallel" || st.tool === "fastfir" ? cmpHtml() + subHtml() : "") + cta(true, "Check");
+    }
+    // ---- Algorithm-architecture mapping (§9.1, §9.3): what applies to this design comes from POST /api/archmap
+    function amPane() {
+      const R = st.amPrev && st.amPrev.res, m = st.am;
+      if (!R) return `<p class="muted small">Looking for blocks to replace…</p>`;
+      if (R.error) return `<p class="bad small">${esc(R.error)}</p>`;
+      const M0 = ((st.results || []).slice(-1)[0] || {}).values || {}, B = R.blocks || [], sel = m.blocks || new Set();
+      return `<div class="row"><label><input type="radio" name="xl-amr" value="structure"${m.rule === "structure" ? " checked" : ""}${R.dct.ok ? "" : " disabled"}> <b>Rebuild the whole transform</b></label></div>
+        ${R.dct.ok ? `<p class="small muted" style="margin:0 0 4px">✓ ${esc(R.dct.detail)}, so any structure proved for it can take its place.</p>
+          <table class="mtab small"><tr><th></th><th>structure</th><th>M</th><th>A</th><th>book</th></tr>
+          <tr class="muted"><td></td><td>now</td><td>${fmt(M0.multipliers)}</td><td>${fmt(M0.adders)}</td><td></td></tr>
+          ${R.structures.map((x) => `<tr${m.rule === "structure" && x.structure === m.structure ? ' style="background:#eef5ff"' : ""}><td><input type="radio" name="xl-ams" value="${x.structure}"${x.structure === m.structure ? " checked" : ""}></td><td>${esc(x.name)}</td><td>${x.multipliers}</td><td>${x.adders}</td><td class="muted">${esc(x.book)}</td></tr>`).join("")}</table>`
+          : `<p class="small muted" style="margin:0 0 4px">Not a DCT: ${esc(R.dct.detail || "")}.</p>`}
+        <div class="row" style="margin-top:8px"><label><input type="radio" name="xl-amr" value="three_mult"${m.rule === "three_mult" ? " checked" : ""}${B.length ? "" : " disabled"}> <b>4 multipliers → 3</b> <span class="muted small">(Fig. 9.13; one multiplier less, one adder more per block)</span></label></div>
+        ${B.length ? `<table class="mtab small"><tr><th><input type="checkbox" id="xl-amall" title="every block"${sel.size === B.length ? " checked" : ""}></th><th>block</th><th>a</th><th>b</th><th>form</th></tr>
+          ${B.map((b) => `<tr class="xl-amrow" data-keys="${esc([b.u, b.v, b.p, b.q].join(" "))}"><td><input type="checkbox" class="xl-amb" value="${esc(b.id)}"${sel.has(b.id) ? " checked" : ""}></td><td>${esc(b.u)}, ${esc(b.v)} → ${esc(b.p)}, ${esc(b.q)}</td><td>${esc(b.a)}</td><td>${esc(b.b)}</td><td class="muted">${b.sign < 0 ? "rotator" : "symmetric"}</td></tr>`).join("")}</table>
+          <p class="muted small">a·u ± b·v and b·u ∓ a·v share the product with u + v or u − v. Hover a row to find the block in the graph.</p>`
+          : `<p class="small muted" style="margin:0">This design has no such block (two nodes feeding the same two adders through a, b, b, ±a).</p>`}`;
+    }
+    // ---- sub-filters (§9.2): the polyphase components H_i of the tap list and what each sub-filter of the algorithm holds
+    function subHtml() {
+      if (st.problem !== "fir" || st.custom) return "";
+      const p = st.tool === "parallel" ? st.L : parseInt(st.F), N = st.h.length, S = (i) => String(i).replace(/\d/g, (d) => "₀₁₂₃₄₅₆₇₈₉"[d]);
+      const Hi = (i) => st.h.map((v, k) => [v, k]).filter(([, k]) => k % p === i), R = (n) => Array.from({ length: n }, (_, i) => i);
+      const T = { 2: [[1, 0], [0, 1], [1, 1]], "2d": [[1, 0], [0, 1], [1, -1]], 3: [[1, 0, 0], [0, 1, 0], [0, 0, 1], [1, 1, 0], [0, 1, 1], [1, 1, 1]] }[st.F];
+      const name = (r) => r.map((c, i) => [c, i]).filter(([c]) => c).map(([c, i], k) => (c < 0 ? " − " : k ? " + " : "") + "H" + S(i)).join("");
+      const taps = (r) => R(Math.ceil(N / p)).map((k) => r.map((c, i) => [c, k * p + i]).filter(([c, t]) => c && t < N).map(([c, t], q) => (c < 0 ? "−" : q ? "+" : "") + "h" + S(t)).join("") || "0").join(", ");
+      const psc = `<table class="mtab small" style="margin:4px 0">${R(p).map((i) => `<tr>${R(p).map((j) => `<td>${i >= j ? "" : "z⁻ᴸ·"}H${S((i - j + p) % p)}</td>`).join("")}</tr>`).join("")}</table>`;
+      return `<details id="xl-subd" class="small"${st.subOpen ? " open" : ""}><summary><b>Sub-filters</b>: ${st.tool === "parallel" ? `${p * p} (${p} polyphase components, each used ${p} times)` : `${T.length} instead of ${p * p}`}</summary>
+        <p style="margin:4px 0">Polyphase decomposition: H(z) = ${R(p).map((i) => (i ? `z${i > 1 ? "⁻" + "⁰¹²³"[i] : "⁻¹"}·` : "") + `H${S(i)}(z${"⁰¹²³⁴"[p]})`).join(" + ")}</p>
+        <table class="mtab small"><tr><th>sub-filter</th><th>taps</th></tr>${(st.tool === "parallel" ? R(p).map((i) => R(p).map((j) => +(i === j))) : T).map((r) => `<tr><td>${name(r)}</td><td>${taps(r)}</td></tr>`).join("")}</table>
+        <p style="margin:6px 0 0">Block filter Y = H·X with the pseudocirculant matrix H (rows y(${p}k + i), columns x(${p}k + j); z⁻ᴸ is one block clock):</p>${psc}
+        <p class="muted">Lean <code>DSP.Polyphase.polyphase_decomp</code>, <code>DSP.Polyphase.polyphase_matrix</code>${st.tool === "parallel" ? "" : `, <code>DSP.${st.F === "2d" ? "FastFIR.ffa2d_valid" : "FastFIR.ffa_correct"}</code>`}</p></details>`;
     }
     // ---- Fast convolution (Ch. 8): the algorithm in normal form, previewed by POST /api/fastconv; the step itself is the global op fastconv
     function fcPane() {
@@ -1321,11 +1445,11 @@
     function cmpHtml() {
       const C = st.cmp; if (!C) return `<p class="muted small">Comparing plain parallel and fast FIR on this design…</p>`;
       const row = (lab, r, on) => r && r.valid && r.after ? `<tr${on ? ' style="background:#eef5ff"' : ""}><td>${lab}</td>${["multipliers", "adders", "delays", "critical_path", "sample_period"].map((k) => `<td>${fmt(r.after[k])}</td>`).join("")}</tr>`
-        : `<tr${on ? ' style="background:#eef5ff"' : ""}><td>${lab}</td><td colspan="5" class="muted small">${esc((r && ((r.checks || []).filter((c) => !c.ok).map((c) => (c.id === "fir_direct" ? (st.problem === "iir" && !st.custom ? "Not for an IIR filter: block FIR and the FFA realize FIR filters only (Lean iir1_not_fir). Use Unfold for J samples per clock." : "Needs the direct-form FIR: go to ⌂ Start (or the direct-form design) first.") : WHY[c.id] || c.detail || c.id)).join(" ") || r.error)) || "n/a")}</td></tr>`;
+        : `<tr${on ? ' style="background:#eef5ff"' : ""}><td>${lab}</td><td colspan="5" class="muted small">${esc((r && ((r.checks || []).filter((c) => !c.ok).map((c) => (c.id === "fir_direct" ? (st.problem === "iir" && !st.custom ? "Not for an IIR filter: block FIR and the FFA realize FIR filters only (Lean iir1_not_fir). Use Unfold for J samples per clock." : st.problem === "dct" && !st.custom ? "Not for a DCT: it is a block transform, not a filter, and already takes N samples per clock. Use Alg–arch map to save multipliers." : "Needs the direct-form FIR: go to ⌂ Start (or the direct-form design) first.") : WHY[c.id] || c.detail || c.id)).join(" ") || r.error)) || "n/a")}</td></tr>`;
       const b = C.plain && C.plain.before;
       return `<table class="mtab small" style="margin:6px 0"><tr><th>L = ${C.p}</th><th>M</th><th>A</th><th>R</th><th>CP</th><th>T_clk/L</th></tr>
         ${b ? `<tr class="muted"><td>now</td>${["multipliers", "adders", "delays", "critical_path", "sample_period"].map((k) => `<td>${fmt(b[k])}</td>`).join("")}</tr>` : ""}
-        ${row(`plain ${C.p}-parallel`, C.plain, st.tool === "parallel")}${C.p <= 3 ? row(`fast FIR ${C.p}-FFA`, C.ffa, st.tool === "fastfir") : `<tr><td colspan="6" class="muted">no ${C.p}-FFA (2 and 3 only)</td></tr>`}</table>
+        ${row(`plain ${C.p}-parallel`, C.plain, st.tool === "parallel")}${C.p <= 3 ? row(`${st.tool === "fastfir" && st.ft ? "transposed " : ""}fast FIR ${C.p}-FFA`, C.ffa, st.tool === "fastfir") : `<tr><td colspan="6" class="muted">no ${C.p}-FFA (2 and 3 only)</td></tr>`}</table>
         <p class="muted small">Both give L = ${C.p} samples per clock and the same outputs; the FFA trades multipliers for adders.</p>`;
     }
     function editorPane() {
@@ -1416,15 +1540,20 @@
     async function renderInner() {
       if (!st.results) await replay();
       if (st.tool === "parallel" || st.tool === "fastfir") {
-        const p = st.tool === "parallel" ? st.L : +st.F;
-        if (!st.cmp || st.cmp.p !== p || st.cmp.g !== st.cur) {
+        const p = st.tool === "parallel" ? st.L : parseInt(st.F), fp = st.tool === "fastfir" ? paramsOf("fastfir") : { ffa: String(p) }, fk = JSON.stringify(fp);
+        if (!st.cmp || st.cmp.p !== p || st.cmp.fk !== fk || st.cmp.g !== st.cur) {
           const [a, b] = await Promise.all([post("/api/rules/global", { op: "parallel", graph: st.cur, params: { ffa: "plain" + p }, t_mult: +st.tech.tm, t_add: +st.tech.ta }),
-            p <= 3 ? post("/api/rules/global", { op: "fastfir", graph: st.cur, params: { ffa: String(p) }, t_mult: +st.tech.tm, t_add: +st.tech.ta }) : null]);
-          st.cmp = { p, g: st.cur, plain: { ...a, graph: undefined }, ffa: b && { ...b, graph: undefined } };
+            p <= 3 ? post("/api/rules/global", { op: "fastfir", graph: st.cur, params: fp, t_mult: +st.tech.tm, t_add: +st.tech.ta }) : null]);
+          st.cmp = { p, fk, g: st.cur, plain: { ...a, graph: undefined }, ffa: b && { ...b, graph: undefined } };
         }
       }
       if (st.tool === "fastconv") { const pr = fcParams(), key = JSON.stringify(pr);
         if (!st.fcPrev || st.fcPrev.key !== key) st.fcPrev = { key, res: await post("/api/fastconv", pr.instance ? { instance: pr.instance } : { ...pr, N: pr.L }) }; }
+      if (st.tool === "archmap" && (!st.amPrev || st.amPrev.g !== st.cur)) {
+        const r0 = st.cur.kind === "sfg" ? await post("/api/archmap", { graph: st.cur }) : { blocks: [], structures: [], dct: { ok: false, detail: "this is a folded or DFG design; map before folding" } }; st.amPrev = { g: st.cur, res: r0 };
+        if (!r0.error) { st.am.blocks = new Set(r0.blocks.map((b) => b.id)); st.am.rule = r0.dct.ok || !r0.blocks.length ? "structure" : "three_mult";
+          if (r0.structures.length && !r0.structures.some((x) => x.structure === st.am.structure)) st.am.structure = "evenodd"; } }
+      if (st.tool === "archmap" && !st.am.blocks && st.amPrev.res.blocks) st.am.blocks = new Set(st.amPrev.res.blocks.map((b) => b.id));
       if (st.tool === "systolic") { const pr = syParams(), key = JSON.stringify(pr) + st.h.length;
         if (!st.syPrev || st.syPrev.key !== key) st.syPrev = { key, res: await post("/api/dg", { taps: st.h.length, samples: 6, ...pr }) }; }
       const res = st.results, broken = res.some((x) => x.step && !x.ok);
@@ -1435,11 +1564,11 @@
       try {
         const rx = (n) => (n >= 0 && n < 512 ? RND[n] : 0);
         const a = simAny(g, coef(), rx, 64), b0 = simulateSFG(g0, coef(), rx, 64 * a.L);
-        let lat = null; for (let d = 0; d < 40 && lat === null; d++) if (a.y.slice(0, 100).every((v, n) => Math.abs(v - (n - d >= 0 ? b0.y[n - d] : 0)) < 1e-9)) lat = d;
+        let lat = null; for (let d = 0; d < Math.max(40, 12 * a.L) && lat === null; d++) if (a.y.slice(0, d + 100).every((v, n) => Math.abs(v - (n - d >= 0 ? b0.y[n - d] : 0)) < 1e-9)) lat = d;
         sim = simAny(g, coef(), xin(), 64); L = sim.L;
         const r0 = simulateSFG(g0, coef(), xin(), 64 * L).y, yref = sim.y.map((_, n) => (lat !== null && n - lat >= 0 ? r0[n - lat] : 0));
         simHtml = `<p class="small">${lat !== null ? "✓" : "✗"} <b>Simulated</b> with your coefficients: ${lat !== null ? `same output as the start design${lat ? `, ${lat} sample${lat > 1 ? "s" : ""} later (latency)` : ""}` : "output differs from the start design"}
-          (100 samples of a random input).${L > 1 ? ` One clock handles ${L} samples.` : ""}${sim.folded ? ` The folded hardware was run clock by clock: ${g.N} clocks per sample, units shared as in the folding sets.` : ""}</p>${plotHtml(sim.y, yref, L)}`;
+          (100 samples of a random input).${L > 1 ? ` One clock handles ${L} samples.` : ""}${sim.folded ? ` The folded hardware was run clock by clock: ${g.N} clocks per ${sim.L > 1 ? `block of ${sim.L} samples` : "sample"}, units shared as in the folding sets.` : ""}</p>${plotHtml(sim.y, yref, L)}`;
       } catch (e) { simHtml = `<p class="bad">Simulation: ${esc(e.message)}</p>`; }
       const vals = (v) => KEYS.map(([k]) => `<td>${fmt(v && v[k])}</td>`).join("");
       const delta = (a, b) => KEYS.map(([k]) => { const x = a && a[k], y = b && b[k]; if (x === undefined || y === undefined || x === y) return "<td></td>"; return `<td>${y > x ? "+" : "−"}${fmt(Math.abs(y - x))}</td>`; }).join("");
@@ -1494,7 +1623,7 @@
           ${res.map((x, i) => `<tr${x === shown ? ' style="background:#eef5ff"' : ""}>
             <td>${i}</td><td>${x.step ? esc(opLabel(x.step)) : esc(x.label)}${x.step && !x.ok ? `<div class="bad small">${esc(x.r.error || (x.r.checks || []).filter((c) => !c.ok).map((c) => c.detail).join("; ") || "invalid")}</div>` : ""}<div class="muted small">${esc((x.r && x.r.relation) || "")}</div></td>
             <td class="small">${x.r ? (x.r.checks || []).map((c) => `<span title="${esc(c.detail)}">${c.ok ? "✓" : "✗"} ${esc(c.id)}</span>`).join("<br>") : ""}</td>
-            <td><div class="fact"><code>${x.r ? (x.r.lean || []).map(esc).join(", ") : st.custom ? "" : st.problem === "iir" ? "DSP.SFG.iirSig_isSol" : "DSP.firDirectSFG_correct"}</code></div></td>
+            <td><div class="fact"><code>${x.r ? (x.r.lean || []).map(esc).join(", ") : st.custom ? "" : st.problem === "iir" ? "DSP.SFG.iirSig_isSol" : st.problem === "dct" ? "DSP.DCT.direct_correct" : "DSP.firDirectSFG_correct"}</code></div></td>
             ${vals(x.values)}<td>${x.graph ? `<a href="#" data-view="${i}">show</a>` : ""}</td></tr>
             ${i > 0 && x.values ? `<tr class="muted small"><td></td><td colspan="3" style="text-align:right">change</td>${delta(res[i - 1].values, x.values)}<td></td></tr>` : ""}`).join("")}
         </table></details>
@@ -1679,6 +1808,16 @@
       host.querySelectorAll(".xl-h").forEach((el) => (el.onchange = () => { st.h[+el.dataset.i] = +el.value || 0; render(); }));
       on("#xl-htxt", "onchange", (e) => { const v = e.target.value.split(/[\s,]+/).filter(Boolean).map(Number); st.h = st.h.map((_, i) => (Number.isFinite(v[i]) ? v[i] : 0)); render(); });
       on("#xl-fir", "onclick", () => { st.custom = null; newTree(); reset(); render(); });
+      on("#xl-dctN", "onchange", (e) => { st.dct = { ...st.dct, N: +e.target.value }; clearValues(); reset(); render(); });
+      host.querySelectorAll("[data-dctinv]").forEach((b) => (b.onclick = () => { st.dct = { ...st.dct, inverse: b.dataset.dctinv === "1" }; clearValues(); reset(); render(); }));
+      const amSet = (f) => { f(); st.live = null; popup(null); render(); };
+      host.querySelectorAll('input[name="xl-amr"]').forEach((el) => (el.onchange = () => amSet(() => { st.am.rule = el.value; })));
+      host.querySelectorAll('input[name="xl-ams"]').forEach((el) => (el.onchange = () => amSet(() => { st.am.rule = "structure"; st.am.structure = el.value; })));
+      on("#xl-amall", "onchange", (e) => amSet(() => { st.am.rule = "three_mult"; st.am.blocks = new Set(e.target.checked ? st.amPrev.res.blocks.map((b) => b.id) : []); }));
+      host.querySelectorAll(".xl-amb").forEach((el) => (el.onchange = () => amSet(() => { st.am.rule = "three_mult"; el.checked ? st.am.blocks.add(el.value) : st.am.blocks.delete(el.value); })));
+      host.querySelectorAll(".xl-amrow").forEach((el) => { const K = el.dataset.keys.split(" "); el.onmouseenter = () => hl([...K, ...[0, 1].flatMap((i) => [2, 3].map((j) => `×(${K[i]}→${K[j]})`))]); el.onmouseleave = () => hl([]); });
+      on("#xl-ft", "onchange", (e) => { st.ft = e.target.checked; st.live = null; popup(null); render(); });
+      on("#xl-subd", "ontoggle", (e) => { st.subOpen = e.target.open; });
       on("#xl-P", "onchange", (e) => { const P = Math.max(1, Math.min(8, +e.target.value || 1)), I = st.iir;
         const b = I.b.slice(0, P + 1), a = I.a.slice(0, P + 1); while (b.length < P + 1) b.push(1); while (a.length < P + 1) a.push(0);
         st.iir = { b, a }; clearValues(); reset(); render(); });
@@ -2025,7 +2164,10 @@
       if (opts.pos) { Object.assign(opts.pos, pos); Object.defineProperty(opts.pos, "__laid", { value: true, configurable: true }); }
     }
     const isAdd = (n) => block && !n.op && (indeg[n.id] || 0) >= 2;
-    const portLabel = (n) => { const m = /^([xy])_?(\d+)?$/.exec(n.id), role = n.op === "input" ? "x" : "y";
+    // a block transform names its terminals x(n) and X(k) (Fig. 9.10); an unfolded copy j adds the index
+    const isXf = nodes.some((n) => n.op && /^X\d/.test(n.id));
+    const portLabel = (n) => { const xf = isXf && /^([xX])(\d+)(?:_(\d+))?$/.exec(n.id); if (xf) return `${xf[1]}(${xf[2]})${xf[3] ? sub(xf[3]) : ""}`;
+      const m = /^([xy])_?(\d+)?$/.exec(n.id), role = n.op === "input" ? "x" : "y";
       return !m ? n.id : ins.length < 2 ? `${role}(n)` : `${role}(${ins.length}k${+m[2] ? "+" + m[2] : ""})`; };
     const fmtV = (v) => (Number.isInteger(v) ? String(v) : v.toFixed(2));
 
@@ -2120,7 +2262,7 @@
         const labC = R && R.comps ? R.comps.find((c) => c.kind === "label") : null;
         // the gain shown for the second stage of a split multiplier is the one of its first stage (one multiplication, two parts)
         const e1 = e.stage === 2 ? edges.find((x) => x.to === e.from && x.stage === 1) : null;
-        const gtxt = (x) => (String(x.gain) === "1" && x.multiplier !== true ? "" : String(x.gain).replace(/^\((.*)\)$/, "$1").replace(/\b([hab])(\d+)\b/g, (_, c, k) => c + sub(k)).replace(/^-1$/, "−1"));
+        const gtxt = (x) => (String(x.gain) === "1" && x.multiplier !== true ? "" : String(x.gain).replace(/^\((.*)\)$/, "$1").replace(/(\b[hab]|c)(\d+)\b/g, (_, c, k) => c + sub(k)).replace(/\+ [−-]/g, "− ").replace(/^-1$/, "−1"));
         const g = e1 ? gtxt(e1) : gtxt(e), part = e.stage ? (e.stage === 1 ? "①" : "②") : "";
         for (const c of comps) {
           if (c.kind === "mult") {
@@ -2145,7 +2287,11 @@
         const len = Math.hypot(x2 - x1, y2 - y1) || 1, ux = (x2 - x1) / len, uy = (y2 - y1) / len, px = -uy, py = ux;
         const ang = Math.atan2(uy, ux) * 180 / Math.PI;
         const mx = labC ? labC.x : x1 + (x2 - x1) * 0.5, my = labC ? labC.y : y1 + (y2 - y1) * 0.5;
-        if (!comps.length) mk("path", { d: "M 6 0 L -5 -4.5 L -5 4.5 Z", class: "arrow", transform: `translate(${mx},${my}) rotate(${labC ? 0 : ang})` }, E);
+        if (!comps.length) mk("path", { d: "M 6 0 L -5 -4.5 L -5 4.5 Z", class: "arrow", transform: `translate(${mx},${my}) rotate(${labC ? labC.ang || 0 : ang})` }, E);
+        // block diagram: a branch with gain −1 and no multiplier is subtracted; the minus sign stands where it enters the adder
+        if (block && !comps.some((c) => c.kind === "mult") && Number(e.gain) === -1) {
+          const [a, b] = [P[P.length - 2], P[P.length - 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, vx = (b[0] - a[0]) / l, vy = (b[1] - a[1]) / l, sd = vx >= 0 ? 1 : -1;
+          mk("text", { x: b[0] - vx * 9 + vy * 9 * sd, y: b[1] - vy * 9 - vx * 9 * sd + 5, class: "lbl", "font-weight": 700, "text-anchor": "middle", "data-role": "sign", "data-edge": ek }, L).textContent = "−"; }
         if (block) continue;
         // SFG: gain, ① / ② and z⁻ʷ written beside the branch
         const txt = KD ? KD.sfgLabel(e, edges) : "";
@@ -2304,7 +2450,8 @@
     if (isFolded && !o.ctl && st.mode === "sfg") st.mode = "block";
     const big = graph.nodes.length > 420;
     const ffaLay = graph.nodes.some((n) => /^s\d+[ta]\d+$/.test(n.id)), firPos = ffaLay ? null : firPositions(graph) || iirPositions(graph);
-    const bookLay = ffaLay || !!firPos;  // fast-FIR structures, the FIR family and the direct-form-II IIR family have a book-style grid layout
+    const flowLay = !ffaLay && !firPos && !!window.DrawKit && window.DrawKit.hasFlow(graph);   // transforms (DCT): columns and rows given with the graph
+    const bookLay = ffaLay || !!firPos || flowLay;  // fast-FIR structures, the FIR family and the direct-form-II IIR family have a book-style grid layout
     const btn = (cls, v, cur, lab, tip, dis) => `<button class="${cls}${v === cur ? " on" : ""}" data-v="${v}" title="${esc(tip)}"${dis ? " disabled" : ""}>${lab}</button>`;
     wrap.innerHTML = `<div class="sfg-wrap">${o.ctl ? "" : `<div class="sfg-toolbar">
         <span class="muted small">view</span>
@@ -2343,8 +2490,6 @@
       if (st.view.w) svg.setAttribute("viewBox", `${st.view.x} ${st.view.y} ${st.view.w} ${st.view.h}`);
       svgPanZoom(svg, st.view);
       if (o.note) { const p = document.createElement("p"); p.className = "muted small"; p.style.padding = "0 10px"; p.textContent = o.note; wrap.querySelector(".sfg-wrap").appendChild(p); }
-    if (fellBack) { const p = document.createElement("p"); p.className = "muted small gv-fallback"; p.style.padding = "0 10px";
-      p.textContent = "The book-style grid has no clean route for every wire of this graph, so it is drawn with the auto layout (ELK)."; wrap.querySelector(".sfg-wrap").appendChild(p); }
       return;
     }
     if (st.mode === "dfg") {
@@ -2355,15 +2500,18 @@
       svgPanZoom(svg, st.view);
       return;
     }
+    let noFlow = false;
     if (!Object.keys(st.pos).length) {
       st.routes = null; st.oaX = null;
+      const F = flowLay && st.lay !== "elk" ? window.DrawKit.flowLayout(graph, st.mode === "block" ? "block" : "sfg") : null;
+      noFlow = flowLay && st.lay !== "elk" && !F;
       // ELK lays out the drawing itself (symbols as boxes, orthogonal wires), through the same DrawKit netlist as the grid
-      if (st.lay === "elk" || !bookLay) { const L = await window.DrawKit.elkLayout(graph, st.mode === "block" ? "block" : "sfg", window.ELK); Object.assign(st.pos, L.pos); st.routes = L.routes; st.oaX = L.oaX;
+      if (F || noFlow || st.lay === "elk" || !bookLay) { const L = F || await window.DrawKit.elkLayout(graph, st.mode === "block" ? "block" : "sfg", window.ELK); Object.assign(st.pos, L.pos); st.routes = L.routes; st.oaX = L.oaX;
         Object.defineProperty(st.pos, "__laid", { value: true, configurable: true }); }
       else if (firPos) Object.assign(st.pos, firPos);
     }
     const gridOpts = () => ({ mode: st.mode, pos: st.pos, routes: st.routes, oaX: st.oaX, view: st.view, cp: st.cp ? st.cpInfo.sets : null, values: st.cpInfo.values, ...(o.extra || {}), ...(o.pick || {}) });
-    let drawn = drawGridSFG(svg, graph, [], gridOpts()), fellBack = false;
+    let drawn = drawGridSFG(svg, graph, [], gridOpts()), fellBack = noFlow;
     // the book grid of a family cannot always be routed cleanly (e.g. a nested 4-parallel FFA with 9 sub-filters): rather
     // than draw a wire through a register, lay this graph out with ELK (same netlist, same audit) and say so
     if (!st.routes && svg._route && svg._route.failed.length && !(st.pos && st.pos.__dragged)) {
@@ -2416,6 +2564,7 @@
       if (d.role === "mult") Object.assign(it, { op: d.op, edge: d.edge, stage: +d.stage || 0 });
       if (d.role === "reg") Object.assign(it, { edge: d.edge, n: +d.n });
       if (d.role === "label") it.edge = d.edge;
+      if (d.role === "sign") { it.edge = d.edge; if (it.box) { const [x0, y0, x1, y1] = it.box, m = (y0 + y1) / 2; it.box = [x0, m - 2, x1, m + 4]; } }
       if (d.role === "adder") Object.assign(it, { k: +d.k, out: true });
       items.push(it);
       if (d.adder) items.push({ role: "adder", ref: d.ref, k: +d.adder });   // this node's symbol is its adder
@@ -3106,7 +3255,7 @@ M ${o(c).mults}, A ${o(c).adds}, R ${o(c).regs}, L ${c.intrinsics.par}; cp ops/s
     svg.innerHTML = "";
     const ops = fg.ops, io = fg.io, unitOf = (v) => (ops[v] ? ops[v].unit : v);
     const sub = (k) => String(k).replace(/\d/g, (d) => "₀₁₂₃₄₅₆₇₈₉"[+d]);
-    const gl = (g) => String(g).replace(/^\((.*)\)$/, "$1").replace(/\b([hab])(\d+)\b/g, (_, c, k) => c + sub(k));
+    const gl = (g) => String(g).replace(/^\((.*)\)$/, "$1").replace(/(\b[hab]|c)(\d+)\b/g, (_, c, k) => c + sub(k));
     // the chain at each source's output, as long as its longest folded edge
     const chain = {};
     for (const e of fg.folded_edges) { const s = unitOf(e.from); chain[s] = Math.max(chain[s] || 0, e.DF); }
@@ -3117,12 +3266,12 @@ M ${o(c).mults}, A ${o(c).adds}, R ${o(c).regs}, L ${c.intrinsics.par}; cp ops/s
     const outs = [];
     for (const [v, es] of Object.entries(ins)) es.forEach((e, i) => {
       const src = tap(unitOf(e.from), e.DF), slot = ops[v] ? ops[v].order : 0;
-      if (!ops[v]) { outs.push({ src, to: v, slot }); return; }
+      if (!ops[v]) { outs.push({ src, to: v, slot, minus: e.sign === -1 }); return; }
       const key = ops[v].unit + "|" + i; (ports[key] = ports[key] || new Map());
-      const m = ports[key]; m.set(src, [...(m.get(src) || []), slot]); });
+      const m = ports[key]; const sl = m.get(src) || []; sl.push(slot); if (e.sign === -1) (sl.minus = sl.minus || new Set()).add(slot); m.set(src, sl); });
     const nodes = [], edges = [], lab = {};
     const node = (id, w, h, kind, text) => { nodes.push({ id, width: w, height: h }); lab[id] = { kind, text }; };
-    for (const [v, op] of Object.entries(io)) node(v, 30, 30, "io", op === "input" ? "x(n)" : "y(n)");
+    for (const [v, op] of Object.entries(io)) node(v, 30, 30, "io", Object.values(io).filter((q) => q === op).length > 1 ? v : op === "input" ? "x(n)" : "y(n)");
     const units = fg.nodes.filter((n) => n.op === "mult" || n.op === "add");
     for (const u of units) {
       node(u.id, 40, 40, u.op, u.id);
@@ -3133,7 +3282,7 @@ M ${o(c).mults}, A ${o(c).adds}, R ${o(c).regs}, L ${c.intrinsics.par}; cp ops/s
       }
     }
     for (const [s, L] of Object.entries(chain)) for (let d = 1; d <= L; d++) { node(tap(s, d), 26, 22, "reg", "D"); edges.push({ from: tap(s, d - 1), to: tap(s, d), label: "", reg: true }); }
-    const fmtSlots = (sl) => [...new Set(sl)].sort((a, b) => a - b).map((x) => `${N}l+${x}`).join(", ");
+    const fmtSlots = (sl) => [...new Set(sl)].sort((a, b) => a - b).map((x) => `${N}l+${x}`).join(", ") + (sl.minus ? ` (− at ${[...sl.minus].map((x) => `${N}l+${x}`).join(", ")})` : "");   // − : subtracted in that slot
     for (const [key, m] of Object.entries(ports)) {
       const [u, i] = key.split("|");
       if (m.size === 1) { const [[src, sl]] = [...m.entries()]; edges.push({ from: src, to: u, label: fmtSlots(sl) }); continue; }
@@ -3141,7 +3290,7 @@ M ${o(c).mults}, A ${o(c).adds}, R ${o(c).regs}, L ${c.intrinsics.par}; cp ops/s
       for (const [src, sl] of m) edges.push({ from: src, to: mx, label: fmtSlots(sl) });
       edges.push({ from: mx, to: u, label: "" });
     }
-    for (const o of outs) edges.push({ from: o.src, to: o.to, label: fmtSlots([o.slot]) });
+    for (const o of outs) edges.push({ from: o.src, to: o.to, label: fmtSlots([o.slot]) + (o.minus ? " (−)" : "") });
     const tw = (t) => t.length * 6.2 + 6;
     // Layout. With the design before folding (opts.base) every unit stays where its first operation was drawn (book grid or
     // ELK), the input/output keep their places, register chains run along the row of their source and switches sit just
@@ -3158,7 +3307,7 @@ M ${o(c).mults}, A ${o(c).adds}, R ${o(c).regs}, L ${c.intrinsics.par}; cp ops/s
       const inner = res.children.filter((c) => lab[c.id].kind !== "io");
       const x0 = Math.min(...inner.map((c) => c.x)) - 14, y0 = Math.min(...inner.map((c) => c.y)) - 22, x1 = Math.max(...inner.map((c) => c.x + c.width)) + 14, y1 = Math.max(...inner.map((c) => c.y + c.height)) + 14;
       mk("rect", { x: x0, y: y0, width: x1 - x0, height: y1 - y0, fill: "none", stroke: "#888", "stroke-dasharray": "5 4", rx: 6 }, svg);
-      mk("text", { x: x0 + 6, y: y0 - 6, "font-size": 11, fill: "#555" }, svg).textContent = `folded datapath, N = ${N} (one sample every ${N} clocks)`;
+      mk("text", { x: x0 + 6, y: y0 - 6, "font-size": 11, fill: "#555" }, svg).textContent = `folded datapath, N = ${N} (one ${Object.values(io).filter((q) => q === "input").length > 1 ? "block" : "sample"} every ${N} clocks)`;
     }
     res.edges.forEach((e, i) => {
       for (const sct of e.sections || []) {

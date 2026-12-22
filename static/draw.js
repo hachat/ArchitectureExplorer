@@ -46,7 +46,7 @@
   /** Text beside a multiplier triangle: its coefficient, and ① / ② for the two stages of a split multiplier. */
   function multLabel(e, edges) {
     const e1 = e.stage === 2 && edges ? edges.find((x) => x.to === e.from && x.stage === 1) : null, x = e1 || e;
-    const g = unitGain(x.gain) && x.multiplier !== true ? "" : String(x.gain).replace(/^\((.*)\)$/, "$1").replace(/\b([hab])(\d+)\b/g, (_, c, k) => c + SUB(k)).replace(/^-1$/, "−1");
+    const g = unitGain(x.gain) && x.multiplier !== true ? "" : String(x.gain).replace(/^\((.*)\)$/, "$1").replace(/(\b[hab]|c)(\d+)\b/g, (_, c, k) => c + SUB(k)).replace(/\+ [−-]/g, "− ").replace(/^-1$/, "−1");
     return [g, e.stage ? (e.stage === 1 ? "①" : "②") : ""].filter(Boolean).join(" ");
   }
   /** Box of that text, placed as the renderer places it (left of a vertical triangle, above a horizontal one). */
@@ -217,6 +217,134 @@
     return { pos, routes, oaX };
   }
   /** Drop collinear middle points of a polyline. */
+  // ------------------------------------------------------------------ flow-graph layout (transforms: DCT, butterflies)
+  /** Layout for a flow graph whose nodes carry a column and a row (`stage`, `lane`, as DCTExport.lean writes them), drawn
+   *  as the book draws the DCT (Fig. 9.10–9.17): columns from left to right, straight wires, butterflies as crossing
+   *  diagonals. A node with three or more inputs (a matrix row, as in the direct form) gets one horizontal lane per input
+   *  instead, fed from one vertical bus per source, so 8 × 8 products stay readable. Symbols are put on their wire where
+   *  they touch nothing; when they do not fit, the columns and rows get wider and it is tried again. Unfolded copies are
+   *  drawn in bands. Returns {pos, routes, oaX} for drawGridSFG, or null when there is no clean drawing. */
+  function hasFlow(graph) {
+    const inner = graph.nodes.filter((n) => !n.split_of);
+    return inner.length > 0 && inner.every((n) => Number.isFinite(n.stage) && Number.isFinite(n.lane));
+  }
+  function flowLayout(graph, mode) {
+    if (!hasFlow(graph) || new Set(graph.edges.map(ekey)).size !== graph.edges.length) return null;
+    // room is made only where it is missing: the columns an unplaceable branch spans get wider, and now and then all rows taller
+    const wide = {}, t0 = Date.now();
+    for (let i = 0; i < 60 && Date.now() - t0 < 2500; i++) {
+      const L = flowTry(graph, mode, wide, 1 + 0.12 * Math.floor(i / 4)); if (!L || L.pos) return L;
+      for (let c = L.from; c < L.to; c++) wide[c] = (wide[c] || 1) * 1.15;
+    }
+    return null;
+  }
+  /** One attempt; {from, to} (columns) of the branch that found no clean place, or null when the graph cannot be drawn so. */
+  function flowTry(graph, mode, wide, sy) {
+    const block = mode === "block", C = contractSplits(graph), G = C.graph, splitOf = new Map(C.splits.map((s) => [s.a + ">" + s.b, s]));
+    const mid = multIds(graph), k = indegree(graph), by = Object.fromEntries(graph.nodes.map((n) => [n.id, n]));
+    if (new Set(G.edges.map(ekey)).size !== G.edges.length) return null;
+    const outAdd = (n) => block && n.op === "output" && (k[n.id] || 0) >= 2, OA = 40;
+    // what sits on each (merged) edge, in signal order; a split multiplier is ①, its node, ②
+    const onEdge = (e) => { const c = edgeComps(e, mode, mid, graph.edges);
+      if (block) return c.map((x) => ({ ...x, e })); const t = sfgLabel(e, graph.edges);
+      return t ? [{ kind: "label", text: t, len: Math.max(14, [...t].length * 7.5 + 4), e }] : []; };
+    // the two halves of a split multiplier both carry the coefficient: keep them as far apart as their texts are wide
+    const roomy = (c) => (c.kind === "mult" && c.label ? { ...c, len: Math.max(c.len, [...c.label].length * 10 + 8) } : c);
+    const items = new Map();
+    for (const e of G.edges) { const s = splitOf.get(ekey(e)); items.set(e, s ? [...onEdge(s.e1).map(roomy), { kind: "node", id: s.id, len: 8 }, ...onEdge(s.e2).map(roomy)] : onEdge(e)); }
+    // rows and columns; copies of the same place (unfolded phases, suffix _j) go to bands
+    const seen = {}, band = {}; let nb = 1;
+    for (const n of G.nodes) (seen[n.stage + "|" + n.lane] = seen[n.stage + "|" + n.lane] || []).push(n.id);
+    if (Object.values(seen).some((v) => v.length > 1)) for (const n of G.nodes) { const m = /_(\d+)$/.exec(n.id); if (!m) return null; band[n.id] = +m[1]; nb = Math.max(nb, +m[1] + 1); }
+    const place = new Set(); for (const n of G.nodes) { const q = [band[n.id] || 0, n.stage, n.lane].join("|"); if (place.has(q)) return null; place.add(q); }
+    const stages = [...new Set(G.nodes.map((n) => n.stage))].sort((a, b) => a - b), rowKey = (n) => (band[n.id] || 0) * 1e4 + n.lane;
+    const rows = [...new Set(G.nodes.map(rowKey))].sort((a, b) => a - b), col = (n) => stages.indexOf(n.stage), inE = {}, by2 = Object.fromEntries(G.nodes.map((n) => [n.id, n]));
+    for (const e of G.edges) { (inE[e.to] = inE[e.to] || []).push(e); if (col(by2[e.from]) >= col(by2[e.to])) return null; }
+    const dense = (id) => (inE[id] || []).length >= 3;
+    const pitch = (e) => (items.get(e).length ? (block ? 46 : 32) : 14), lanesH = (id) => inE[id].reduce((a, e) => a + pitch(e), 0);
+    const ROW = 60 * sy, Y = {}; let y = 60;
+    for (const r of rows) { const h = Math.max(ROW, ...G.nodes.filter((n) => rowKey(n) === r && dense(n.id)).map((n) => lanesH(n.id) + 24)); Y[r] = Math.round((y + h / 2) / 2) * 2; y += h; }
+    const ny = (n) => Y[rowKey(n)];
+    // width of the gap after each column: buses, symbols, and enough run for the steepest diagonal
+    const gapB = stages.map(() => []), X = [90];
+    for (const e of G.edges) if (dense(e.to)) { const c = col(by2[e.from]); if (!gapB[c].includes(e.from)) gapB[c].push(e.from); }
+    for (let c = 0; c + 1 < stages.length; c++) {
+      const span = Math.max(0, ...G.edges.filter((e) => !dense(e.to) && col(by2[e.to]) === c + 1).map((e) => Math.abs(ny(by2[e.to]) - ny(by2[e.from]))));
+      const need = Math.max(0, ...G.edges.filter((e) => col(by2[e.to]) === c + 1).map((e) => items.get(e).reduce((a, x) => a + x.len + GAP, 0)));
+      const conv = Math.max(0, ...G.nodes.filter((n) => col(n) === c + 1 && dense(n.id)).map((n) => Math.min(120, 30 + lanesH(n.id) / 5)));
+      const oa = G.nodes.some((n) => col(n) === c + 1 && outAdd(n)) ? OA : 0;
+      X.push(snapUp(X[c] + Math.max(gapB[c].length * 12 + (conv ? conv + need + 40 : 0) + 30, (70 + need) * (wide[c] || 1), Math.min(0.45 * span, 320) * (wide[c] || 1)) + oa));
+    }
+    // all outputs in the last column, all inputs in the first
+    const pos = {}, oaX = {}, at = {}, rad = {};
+    for (const n of G.nodes) { const x = n.op === "output" ? X[X.length - 1] : n.op === "input" ? X[0] : X[col(n)]; pos[n.id] = [x, ny(n)]; at[n.id] = [x, ny(n)]; rad[n.id] = nodeRadius(n, k[n.id], mode);
+      if (outAdd(n)) { oaX[n.id] = [x - OA, ny(n)]; at[n.id] = [x - OA, ny(n)]; rad[n.id] = RAD.adder; } }
+    // foreign symbols a wire must miss: nodes, output adders with their stub, port names
+    const obst = [];
+    for (const n of G.nodes) { const [x, yy] = pos[n.id], r = nodeRadius(n, k[n.id], mode) + 3; obst.push({ id: n.id, b: [x - r, yy - r, x + r, yy + r] });
+      if (outAdd(n)) obst.push({ id: n.id, b: [x - OA - 14, yy - 14, x, yy + 14] });
+      if (n.op) obst.push({ id: n.id, b: n.op === "input" ? [x - 60, yy - 10, x, yy + 8] : [x, yy - 10, x + 60, yy + 8] }); }
+    const wires = [], hits = (pts, b) => polylineHitsRect(pts, b);
+    const shared = (P, Q) => { for (let i = 0; i + 1 < P.length; i++) for (let j = 0; j + 1 < Q.length; j++) { const a = P[i], b = P[i + 1], c = Q[j], d = Q[j + 1];
+        for (const h of [0, 1]) if (a[h] === b[h] && c[h] === d[h] && Math.abs(a[h] - c[h]) < 6) { const o = 1 - h; if (Math.min(Math.max(a[o], b[o]), Math.max(c[o], d[o])) - Math.max(Math.min(a[o], b[o]), Math.min(c[o], d[o])) > 1) return true; } } return false; };
+    const okWire = (e, P) => !obst.some((o) => o.id !== e.from && o.id !== e.to && hits(P, o.b)) && !wires.some((w) => (w.e.from !== e.from) && shared(P, w.P));
+    // 1. matrix rows: source → bus → lane → target
+    const busX = {}; gapB.forEach((B, c) => B.sort((a, b) => at[b][1] - at[a][1]).forEach((id, i) => { busX[id] = X[c] + 24 + 12 * i; }));
+    for (const v of G.nodes) if (dense(v.id)) {
+      const E = inE[v.id].slice().sort((a, b) => at[a.from][1] - at[b.from][1] || at[a.from][0] - at[b.from][0]), [tx, ty] = at[v.id], conv = Math.min(120, 30 + lanesH(v.id) / 5);
+      let done = null;
+      for (const off of [0, 8, -8, 12, -12, 4, -4]) {
+        let ly = ty - lanesH(v.id) / 2 + off; const plan = [];
+        for (const e of E) { const p = pitch(e), yl = ly + p / 2 + (items.get(e).length ? (block ? 10 : 6) : 0); ly += p; const [x0, y0] = at[e.from], b = busX[e.from];
+          plan.push({ e, P: [[x0, y0], [b, y0], [b, yl], [tx - conv, yl], [tx, ty]].filter((q, i, a) => !i || q[0] !== a[i - 1][0] || q[1] !== a[i - 1][1]), lane: true }); }
+        if (plan.every((w) => okWire(w.e, w.P))) { done = plan; break; }
+      }
+      if (!done) return { from: Math.min(...E.map((e) => col(by2[e.from]))), to: col(v) }; wires.push(...done);
+    }
+    // 2. the rest: straight, else along a row and one diagonal at either end
+    const rest = G.edges.filter((e) => !dense(e.to)).sort((a, b) => Math.abs(at[a.from][1] - at[a.to][1]) - Math.abs(at[b.from][1] - at[b.to][1]));
+    for (const e of rest) {
+      const S = at[e.from], D = at[e.to], cs = col(by2[e.from]), cd = X.findIndex((x) => x >= pos[e.to][0]), out = [[S, D]];
+      if (cd - cs > 1) { const xa = X[cd - 1] + 14, xb = X[cs + 1] - 14;
+        out.unshift([S, [xa, S[1]], D], [S, [xb, D[1]], D]);
+        const ys = Object.values(Y).flatMap((v) => [v + ROW / 2, v - ROW / 2, v + ROW / 4, v - ROW / 4, v]).sort((p, q) => Math.abs(p - S[1]) + Math.abs(p - D[1]) - Math.abs(q - S[1]) - Math.abs(q - D[1]));
+        for (const yy of ys) out.push([S, [xb, yy], [xa, yy], D]); }
+      const P = out.map(straighten).find((p) => okWire(e, p)); if (!P) return { from: cs, to: Math.max(cs + 1, cd) }; wires.push({ e, P });
+    }
+    // 3. symbols, each group where it touches no other symbol and no other wire
+    const boxes = [], routes = {};
+    const boxesOf = (it, x, yy, ang) => { const a = ang * Math.PI / 180, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a));
+      if (it.kind === "label") { const w = it.len / 2; return [[x - w, yy - 24, x + w, yy + 5]]; }
+      if (it.kind === "node") return [[x - 8, yy - 8, x + 8, yy + 8]];
+      const h = it.kind === "reg" ? (s > 0.7 ? [11, 14] : [14, 11]) : [12 * c + 11 * s, 12 * s + 11 * c], q = [[x - h[0] - 1, yy - h[1] - 1, x + h[0] + 1, yy + h[1] + 1]], lb = labelBox({ ...it, x, y: yy, ang }); if (lb) q.push(lb); return q; };
+    const clash = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+    const put = (w) => {
+      const I = items.get(w.e).length ? items.get(w.e) : [{ kind: "arrow", len: 10 }], arrow = I[0].kind === "arrow";
+      const tot = I.reduce((a, c) => a + c.len, 0) + GAP * (I.length - 1), segs = w.P.slice(1).map((q, i) => ({ a: w.P[i], b: q, i, l: Math.hypot(q[0] - w.P[i][0], q[1] - w.P[i][1]) }));
+      const use = (w.lane && !arrow ? segs.filter((s) => s.a[1] === s.b[1] && s.i > 0 || segs.length === 1) : segs).filter((s) => s.l > tot + 24).sort((p, q) => q.l - p.l);
+      for (const s of use) { const ux = (s.b[0] - s.a[0]) / s.l, uy = (s.b[1] - s.a[1]) / s.l, ang = Math.atan2(uy, ux) * 180 / Math.PI, lo = tot / 2 + 12, hi = s.l - tot / 2 - 12;
+        const pref = Math.abs(uy) < 0.01 ? s.l / 2 : 0.3 * s.l, ts = []; for (let t = lo; t <= hi; t += 4) ts.push(t); ts.push(hi); ts.sort((p, q) => Math.abs(p - pref) - Math.abs(q - pref));
+        for (const t of ts) {
+          let u = t - tot / 2; const pl = I.map((c) => { const m = u + c.len / 2; u += c.len + GAP; return { ...c, x: s.a[0] + ux * m, y: s.a[1] + uy * m, ang }; });
+          const B = pl.flatMap((c) => c.kind === "arrow" ? [[c.x - 5, c.y - 5, c.x + 5, c.y + 5]] : boxesOf(c, c.x, c.y, ang));
+          if (B.some((b) => obst.some((o) => clash(b, o.b)) || boxes.some((o) => clash(b, o)) || wires.some((o) => o !== w && hits(o.P, b)))) continue;
+          boxes.push(...B); return { pl, seg: s.i, t };
+        } }
+      return arrow ? { pl: [], seg: 0 } : null; };
+    const trim = (P, r0, r1) => { const Q = P.map((q) => q.slice()), sh = (i, j, r) => { const l = Math.hypot(P[j][0] - P[i][0], P[j][1] - P[i][1]) || 1; Q[i] = [P[i][0] + (P[j][0] - P[i][0]) / l * r, P[i][1] + (P[j][1] - P[i][1]) / l * r]; };
+      sh(0, 1, r0); sh(P.length - 1, P.length - 2, r1); return Q; };
+    const size = (w) => items.get(w.e).reduce((a, c) => a + c.len, 0);
+    for (const w of wires.slice().sort((a, b) => size(b) - size(a))) {
+      const r = put(w); if (!r) return { from: col(by2[w.e.from]), to: Math.max(col(by2[w.e.from]) + 1, col(by2[w.e.to])) };
+      const P = trim(w.P, by2[w.e.from].op || rad[w.e.from] === RAD.adder ? rad[w.e.from] : 0, by2[w.e.to].op || rad[w.e.to] === RAD.adder ? rad[w.e.to] : 0), s = splitOf.get(ekey(w.e));
+      const comp = (c) => (c.kind === "arrow" ? { kind: "label", x: c.x, y: c.y, ang: c.ang } : c);
+      if (!s) routes[ekey(w.e)] = { pts: P, comps: r.pl.map(comp) };
+      else { const i = r.pl.findIndex((c) => c.kind === "node"), q = [r.pl[i].x, r.pl[i].y]; pos[s.id] = q;
+        routes[ekey(s.e1)] = { pts: [...P.slice(0, r.seg + 1), q], comps: r.pl.slice(0, i) }; routes[ekey(s.e2)] = { pts: [q, ...P.slice(r.seg + 1)], comps: r.pl.slice(i + 1) }; }
+    }
+    return { pos, routes, oaX };
+  }
+
   function straighten(pts) {
     const out = [];
     for (const p of pts) {
@@ -232,7 +360,7 @@
     // the second stage of a split multiplier is labelled with the coefficient of its first stage: one multiplication in two parts
     const e1 = e.stage === 2 && edges ? edges.find((x) => x.to === e.from && x.stage === 1) : null;
     if (e1) e = { ...e, gain: e1.gain, multiplier: true };
-    const g = unitGain(e.gain) && e.multiplier !== true ? "" : String(e.gain).replace(/^\((.*)\)$/, "$1").replace(/\b([hab])(\d+)\b/g, (_, c, k) => c + SUB(k)).replace(/^-1$/, "−1");
+    const g = unitGain(e.gain) && e.multiplier !== true ? "" : String(e.gain).replace(/^\((.*)\)$/, "$1").replace(/(\b[hab]|c)(\d+)\b/g, (_, c, k) => c + SUB(k)).replace(/\+ [−-]/g, "− ").replace(/^-1$/, "−1");
     const dl = e.delay ? (e.delay === 1 ? "z⁻¹" : `z⁻${e.delay}`) : "";
     const part = e.stage ? (e.stage === 1 ? "①" : "②") : "";
     return (e.delay_first ? [dl, g, part] : [g, part, dl]).filter(Boolean).join(" ");
@@ -325,7 +453,7 @@
    *  numbers for the same graph (optional). Returns {ok, problems: [..], counts}. */
   function audit(graph, mode, items, dfg, values) {
     const P = [], cnt = (r) => items.filter((x) => x.role === r);
-    const keys = graph.edges.map(ekey), dupE = keys.filter((x, i) => keys.indexOf(x) !== i);
+    const mults = multIds(graph), keys = graph.edges.map(ekey), dupE = keys.filter((x, i) => keys.indexOf(x) !== i);
     const once = (role, want, what) => {
       const got = new Map(); for (const x of cnt(role)) got.set(x.ref, (got.get(x.ref) || 0) + 1);
       for (const w of want) { const c = got.get(w) || 0; if (c !== 1) P.push(`${what} ${w} drawn ${c} times`); got.delete(w); }
@@ -345,6 +473,9 @@
       for (const e of graph.edges) { const d = cnt("reg").filter((x) => x.edge === ekey(e)).reduce((s, x) => s + x.n, 0);
         if (d !== (e.delay || 0)) P.push(`edge ${ekey(e)} has ${e.delay || 0} delay(s), drawn ${d}`); }
     }
+    // a subtracting branch (gain −1 without a multiplier) shows its minus sign at the adder, and no other branch does
+    if (mode === "block") for (const e of graph.edges) { const d = cnt("sign").filter((x) => x.edge === ekey(e)).length, w = !(mults.get(e)) && Number(e.gain) === -1 ? 1 : 0;
+      if (d !== w) P.push(`minus sign of ${ekey(e)} drawn ${d} times, expected ${w}`); }
     // the drawing against the analyzer's numbers (what the metrics pane shows)
     const counts = { mult: cnt("mult").filter((x) => x.stage !== 2).length, stage2: cnt("mult").filter((x) => x.stage === 2).length,
       adders: cnt("adder").reduce((s, x) => s + Math.max(0, (x.k || 2) - 1), 0), adderSymbols: cnt("adder").length,
@@ -357,26 +488,27 @@
     // geometry: symbols on their own wire, no overlaps, no wire through a symbol that is not its own
     const syms = items.filter((x) => x.box && x.role !== "wire");
     const wires = new Map(cnt("wire").map((w) => [w.ref, w]));
-    for (const s of syms) if (s.edge && s.role !== "label") { const w = wires.get(s.edge); if (w && w.pts && distToPolyline([(s.box[0] + s.box[2]) / 2, (s.box[1] + s.box[3]) / 2], w.pts) > 2.5) P.push(`${s.role} of edge ${s.edge} is not on its wire`); }
+    for (const s of syms) if (s.edge && s.role !== "label" && s.role !== "sign") { const w = wires.get(s.edge); if (w && w.pts && distToPolyline([(s.box[0] + s.box[2]) / 2, (s.box[1] + s.box[3]) / 2], w.pts) > 2.5) P.push(`${s.role} of edge ${s.edge} is not on its wire`); }
     const inter = (a, b, m) => a[0] + m < b[2] && b[0] + m < a[2] && a[1] + m < b[3] && b[1] + m < a[3];
     for (let i = 0; i < syms.length; i++) for (let j = i + 1; j < syms.length; j++) {
       const a = syms[i], b = syms[j];
       if (a.edge && a.edge === b.edge && (a.role === "label" || b.role === "label")) continue;   // a label sits by its own symbol
       if (a.ref && a.ref === b.ref && (a.role === "label" || b.role === "label")) continue;     // a port's name by its ring
+      if ((a.role === "sign" || b.role === "sign") && (a.role === b.role || [a, b].some((q) => q.role === "node" || q.role === "adder"))) continue;   // a sign touches the adder it belongs to
       if (inter(a.box, b.box, 1)) P.push(`${desc(a)} overlaps ${desc(b)}`);
     }
     for (const w of cnt("wire")) if (w.pts) {
       const [f, t] = w.ref.split(">");
       for (const s of syms) {
         if (s.edge === w.ref || s.ref === f || s.ref === t || (s.role === "adder" && s.out && s.ref === t)) continue;
-        if (s.role === "node" && !s.box) continue;
+        if (s.role === "sign" || (s.role === "node" && !s.box)) continue;
         const sh = [s.box[0] + 3, s.box[1] + 3, s.box[2] - 3, s.box[3] - 3];
         if (sh[0] < sh[2] && sh[1] < sh[3] && polylineHitsRect(w.pts, sh)) P.push(`wire ${w.ref} runs through ${desc(s)}`);
       }
     }
     return { ok: !P.length, problems: [...new Set(P)], counts };
   }
-  const desc = (s) => s.role === "label" ? (s.edge ? `the label of ${s.edge}` : `the name of ${s.ref}`) : s.role === "mult" ? `multiplier ${s.op}` : s.role === "reg" ? `register on ${s.edge}` : `${s.role} ${s.ref}`;
+  const desc = (s) => s.role === "label" ? (s.edge ? `the label of ${s.edge}` : `the name of ${s.ref}`) : s.role === "mult" ? `multiplier ${s.op}` : s.role === "sign" ? `the minus sign of ${s.edge}` : s.role === "reg" ? `register on ${s.edge}` : `${s.role} ${s.ref}`;
   function distToPolyline(p, pts) {
     let best = Infinity;
     for (let i = 0; i + 1 < pts.length; i++) {
@@ -397,6 +529,6 @@
   function polylineHitsRect(pts, r) { for (let i = 0; i + 1 < pts.length; i++) if (segHitsRect(pts[i], pts[i + 1], r)) return true; return false; }
 
   const api = { GRID, SYM, RAD, isMult, multIds, edgeComps, needLen, nodeRadius, indegree, contractSplits, openSpace, placeSplits, stretch,
-    placeOnRoute, labelBox, multLabel, elkLayout, routeEdges, sfgLabel, audit, ekey };
+    placeOnRoute, labelBox, multLabel, elkLayout, hasFlow, flowLayout, routeEdges, sfgLabel, audit, ekey };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.DrawKit = api;
 })(typeof window !== "undefined" ? window : globalThis);

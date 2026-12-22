@@ -43,7 +43,13 @@
    "DspKb/GeneralDFG.lean",
    "DspKb/LookAhead.lean",
    "DspKb/LTI.lean",
-   "DspKb/FastFIRAny.lean"
+   "DspKb/FastFIRAny.lean",
+   "DspKb/RingSeries.lean",
+   "DspKb/Polyphase.lean",
+   "DspKb/ArchMap.lean",
+   "DspKb/DCT.lean",
+   "DspKb/DCTArch.lean",
+   "DspKb/DCTExport.lean"
   ]
  },
  "roots": [
@@ -612,6 +618,58 @@
      },
      "file": "DspKb/GeneralDFG.lean",
      "onto": "retime"
+    },
+    {
+     "id": "strengthfir",
+     "num": "X22",
+     "title": "Strength reduction in FIR filters: polyphase decomposition, sub-filters, fast parallel FIR over any commutative ring (§9.1–9.2)",
+     "status": "done",
+     "type": "strengthfir",
+     "book": {
+      "section": "9.1–9.2",
+      "pdf_page": 269
+     },
+     "file": "DspKb/Polyphase.lean",
+     "onto": "subfilter"
+    },
+    {
+     "id": "archmap",
+     "num": "X23",
+     "title": "Algorithm-architecture transformation: replacing blocks in any context, 3-multiplier rotators, orthogonal transforms (§9.3.1)",
+     "status": "done",
+     "type": "archmap",
+     "book": {
+      "section": "9.3.1",
+      "pdf_page": 291
+     },
+     "file": "DspKb/ArchMap.lean",
+     "onto": "archmap"
+    },
+    {
+     "id": "dct",
+     "num": "X24",
+     "title": "The DCT problem: definition, orthogonality, inverse (§9.3)",
+     "status": "done",
+     "type": "dct",
+     "book": {
+      "section": "9.3",
+      "pdf_page": 291
+     },
+     "file": "DspKb/DCT.lean",
+     "onto": "dct"
+    },
+    {
+     "id": "dctarch",
+     "num": "X25",
+     "title": "DCT architectures: 57, 22, 13 and (N/2)·log₂N + 1 multiplications (Fig. 9.10–9.17)",
+     "status": "done",
+     "type": "dctarch",
+     "book": {
+      "section": "9.3.1–9.3.2",
+      "pdf_page": 292
+     },
+     "file": "DspKb/DCTArch.lean",
+     "onto": "fast_dct"
     },
     {
      "id": "ppa",

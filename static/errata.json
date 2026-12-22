@@ -664,6 +664,46 @@
    "concepts": [
     "dg_delays"
    ]
+  },
+  {
+   "id": "E19",
+   "title": "Direct DCT multiplication count leaves out the factor 1/√2 of X(0)",
+   "kind": "ambiguity",
+   "status": "resolved-in-kb",
+   "book": [
+    {
+     "printed": 277,
+     "pdf": 291,
+     "section": "9.3",
+     "quote": "a direct implementation of DCT or IDCT requires N(N − 1) multiplication operations"
+    },
+    {
+     "printed": 277,
+     "pdf": 291,
+     "section": "9.3.1",
+     "quote": "the number of multiplications is reduced from 56 to 13"
+    }
+   ],
+   "claim": "The 8-point DCT goes from 56 to 13 multiplications.",
+   "concern": "56 = 8·7 counts only the rows k ≥ 1. By (9.48) X(0) is also multiplied by e(0) = 1/√2. The 13 multiplications of Fig. 9.14 and the 22 of Fig. 9.10 do include that one, so the two sides are not counted the same way.",
+   "resolution": "The KB counts the factor of X(0) everywhere: N(N − 1) + 1 = 57 directly, then 22, 13 and (N/2)·log₂N + 1 = 13. Without it: 56, 21, 12 and 12.",
+   "evidence": [
+    {
+     "lean": "DCT.direct_cost",
+     "what": "N(N − 1) + 1 multiplications for (9.46) as written"
+    },
+    {
+     "lean": "DCT.fig914_cost",
+     "what": "13 with the factor of X(0) included"
+    },
+    {
+     "lean": "DCT.evenOdd_cost",
+     "what": "22 with the factor included"
+    }
+   ],
+   "concepts": [
+    "dct"
+   ]
   }
  ]
 }

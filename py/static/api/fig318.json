@@ -654,6 +654,7 @@
    "DSP.FastFIR.plainFFA_valid",
    "DSP.FastFIR.ffa2_valid",
    "DSP.FastFIR.ffa3_valid",
+   "DSP.FastFIR.ffa2d_valid",
    "DSP.FastFIR.ffa23_mults",
    "DSP.FastFIR.plain_mults",
    "DSP.Rules.ffa_eval"
@@ -2097,6 +2098,70 @@
       1,
       1,
       1
+     ]
+    ]
+   },
+   {
+    "valid": true,
+    "p": 2,
+    "name": "2d",
+    "m": 3,
+    "C": [
+     [
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       0
+      ]
+     ],
+     [
+      [
+       1,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       -1,
+       0
+      ]
+     ]
+    ],
+    "B": [
+     [
+      1,
+      0
+     ],
+     [
+      0,
+      1
+     ],
+     [
+      1,
+      -1
+     ]
+    ],
+    "A": [
+     [
+      1,
+      0
+     ],
+     [
+      0,
+      1
+     ],
+     [
+      1,
+      -1
      ]
     ]
    },
@@ -11473,5 +11538,5 @@
   ]
  },
  "book": "Fig. 3.18, printed p. 79–80 [pdf 96–97]; eq. 9.18 (p. 261 [275])",
- "source_sha256": "4c4ac075614abde68f2d3d4744e314e47db2fa3eef7cd97690190b4badba3f35"
+ "source_sha256": "3078815dd32e6e8d6cb77d1a0c5b4d22ecdea9e1baa96e1557a5c3baa6c0dd8f"
 }

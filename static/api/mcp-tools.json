@@ -1,5 +1,5 @@
 {
- "api_version": "2.9.0",
+ "api_version": "2.10.0",
  "endpoint": "/mcp (streamable HTTP, stateless, JSON responses)",
  "auth": "Authorization: Bearer <ACCESS_TOKEN>",
  "tools": [
@@ -2007,6 +2007,115 @@
        },
        "evaluation": {
         "type": "object"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "required": [
+       "error"
+      ],
+      "properties": {
+       "error": {
+        "type": "string"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "dct_design",
+   "description": "The DCT problem (Parhi §9.3; Lean DspKb/DCT.lean, DCTArch.lean): X(k) = e(k) Σ x(n)·cos((2n+1)kπ/2N), or its inverse. For N = 2, 4, 8, 16 lists the architectures proved to compute it with their multiplier and adder counts (direct N(N − 1) + 1; evenodd (N² + 2)/3, 22 for N = 8; rotators 16 and fig914 13 for N = 8; fast (N/2)·log₂N + 1). structure returns that signal-flow graph (gains c<i> = cos(iπ/2N)), ready for analyze_graph, transform_graph and apply_global_rewrite (op archmap maps one architecture into another, or 4-multiplier blocks into 3-multiplier ones). inverse gives the transposed graph, which computes (N/2)·x(n). x (N numbers) is transformed numerically.",
+   "inputSchema": {
+    "properties": {
+     "N": {
+      "default": 8,
+      "title": "N",
+      "type": "integer"
+     },
+     "structure": {
+      "default": "",
+      "title": "Structure",
+      "type": "string"
+     },
+     "inverse": {
+      "default": false,
+      "title": "Inverse",
+      "type": "boolean"
+     },
+     "x": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "number"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "X"
+     }
+    },
+    "title": "dct_designArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "oneOf": [
+     {
+      "type": "object",
+      "required": [
+       "N",
+       "inverse",
+       "definition",
+       "structures"
+      ],
+      "properties": {
+       "N": {
+        "type": "integer"
+       },
+       "inverse": {
+        "type": "boolean"
+       },
+       "definition": {
+        "type": "string"
+       },
+       "gains": {
+        "type": "string"
+       },
+       "note": {
+        "type": "string"
+       },
+       "book": {
+        "type": "object"
+       },
+       "lean": {
+        "type": "array"
+       },
+       "structures": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": [
+          "structure",
+          "name",
+          "multipliers",
+          "adders",
+          "lean"
+         ]
+        }
+       },
+       "graph": {
+        "$ref": "schemas/graph.schema.json"
+       },
+       "x": {
+        "type": "array"
+       },
+       "y": {
+        "type": "array"
        }
       }
      },

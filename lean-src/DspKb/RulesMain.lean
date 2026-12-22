@@ -6,6 +6,7 @@
     dspkb-rules selftest    cost-delta formulas vs Term.cost on sampled instances; example certificates
     dspkb-rules ppa         PPA model samples (exact rationals) for the evaluator tests and the web page
     dspkb-rules fastconv    fast-convolution normal forms (Ch. 8) and 2D systolic / delay-DG tables (§7.5–7.6)
+    dspkb-rules dct         DCT architectures (Ch. 9) as signal-flow graphs with symbolic gains
     dspkb-rules check FILE  replay a certificate (JSON, FILE or - for stdin): equivalence + costs
 
   Nothing here decides soundness: every rule carries its proof, and `replay` returns the result with its proof.
@@ -14,7 +15,9 @@
 import Lean.Data.Json
 import DspKb.Rules
 import DspKb.PPA
+import DspKb.Polyphase
 import DspKb.FastConvExport
+import DspKb.DCTExport
 
 open Lean (Json)
 namespace DSP.Rules
@@ -530,14 +533,14 @@ def costSamples : Json := Id.run do
 
 def configuratorJson : Json :=
   Json.mkObj [
-    ("ffas", Json.arr (#[ffaTableJson "2" FastFIR.ffa2, ffaTableJson "3" FastFIR.ffa3] ++
+    ("ffas", Json.arr (#[ffaTableJson "2" FastFIR.ffa2, ffaTableJson "3" FastFIR.ffa3, ffaTableJson "2d" FastFIR.ffa2d] ++
       ((List.range 8).map (fun i => ffaTableJson s!"plain{i+1}" (FastFIR.plainFFA (i+1)))).toArray)),
     ("graph_samples", Json.arr #[
       Json.mkObj [("ffa", jstr "3"), ("n", Json.num 2), ("graph", ffaGraph FastFIR.ffa3 2 "ffa3, N' = 2")],
       Json.mkObj [("ffa", jstr "plain3"), ("n", Json.num 3), ("graph", ffaGraph (FastFIR.plainFFA 3) 3 "plainFFA 3, N' = 3")]]),
     ("cost_samples", costSamples),
     ("lean", Json.arr #[jstr "DSP.FastFIR.ffa_correct", jstr "DSP.FastFIR.nested_correct", jstr "DSP.FastFIR.nested_any",
-      jstr "DSP.FastFIR.ffa23_correct", jstr "DSP.FastFIR.plainFFA_valid", jstr "DSP.FastFIR.ffa2_valid", jstr "DSP.FastFIR.ffa3_valid",
+      jstr "DSP.FastFIR.ffa23_correct", jstr "DSP.FastFIR.plainFFA_valid", jstr "DSP.FastFIR.ffa2_valid", jstr "DSP.FastFIR.ffa3_valid", jstr "DSP.FastFIR.ffa2d_valid",
       jstr "DSP.FastFIR.ffa23_mults", jstr "DSP.FastFIR.plain_mults", jstr "DSP.Rules.ffa_eval"])]
 
 def fig318Json : Json :=
@@ -616,6 +619,7 @@ def main (args : List String) : IO UInt32 := do
   | ["egglog"] => IO.print egglogProgram; return 0
   | ["fig318"] => IO.println fig318Json.pretty; return 0
   | ["ppa"] => IO.println ppaJson.pretty; return 0
+  | ["dct"] => IO.println DSP.DCTExport.dctJson.compress; return 0
   | ["fastconv"] => IO.println DSP.FastConvExport.fastconvJson.pretty; return 0
   | ["check", f] =>
     let s ← if f == "-" then (do let stdin ← IO.getStdin; stdin.readToEnd) else IO.FS.readFile f
@@ -652,4 +656,4 @@ def main (args : List String) : IO UInt32 := do
       if j.getObjValD "check" != Json.bool true then IO.println s!"fast convolution check failed: {(j.getObjValD "id").compress}"; fails := fails + 1
     IO.println s!"selftest: {allRules.length} rules, {exampleCerts.length} good and {badCerts.length} bad certificates, {fails} failures"
     return if fails == 0 then 0 else 1
-  | _ => IO.eprintln "usage: dspkb-rules export | egglog | fig318 | ppa | fastconv | selftest | check FILE|-"; return 2
+  | _ => IO.eprintln "usage: dspkb-rules export | egglog | fig318 | ppa | fastconv | dct | selftest | check FILE|-"; return 2

@@ -12,6 +12,7 @@ from urllib.parse import parse_qs
 
 import api_contract
 import dependence as DGM
+import dct as DCTM
 import fastconv as FCM
 import dse_demo
 import graphs as G
@@ -73,6 +74,17 @@ def route(method: str, path: str, query: dict, body):
                                              b.get("moduli"), b.get("n"), b.get("inner") or None, int(b.get("block", 2)),
                                              b.get("instance") or None, b.get("h"), b.get("x"))
         except (FCM.FCError, KeyError, TypeError, ValueError, ZeroDivisionError) as e:
+            return 400, {"error": str(e)}
+    if path == "/api/dct":
+        b = body if isinstance(body, dict) else {}
+        try:
+            return 200, DCTM.view(int(b.get("N", 8)), b.get("structure") or "", bool(b.get("inverse", False)), b.get("x"))
+        except (DCTM.DCTError, TypeError, ValueError) as e:
+            return 400, {"error": str(e)}
+    if path == "/api/archmap":
+        try:
+            return 200, DCTM.map_options(body["graph"])
+        except (G.GraphError, KeyError, TypeError, ValueError) as e:
             return 400, {"error": str(e)}
     if path == "/api/systolic/matmul":
         b = body if isinstance(body, dict) else {}

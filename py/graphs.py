@@ -168,7 +168,8 @@ def to_dfg(graph: dict, t_mult: float = 2.0, t_add: float = 1.0) -> dict:
                 out_edges.append({"from": e["from"], "to": m, "delay": 0})
                 out_edges.append({"from": m, "to": e["to"], "delay": e["delay"]})
             else:
-                out_edges.append({"from": e["from"], "to": e["to"], "delay": e["delay"]})
+                # a subtracting branch (gain −1) is no operation of its own, but its sign belongs to the function
+                out_edges.append({"from": e["from"], "to": e["to"], "delay": e["delay"], **({"sign": -1} if str(e.get("gain")).replace("−", "-") in ("-1", "-1.0") else {})})
         else:
             m = f"×({e['from']}→{e['to']})"
             if m in used:
@@ -512,7 +513,8 @@ def transform(graph: dict, op: str, **params) -> dict:
             raise GraphError(f"unknown FFA {F!r}; known: {', '.join(ffa_tables())}")
         if len(taps) % tab["p"]:
             raise GraphError(f"{len(taps)} taps are not a multiple of the block size p = {tab['p']}")
-        return ffa_graph(tab, len(taps) // tab["p"], f"{op} {F} ({len(taps)} taps)", taps)
+        g = ffa_graph(tab, len(taps) // tab["p"], f"{op} {F} ({len(taps)} taps)", taps)
+        return transpose_block(g, tab["p"]) if op == "fastfir" and params.get("transposed") in (True, "true", 1) else g
     raise GraphError(f"unknown transformation {op!r}; use one of: " + ", ".join(t["id"] for t in TRANSFORM_DEFS))
 
 
@@ -587,6 +589,18 @@ def ffa_graph(F: dict | str, N: int, name: str = "", taps: list | None = None) -
                 if c != 0:
                     edges.append(edge(f"s{si}a{N - 1}", f"y{j}", c, d, c not in (1, -1)))
     return {"kind": "sfg", "name": name, "nodes": nodes, "edges": edges}
+
+
+def transpose_block(g: dict, p: int) -> dict:
+    """The transposed p-parallel filter (Parhi §9.2.2.2, (9.27)–(9.29), Fig. 9.5; DSP.PFA.transpose_valid): reverse every branch and
+    flip the order of the block: old output y_j is input x_{p−1−j}, old input x_l is output y_{p−1−l}."""
+    t = transform(g, "transpose")
+    ren = {f"y{j}": f"x{p - 1 - j}" for j in range(p)} | {f"x{l}": f"y{p - 1 - l}" for l in range(p)}
+    for n in t["nodes"]:
+        n["id"] = ren.get(n["id"], n["id"])
+    for e in t["edges"]:
+        e["from"], e["to"] = ren.get(e["from"], e["from"]), ren.get(e["to"], e["to"])
+    return {**t, "name": f"transposed {g.get('name')}"}
 
 
 def fir_taps(graph: dict) -> list | None:
