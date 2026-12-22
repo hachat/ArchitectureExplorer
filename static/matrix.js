@@ -114,7 +114,7 @@
           : inner ? `<p class="spec ${d.start.equal ? "ok" : "bad"}"><b>${d.start.equal ? "✓ The 4 weights are the same before and after." : "✗ The weights differ."}</b> So the block can be swapped anywhere without changing the outputs.</p>` : verdict(d, c)}
         ${table(d, ins, outs, m)}
         ${detail(d, ins, outs, m, c, inner ? ["Before, 4 multipliers", "After, 3 multipliers"] : ["Start design", c.start === c.graph ? "Start design" : "This design"], live())}
-        <p class="muted small" style="margin:6px 0 0">${inner ? "" : c.N ? `c<sub>i</sub> = cos(iπ/${2 * c.N}). Try it: put 1 on one input and 0 on the others, and the outputs are that column. ` : `z<sup>−1</sup> = one clock of delay${d.inputs.length > 1 ? ` (${d.inputs.length} samples)` : ""}. `}Why the table is enough (proved in Lean): <code>Arch.eval_eq</code>, output = matrix × input; <code>Arch.equiv_of_implements</code>, same matrix, same outputs.</p>`;
+        <p class="muted small" style="margin:6px 0 0">${inner ? "" : c.N ? `c<sub>i</sub> = cos(iπ/${2 * c.N}). Try it: put 1 on one input and 0 on the others, and the outputs are that column. ` : `z<sup>−1</sup> = one clock of delay${d.inputs.length > 1 ? ` (${d.inputs.length} samples)` : ""}. `}Why the table is enough (proved in Lean): <code>Arch.eval_eq</code>, output = matrix × input; <code>Arch.equiv_of_implements</code>, same matrix, same outputs. <a href="#lean/transfer-matrix">Explained with an example ›</a></p>`;
       const sc = el.querySelector(".mx-scroll"); if (sc) sc.scrollLeft = top;
       mark(d.cell ? d.cell.paths : null);
       el.querySelectorAll("[data-mxc]").forEach((t) => { const go = () => { const k = t.dataset.mxc.split(",").map(Number);

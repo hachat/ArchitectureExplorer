@@ -100,15 +100,6 @@ mark { background: var(--mark); color: inherit; padding: 0 1px; border-radius: 2
 .badge.done { border-color: #3a9a5b; color: #1f6b3a; background: #e3f5e9; }
 .badge.planned { border-style: dashed; }
 @media (prefers-color-scheme: dark) { .badge.partial { background: #3a3110; color: #e6c55a; } .badge.done { background: #133a22; color: #7fd69c; } }
-#leantree .node { display: flex; gap: 6px; align-items: baseline; padding: 3px 6px; border-radius: 5px; cursor: pointer; }
-#leantree .node:hover { background: var(--chip); }
-#leantree .node.sel { background: var(--accent-soft); }
-#leantree .node.planned .nm { color: var(--muted); }
-#leantree .kids { margin-left: 18px; border-left: 1px dotted var(--line); padding-left: 4px; }
-#leantree summary { list-style: none; cursor: pointer; font-weight: 600; padding: 3px 4px; display: flex; gap: 6px; }
-#leantree summary::-webkit-details-marker { display: none; }
-#leantree summary::before { content: "▸"; color: var(--muted); transition: transform .1s; }
-#leantree details[open] > summary::before { transform: rotate(90deg); }
 .subtabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin: 12px 0 10px; }
 .subtabs button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 6px 12px; font: inherit; color: var(--muted); cursor: pointer; }
 .subtabs button.active { color: var(--ink); border-color: var(--accent); font-weight: 600; }
@@ -169,11 +160,6 @@ svg.sfg .term { fill: none; stroke: #111; stroke-width: 1.2; }
 .leancode .kw { color: #7a2cbf; font-weight: 600; } .leancode .cm { color: #6a737d; font-style: italic; }
 .leancode .ty { color: #005cc5; } .leancode .st { color: #b31d28; } .leancode .so { color: #c0392b; font-weight: 700; background: #fde8e8; }
 
-#leantree summary.nodewrap { font-weight: normal; padding: 0; align-items: baseline; }
-#leantree summary.nodewrap::before { padding: 3px 0 0 4px; }
-#leantree summary.nodewrap .node { flex: 1; }
-#leantree .node .seq { color: var(--accent); font-variant-numeric: tabular-nums; min-width: 30px; font-weight: 600; }
-#leantree .node .nm { flex: 1; }
 .fact { margin: 6px 0; } .fact ul { margin: 4px 0 4px 18px; padding: 0; font-size: 13px; }
 .fact code { color: inherit; } .fact a.declref { color: var(--accent); text-decoration: underline; cursor: pointer; }
 .legendrow { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 8px; font-size: 12px; }
@@ -206,8 +192,6 @@ svg.sfg .term { fill: none; stroke: #111; stroke-width: 1.2; }
 .mtab { border-collapse: collapse; margin: 10px 0; font-size: 13px; width: 100%; }
 .mtab th, .mtab td { border: 1px solid #ddd; padding: 5px 8px; text-align: left; vertical-align: top; }
 .mtab th { background: #f6f5f0; }
-#leantree .treejump { position: sticky; top: -8px; margin-top: -8px; padding-top: 8px; z-index: 2; background: var(--panel); font-size: 12px; color: var(--muted); padding: 4px 6px 6px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
-#leantree .treejump a { cursor: pointer; }
 
 .ontobar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0; }
 .ontobar button { border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 6px; padding: 3px 10px; cursor: pointer; font-size: 13px; }
@@ -409,6 +393,25 @@ nav .menu.shut .menu-items { display: none; }
 .mx-v { float: right; font-variant-numeric: tabular-nums; }
 .mx-sum { border-top: 1px dashed var(--line); margin-top: 4px; padding-top: 3px; font-size: 12px; } .mx-sum .gone { color: #999; } .mx-sum .gone b { text-decoration: line-through; } .mx-sum .gone span { color: #b35c00; }
 .mx-eq { margin: 4px 0 2px; border-top: 1px solid var(--line); padding-top: 3px; font-size: 13px; }
+/* knowledge base tree */
+#leantree .treetop { position: sticky; top: -8px; z-index: 2; background: var(--panel); padding: 6px 4px; margin-bottom: 4px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+#leantree .treetop input { width: 100%; box-sizing: border-box; padding: 5px 8px; margin-bottom: 5px; }
+#leantree summary { list-style: none; cursor: pointer; display: flex; align-items: flex-start; }
+#leantree summary::-webkit-details-marker { display: none; }
+#leantree summary::before { content: "▸"; flex: none; width: 14px; padding-top: 3px; text-align: center; color: var(--muted); }
+#leantree details[open] > summary::before { content: "▾"; }
+#leantree .leaf { padding-left: 14px; }
+#leantree .kids { margin-left: 6px; border-left: 1px dotted var(--line); padding-left: 4px; }
+#leantree .node { flex: 1; min-width: 0; display: flex; gap: 7px; align-items: baseline; padding: 3px 6px; border-radius: 5px; cursor: pointer; }
+#leantree .node:hover { background: var(--chip); }
+#leantree .node.sel { background: var(--accent-soft); }
+#leantree .node.top { font-weight: 600; }
+#leantree #lt-body > details { margin-top: 5px; }
+#leantree .node.planned .nm { color: var(--muted); }
+#leantree .node .seq { flex: none; color: var(--accent); font-variant-numeric: tabular-nums; }
+#leantree .node .nm { flex: 1; }
+#leantree .tick, .kb-index .tick { flex: none; color: #2e7d32; font-size: 12px; }
+.kb-index { line-height: 1.7; }
 
 .py-toast { position: fixed; right: 16px; bottom: 16px; z-index: 50; max-width: 420px; padding: 10px 14px; border-radius: 8px;
   background: #1d1d1b; color: #fff; font-size: 13.5px; box-shadow: 0 4px 14px rgba(0,0,0,.25); display: none; }

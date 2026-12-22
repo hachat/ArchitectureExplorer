@@ -262,7 +262,7 @@ async function renderMcp() {
 
   <h3>For e-graph and OpenEvolve exploration: rewrite rules with Lean as the single root of trust</h3>
   <p><b>${R.count} local rewrite rules</b> (${kinds}) for equality saturation, and <b>${R.global_operators.length} global graph operators</b> for mutations.
-    Each local rule is a Lean value (<code>DSP.Rules.Rule</code> in <a href="#lean/rules">Rules.lean, X12</a>) that cannot exist without its soundness proof;
+    Each local rule is a Lean value (<code>DSP.Rules.Rule</code> in <a href="#lean/rules">Rules.lean, Rewrite rules</a>) that cannot exist without its soundness proof;
     the JSON and the egglog program below are <b>generated</b> from those values by <code>lake exe dspkb-rules</code>, never written by hand.
     They carry the hash of the Lean sources (<code>${esc((R.source_sha256 || "").slice(0, 12))}</code>) and of their content (<code>${esc((R.content_sha256 || "").slice(0, 12))}</code>);
     CI regenerates them and fails on any difference, and <code>/healthz</code> fails (so the auto-deploy rolls back) if the served files do not match the deployed Lean.</p>

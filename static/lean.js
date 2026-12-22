@@ -87,29 +87,45 @@
 
   // ---------------------------------------------------------------- tree
   const all = [];
-  function index(n, parent) { n.parent = parent; all.push(n); (n.children || []).forEach((c) => index(c, n)); }
+  // numbers follow the position in the tree, so they never go stale; pages are referred to by title or id, not by number
+  function index(n, parent, num) { n.parent = parent; n.num = num || ""; all.push(n);
+    (n.children || []).forEach((c, i) => index(c, n, num ? `${num}.${i + 1}` : "")); }
   const find = (id) => all.find((n) => n.id === id);
 
+  // which folders are open is remembered; opening a page opens the folders above it
+  const TREE = (() => { try { return JSON.parse(localStorage.getItem("kb-tree-v1")) || {}; } catch (e) { return {}; } })();
+  const saveTree = () => { try { localStorage.setItem("kb-tree-v1", JSON.stringify(TREE)); } catch (e) { /* private mode */ } };
+  const isOpen = (n) => (n.id in TREE ? TREE[n.id] : !n.collapsed);
+  const mark = (n) => (n.status === "done" ? '<span class="tick" title="proved in Lean">✓</span>'
+    : n.status ? `<span class="badge ${n.status}">${BADGE[n.status]}</span>` : "");
   function renderTree() {
+    const box = $("#leantree"), pane = box.closest(".treepane");
+    if (!$("#lt-filter")) {
+      box.innerHTML = `<div class="treetop"><input id="lt-filter" type="search" placeholder="Filter pages and concepts" aria-label="Filter pages and concepts">
+        <a href="javascript:void 0" data-all="1">Expand all</a> · <a href="javascript:void 0" data-all="0">Collapse all</a></div><div id="lt-body"></div>`;
+      $("#lt-filter").addEventListener("input", renderTree);
+      box.querySelectorAll("[data-all]").forEach((a) => a.addEventListener("click", (ev) => { ev.preventDefault(); ev.stopPropagation();
+        all.forEach((n) => { if (n.children) TREE[n.id] = a.dataset.all === "1"; }); saveTree(); renderTree(); }));
+      $("#lt-body").addEventListener("toggle", (ev) => { const d = ev.target; if (!d.dataset.fold || $("#lt-filter").value.trim()) return;
+        if (isOpen(find(d.dataset.fold)) !== d.open) { TREE[d.dataset.fold] = d.open; saveTree(); } }, true);
+    }
+    const words = $("#lt-filter").value.toLowerCase().split(/\s+/).filter(Boolean);
+    const text = (n) => { const o = n.onto && ontoNode(n.onto); return [n.title, n.full, n.book && "§" + n.book.section, o && o.label, ...((o && o.aliases) || [])].join(" ").toLowerCase(); };
+    const hit = (n) => { const t = text(n); return words.every((w) => t.includes(w)); };
+    const shows = (n) => !words.length || hit(n) || (n.children || []).some(shows);
     const item = (n) => {
-      const kids = n.children && n.children.length;
-      const row = `<div class="node ${n.status || ""}${cur === n.id ? " sel" : ""}" data-id="${n.id}">
-        <span class="seq">${esc(n.num || "")}</span><span class="nm">${esc(n.title)}</span>
-        ${n.status ? `<span class="badge ${n.status === "done" ? "done" : n.status}">${BADGE[n.status]}</span>` : ""}</div>`;
-      return kids ? `<details${n.collapsed ? "" : " open"}><summary class="nodewrap">${row}</summary><div class="kids">${n.children.map(item).join("")}</div></details>` : row;
+      if (!shows(n)) return "";
+      const row = `<div class="node ${n.status || ""}${n.type === "root" || (!n.parent) ? " top" : ""}${cur === n.id ? " sel" : ""}" data-id="${n.id}" title="${esc(n.full || n.title)}">
+        ${n.num ? `<span class="seq">${esc(n.num)}</span>` : ""}<span class="nm">${esc(n.title)}</span>${mark(n)}</div>`;
+      if (!(n.children && n.children.length)) return `<div class="leaf">${row}</div>`;
+      const kids = words.length && !n.children.some(shows) ? "" : n.children.map(item).join("");
+      return `<details data-fold="${n.id}"${words.length || isOpen(n) ? " open" : ""}><summary class="nodewrap">${row}</summary><div class="kids">${kids}</div></details>`;
     };
-    const jump = `<div class="treejump">Jump to: ${CAT.roots.map((r) => `<a href="javascript:void 0" data-jump="${r.id}">${esc(r.title)}</a>`).join(" · ")}</div>`;
-    $("#leantree").innerHTML = jump + CAT.roots.map((r) => `<details id="tr-${r.id}"${r.collapsed ? "" : " open"}><summary data-id="${r.id}">${esc(r.title)}</summary>
-      <div class="kids">${r.children.map(item).join("")}</div></details>`).join("");
-    $("#leantree").querySelectorAll("[data-jump]").forEach((a) => a.addEventListener("click", (ev) => {
-      ev.preventDefault(); ev.stopPropagation();
-      const d = $("#tr-" + a.dataset.jump);
-      const pane = $("#leantree").closest(".treepane");
-      if (d && pane) { d.open = true; pane.scrollTo({ top: d.offsetTop - pane.offsetTop - 30, behavior: "smooth" }); }
-    }));
+    $("#lt-body").innerHTML = CAT.roots.map(item).join("") || '<p class="muted small">No page or concept matches.</p>';
     const sel = $("#leantree .node.sel");
-    const pane0 = $("#leantree").closest(".treepane");
-    if (sel && pane0 && !renderTree.scrolled) { renderTree.scrolled = true; pane0.scrollTop = Math.max(0, sel.offsetTop - pane0.offsetTop - pane0.clientHeight / 2); }
+    if (sel && pane && renderTree.shown !== cur) { renderTree.shown = cur;
+      const a = sel.getBoundingClientRect(), b = pane.getBoundingClientRect();
+      if (a.top < b.top + 60 || a.bottom > b.bottom) pane.scrollTop += a.top - b.top - pane.clientHeight / 2; }
   }
 
   // ---------------------------------------------------------------- pages
@@ -155,7 +171,7 @@
   }
   const tabBar = (tabs) => `<div class="subtabs">${tabs.map(([k, l], i) => `<button data-p="${k}" class="${i ? "" : "active"}">${l}</button>`).join("")}</div>`;
   const header = (n) => `<div class="muted">${path(n)}${n.book ? " · " + bookLink(n) : ""}</div>
-      <h2>${esc(n.num ? n.num + " " : "")}${esc(n.title)} ${n.status ? `<span class="badge ${n.status === "done" ? "done" : n.status}">${BADGE[n.status]}</span>` : ""}</h2>`;
+      <h2>${esc(n.full || n.title)} ${n.status ? `<span class="badge ${n.status === "done" ? "done" : n.status}">${BADGE[n.status]}</span>` : ""}</h2>`;
 
   const MATH = {
     primitives: `<div class="mathbox">(z⁻¹x)(n) = x(n − 1) &nbsp;&nbsp; (c·x)(n) = c·x(n) &nbsp;&nbsp; (x + y)(n) = x(n) + y(n)</div>
@@ -182,7 +198,7 @@
       the difference equation (1.7). Direct form, by induction along the chain: tap node t<sub>k</sub> carries x(n − k), adder node a<sub>k</sub> carries
       Σ<sub>i≤k</sub> b(i)x(n − i). Transposed form: every node of the reversed adder chain carries x(n) (the broadcast), and delay-line node t<sub>k</sub>
       carries Σ<sub>i</sub> b(k + i)x(n − i), so t<sub>0</sub> = y(n). <code>transpose_transpose</code> is not used: it is a statement about the graph,
-      not its signals. The transposed form also follows from the general transposition theorem (X1): <code>firTransposedSFG_correct'</code>.</p>`,
+      not its signals. The transposed form also follows from the <a href="#lean/transpose-thm">general transposition theorem</a>: <code>firTransposedSFG_correct'</code>.</p>`,
     algrep: `<p>An <b>algorithm</b> is what is computed: a map from input signals to output signals (<code>DSP.Algorithm := System Int</code>), e.g.
       convolution y = h ∗ x. A <b>representation</b> (block diagram, SFG, DFG; §1.4) is a graph that computes it. <code>SFG.Realizes g A</code> and
       <code>OpDFG.Realizes g A</code> say the graph gives A(x) for every input x. One algorithm has many representations ("various DFGs derived for one
@@ -211,14 +227,14 @@
       several outgoing branches, and a <b>multiplier is a branch, not a node</b>: a "constant gain multiplier (the output of the edge is a constant multiple of the input
       signal)" (<a href="#page/52">p. 35</a>), with the coefficient as its gain; a delay is a branch with gain z<sup>−1</sup>. (In a DFG, by contrast, multipliers are nodes with time T<sub>M</sub>.) <code>SFG.nodeSignal</code> gives the semantics; <code>SFG.transpose</code>
       is flow-graph reversal: every branch reversed, input and output exchanged, gains and delays kept (printed p. 35). Proved: transposition is an
-      involution and keeps the register and multiplier counts, and the <b>general transposition theorem</b> (X1): every single-input single-output
+      involution and keeps the register and multiplier counts, and the <b><a href="#lean/transpose-thm">general transposition theorem</a></b>: every single-input single-output
       SFG whose input is a source and whose output is a sink has the same response as its transpose (<code>transpose_response</code>).</p>`,
     power: `<p><b>Two first-order CMOS formulas</b> (§3.4, <a href="#page/91">p. 74</a>). Propagation delay: "T<sub>pd</sub> = C<sub>charge</sub>V<sub>0</sub> / (k(V<sub>0</sub> − V<sub>t</sub>)<sup>2</sup>) (3.9)
       where C<sub>charge</sub> denotes the capacitance to be charged/discharged in a single clock cycle, i.e., the capacitance along the critical path, V<sub>0</sub> is the supply voltage
       and V<sub>t</sub> is the threshold voltage" (<a href="#lean/c-m_tpd">T<sub>pd</sub></a>). Power: "P = C<sub>total</sub>V<sub>0</sub><sup>2</sup>f (3.10)" (<a href="#lean/c-m_power">dynamic power</a>).
       "(3.9) and (3.10) are based on simple approximations and are appropriate only for a 1st-order analysis."</p>
       <p>In Lean they are functions over the rationals (<code>Rat</code>, in Lean core): <code>LowPower.tpd k C V Vt</code> and <code>LowPower.power Ctot V f</code>.
-      The one general fact behind both low-power derivations (<a href="#lean/lowpower">X10</a>):</p>
+      The one general fact behind both low-power derivations (<a href="#lean/lowpower">Use for low power</a>):</p>
       <ul><li><code>power_scaled</code>: c times the capacitance at 1/c times the clock, supply βV<sub>0</sub>: P = β<sup>2</sup>·P<sub>seq</sub>. Pipelining is c = 1 (<code>power_pipelined</code>, eq. 3.12),
       L-parallel is c = L (<code>power_parallel</code>, eq. 3.24).</li>
       <li><code>voltage_equation</code>: a circuit with critical-path capacitance C<sub>2</sub> at βV<sub>0</sub> meets ρ times the original delay (C<sub>1</sub>, V<sub>0</sub>) iff
@@ -275,7 +291,7 @@
       <p>Fig. 3.18(c) has C<sub>charge</sub> = C<sub>M</sub> + 4C<sub>A</sub> = 12C<sub>A</sub> (3.35) against 9C<sub>A</sub>, so the general factor is a = 2·9/12 = 1.5 and the quadratic is (3.37) (<code>ex343_is_factor</code>);
       β ∈ (0.74501, 0.74502) (<code>ex343_root</code>), power (55/70)β<sup>2</sup> = 43.61 % (book 43.6 %, <code>ex343_ratio</code>). The book's 2.4585 V and 0.0825 V come from the rounded roots (<a href="#lean/errata">E12</a>).</p>`,
     lowpower: `<p>"There are two main advantages of using pipelining and parallel processing: Higher speed, Lower power" (<a href="#page/91">p. 74</a>). Keep the sample rate and spend the
-      speed-up on a lower supply βV<sub>0</sub>; power falls to β<sup>2</sup>·P<sub>seq</sub> (formulas: <a href="#lean/power">F8</a>).</p>
+      speed-up on a lower supply βV<sub>0</sub>; power falls to β<sup>2</sup>·P<sub>seq</sub> (formulas: <a href="#lean/power">Power and delay (CMOS)</a>).</p>
       <table class="mtab"><tr><th></th><th>Pipelining (M levels)</th><th>L-parallel</th></tr>
       <tr><td>Capacitance per clock</td><td>C<sub>charge</sub>/M, C<sub>total</sub> unchanged</td><td>C<sub>charge</sub> unchanged, L·C<sub>total</sub></td></tr>
       <tr><td>Clock</td><td>unchanged</td><td>L·T<sub>seq</sub> (f/L)</td></tr>
@@ -406,7 +422,7 @@
       (T<sub>M</sub> + T<sub>A</sub>)/2, i.e., 6 units. In this case the multiplier is broken into 2 smaller units with processing times of 6 units and 4 units,
       respectively. Now by placing the latches on the horizontal cutset across the multiplier, the desired clock speed can be achieved."</p>
       <p>In Lean it is two steps: (1) <b>split</b> an operator node (function f, time T) into a chain m1 → m2 with f = f<sub>2</sub> ∘ f<sub>1</sub> and T = T<sub>1</sub> + T<sub>2</sub>;
-      (2) <b>pipeline</b> on a feed-forward cutset that crosses the chain (<a href="#lean/cutset">X4</a>, <code>FnDFG.latchCut_response</code>). So fine-grain pipelining is ordinary
+      (2) <b>pipeline</b> on a feed-forward cutset that crosses the chain (<a href="#lean/cutset">Cutsets and pipelining</a>, <code>FnDFG.latchCut_response</code>). So fine-grain pipelining is ordinary
       cutset pipelining after a node split.</p>
       <table class="mtab"><tr><th></th><th>Graph</th><th>Function (every a, b, c, every input)</th><th>Critical path (T<sub>M</sub> = 10, T<sub>A</sub> = 2)</th></tr>
       <tr><td>Fig. 3.7</td><td>data-broadcast FIR</td><td>a·x(n) + b·x(n − 1) + c·x(n − 2) (<code>fig37_response</code>)</td><td>12 = T<sub>M</sub> + T<sub>A</sub> (<code>fig37_cp</code>)</td></tr>
@@ -617,7 +633,7 @@
       <code>biquad_retimed</code>, <code>biquad_eq62</code> (eq. 6.2: 1, 0, 2, 3, 5, 0, 0, 0, 0, 1, 1), <code>biquad_registers</code> (6 registers as drawn in Fig. 6.4, 13 with a chain per edge).</p>
       <p><b>Register minimization</b> (§6.3–6.4, p. 157–166 [173–182]): lifetime table (<code>Folding.lifetimes</code>, node U lives u + P<sub>U</sub> → u + P<sub>U</sub> + max D<sub>F</sub>) and the
       maximum number of live variables (<code>maxLive</code>): <code>biquad_lifetimes</code> (Table 6.4, node 1: 4 → 9) and <code>biquad_min_registers</code> = 2 (Fig. 6.14). That this
-      count is the minimum number of registers is proved in general on page <a href="#lean/lifetime">X17</a> (<code>Life.min_registers_eq_maxLive</code>). Folding of multirate
+      count is the minimum number of registers is proved in general on page <a href="#lean/lifetime">Lifetime analysis</a> (<code>Life.min_registers_eq_maxLive</code>). Folding of multirate
       systems (§6.5) is pending. Try it on any FIR in the Explorer: <a href="#explorer">Fold tool</a>.</p>`,
     lifetime: `<div class="mathbox">live in cycles T<sub>input</sub> + 1 … T<sub>output</sub> &nbsp;·&nbsp; minimum registers = max<sub>j &lt; N</sub> #live(j) = maxLive (circular chart)</div>
       <p><b>Book.</b> "A data sample (also called a variable) is live from the time it is produced through the time it is consumed. … A variable occupies one register
@@ -644,7 +660,7 @@
         P = C<sub>iter</sub>V² / (L·T<sub>s</sub>) &nbsp;·&nbsp; feasible ⇔ cp·δ(V) ≤ L·T<sub>s</sub></div>
       <div class="mathbox">J<sub>w</sub> = w<sub>P</sub>·P/P<sub>ref</sub> + w<sub>T</sub>·T/T<sub>ref</sub> + w<sub>A</sub>·A/A<sub>ref</sub>, &nbsp; w &gt; 0 &nbsp; ⇒ &nbsp; argmin J<sub>w</sub> is Pareto-optimal</div>
       <p>A parametric PPA model for design-space exploration, built on the book's first-order models: propagation delay T<sub>pd</sub> = C<sub>charge</sub>V<sub>0</sub>/(k(V<sub>0</sub> − V<sub>t</sub>)²) (3.9) and
-      P = C<sub>total</sub>V<sub>0</sub>²f (3.10) (<a href="#page/91">p. 74</a>), and the linear area model of Fig. 3.18 (<a href="#lean/fastfir">X11</a>).
+      P = C<sub>total</sub>V<sub>0</sub>²f (3.10) (<a href="#page/91">p. 74</a>), and the linear area model of Fig. 3.18 (<a href="#lean/fastfir">Fast parallel FIR (FFA)</a>).
       An architecture enters only through its <b>algorithmic intrinsics</b>, per iteration (one clock): (1) operations M, A; (2) memory R (delay elements); (3) degree of parallelism L;
       (4) data transfer IO (words in + out); and the critical path's composition (cpM multipliers, cpA adders). Everything else is an independent technology or operating variable:
       T<sub>M</sub>, T<sub>A</sub>; C<sub>M</sub>, C<sub>A</sub>, C<sub>R</sub>, C<sub>IO</sub> (switched capacitance, activity included); A<sub>M</sub>, A<sub>A</sub>, A<sub>R</sub>, A<sub>IO</sub>;
@@ -732,7 +748,7 @@
       Example 7.4.1 (1/8) (<code>designs_hue</code>); broadcast inputs in B1/B2 and fan-in results in F (<code>broadcast_fanin</code>).
       <b>Scheduling inequalities</b> (§7.4, p. 202–205 [217–220]): sᵀe + γ<sub>Y</sub> − γ<sub>X</sub> ≥ T<sub>X</sub> per RDG edge (7.20, <code>SchedOK</code>); Example 7.4.1 with T<sub>mult</sub> = 5, T<sub>add</sub> = 2,
       T<sub>com</sub> = 1: s = (9, 1) works (<code>ex741_sched</code>) and every linear schedule has s₂ ≥ 1, s₁ ≥ s₂ + 8 (<code>ex741_min</code>).</p>
-      <p>The array itself, clock by clock, 2D arrays for matrix multiplication (§7.5) and DGs with delays (§7.6) are on <a href="#lean/systolic">X19</a>.
+      <p>The array itself, clock by clock, 2D arrays for matrix multiplication (§7.5) and DGs with delays (§7.6) are on <a href="#lean/systolic">Systolic arrays</a>.
       Try it: Explorer › View › Panes › <a href="#explorer">Dependence graph</a>.</p>`,
     systolic: `<div class="mathbox">run: arr(q, t) = f(arr(q − Pᵀe<sub>k</sub>, t − sᵀe<sub>k</sub>) or host feed, k = 1…K) &nbsp;·&nbsp; every run ⇒ arr(PᵀI, sᵀI) = DG value of I
         &nbsp;·&nbsp; delays: sᵀe + w·N′·|sᵀd| ≥ T<sub>x</sub> (7.24)</div>
@@ -806,20 +822,39 @@
       <tr><td>Transposition</td><td>the reversed circuit has the transposed matrix, the same multipliers, and adders + inputs = the old adders + outputs</td><td><code>Arch.toMat_transpose</code>, <code>mults_transpose</code>, <code>adds_transpose</code></td></tr></table>
       <p><b>Seeing the equivalence.</b> Every output of a linear circuit is a weighted sum of its inputs (<code>Arch.eval_eq</code>). The weight of one input in one output is found by following every path between them, multiplying the gains
       along each path and adding the paths. Example: after the 3-multiplier rule the path a = c<sub>3</sub> has become two paths, (c<sub>3</sub> − c<sub>5</sub>) and c<sub>5</sub>. They add up to c<sub>3</sub> again, because c<sub>5</sub> cancels.
-      The <b>Transfer matrix</b> pane of the <a href="#explorer">Explorer</a> shows the table of all weights next to the drawing; click a weight to light up its paths and see what cancels. On MCP: <code>transfer_matrix</code>.</p>
+      The <a href="#lean/transfer-matrix">Transfer matrix</a> page explains this; the pane of that name in the <a href="#explorer">Explorer</a> shows the table of all weights next to the drawing; click a weight to light up its paths and see what cancels. On MCP: <code>transfer_matrix</code>.</p>
       <p><b>Mapping rules of Fig. 9.13.</b> Rotator and XC blocks in 4- and 3-multiplier form (<code>Arch.xc_eq_xc3</code>, <code>rot_eq_rot3</code>, <code>rot_eq_xc_reversed</code>), merging two rotators (<code>rot_rot</code>), a rotation by π/4
       (<code>rot_quarter</code>), and the two shapes the tool looks for in any graph: symmetric [a b; b d] (<code>sym4_eq_sym3</code>) and rotating [a −b; b d] (<code>skew4_eq_skew3</code>), each with 3 multipliers and 3 adders instead of 4 and 2.</p>
       <p><b>Orthogonal transforms</b> (<code>Arch.OrthTransform</code>): a matrix with orthogonal rows and invertible weights. The inverse is the weighted transpose (<code>inv_fwd</code>, <code>fwd_inv</code>), energy is preserved (<code>parseval</code>),
       separable 2-D transforms invert (<code>inv2_fwd2</code>), and an architecture of the transform, reversed, computes the inverse (<code>inverse_by_transposition</code>).</p>
       <p><b>Use it:</b> <a href="#explorer">Explorer</a> › Alg–arch map, MCP <code>apply_global_rewrite</code> with op <code>archmap</code>.</p>`,
+    tmatrix: `<div class="mathbox">y = M·x &nbsp;·&nbsp; M<sub>oi</sub> = Σ<sub>paths i → o</sub> Π (gains on the path) · z<sup>−delays</sup> &nbsp;·&nbsp; M<sub>A</sub> = M<sub>B</sub> ⇒ A ≡ B</div>
+      <p><b>In words.</b> Every output of a linear circuit is a weighted sum of its inputs. The transfer matrix is the table of these weights: one row per output, one column per input. Two circuits with the same table give the same outputs
+      for every input, however different they look. So to understand an equivalence, compare the tables.</p>
+      <p><b>How to read a weight off a circuit.</b> Follow every path from the input to the output, multiply the gains along each path, and add the paths. A delay on the path multiplies by z<sup>−1</sup>.</p>
+      <p><b>Worked example: 4 multipliers → 3</b> (Fig. 9.13, p. 281 [295]). The block computes p = a·u + b·v and q = b·u − a·v.</p>
+      <table class="mtab"><tr><th>Weight</th><th>4 multipliers: one path</th><th>3 multipliers: paths through the shared product b·(u + v)</th><th>Sum</th></tr>
+      <tr><td>u in p</td><td>a</td><td>(a − b) + b</td><td>a, because b cancels</td></tr>
+      <tr><td>v in p</td><td>b</td><td>b</td><td>b</td></tr>
+      <tr><td>u in q</td><td>b</td><td>b</td><td>b</td></tr>
+      <tr><td>v in q</td><td>−a</td><td>b − (a + b)</td><td>−a, because b cancels</td></tr></table>
+      <p>Same table, so the blocks are interchangeable; the two new gains a − b and a + b are constants computed once, so one multiplication is saved for one more addition (<code>Arch.xc_eq_xc3</code>).</p>
+      <table class="mtab"><tr><th>Result</th><th>Statement</th><th>Lean</th></tr>
+      <tr><td>The table is enough</td><td>the outputs are the matrix times the inputs, over any commutative ring</td><td><code>Arch.eval_eq</code></td></tr>
+      <tr><td>Equal tables</td><td>two linear architectures with the same matrix compute the same function</td><td><code>Arch.equiv_of_implements</code></td></tr>
+      <tr><td>One after the other</td><td>the matrix of a cascade is the product of the matrices</td><td><code>Arch.Implements.seq</code></td></tr>
+      <tr><td>Reversed circuit</td><td>the matrix is transposed</td><td><code>Arch.toMat_transpose</code></td></tr></table>
+      <p><b>Try it.</b> The Transfer matrix pane of the <a href="#explorer">Explorer</a> shows this table next to the drawing of any design. Click a weight to light up its paths and see which terms cancel. On MCP: <code>transfer_matrix</code>.
+      The pane computes the table exactly; that program is tested, not itself proved in Lean. Recursive designs have endless weights, so they are compared over the first 8 clocks.</p>
+      <p>Used in <a href="#lean/archmap">Algorithm-architecture transformation</a> and <a href="#lean/dctarch">DCT architectures</a>.</p>`,
     dct: `<div class="mathbox">X(k) = e(k) Σ<sub>n</sub> x(n) cos((2n + 1)kπ/2N) &nbsp;·&nbsp; x(n) = (2/N) Σ<sub>k</sub> e(k) X(k) cos((2n + 1)kπ/2N) &nbsp;·&nbsp; e(0) = 1/√2, e(k) = 1</div>
       <p><b>The problem</b> (§9.3, (9.46)–(9.48), p. 277 [291]): given N samples, produce the N outputs X(k), one block per clock. The matrix is <code>DCT.D C r</code>, with r in the place of 1/√2.</p>
       <p><b>What a cosine is here.</b> The proofs use only the algebra of cosines, so they hold for real numbers and for exact symbolic ones. <code>CosSeq R N</code> is a sequence c(i) in a commutative ring with c(0) = 1, c(N) = 0 and the product formula
       2·c(a)·c(b) = c(a + b) + c(a − b); c(i) stands for cos(iπ/2N). Such a sequence follows from one number t with T<sub>N</sub>(t) = 0, T<sub>N</sub> the Chebyshev polynomial (<code>CosSeq.ofRoot</code>), and exists for every N = 2ᵏ
       (<code>exists_pow_two</code>, by adjoining square roots), so the theorems are not about nothing.</p>
-      <p><b>Inverse.</b> <code>DCT.orth</code>: the rows of D are orthogonal, which makes the DCT an orthogonal transform in the sense of <a href="#lean/archmap">X23</a>, and <code>DCT.idct_dct</code>: (9.47) undoes (9.46). The proof is the telescoping sum of
+      <p><b>Inverse.</b> <code>DCT.orth</code>: the rows of D are orthogonal, which makes the DCT an orthogonal transform in the sense of <a href="#lean/archmap">Algorithm-architecture transformation</a>, and <code>DCT.idct_dct</code>: (9.47) undoes (9.46). The proof is the telescoping sum of
       2·sin·cos terms. It needs the sines to be cancellable (<code>CosSeq.Regular</code>), which is proved for every N = 2ᵏ when 2 is invertible (<code>regular_pow_two</code>).</p>
-      <p><b>Reversed circuits.</b> <code>DCT.idct_of_dct</code>: any architecture of the DCT, transposed and with the output scaled by 2/N, is an inverse DCT. So each structure of <a href="#lean/dctarch">X25</a> gives an inverse DCT with the same number of multipliers.</p>
+      <p><b>Reversed circuits.</b> <code>DCT.idct_of_dct</code>: any architecture of the DCT, transposed and with the output scaled by 2/N, is an inverse DCT. So each structure of <a href="#lean/dctarch">DCT architectures</a> gives an inverse DCT with the same number of multipliers.</p>
       <p><b>Use it:</b> <a href="#explorer">Explorer</a> › Design ▾ › DCT (N = 2, 4, 8, 16, forward or inverse), MCP <code>dct_design</code>.</p>`,
     dctarch: `<div class="mathbox">8-point DCT: 57 → 22 → 16 → 13 multiplications &nbsp;·&nbsp; N = 2ᵏ: N(N − 1) + 1 → (N² + 2)/3 → (N/2)·log₂N + 1</div>
       <table class="mtab"><tr><th>Architecture</th><th>N</th><th>Multipliers</th><th>N = 8: M / A</th><th>Lean</th></tr>
@@ -855,18 +890,21 @@
       <p><b>Normalization and tools.</b> <code>lake exe dspkb-rules fastconv</code> renders every instance, sample constructions, the CRT tables and the §7.5/§7.6 tables from these Lean values into
       <a href="static/api/fastconv.json">fastconv.json</a> (checked at /healthz). MCP <code>fast_convolution</code> / POST /api/fastconv builds Cook–Toom, Winograd, cyclic or iterated algorithms of any size
       with the same construction, checks FC.Valid in exact rationals and reports the multiplication and addition counts; tests/test_fastconv.py compares it with the Lean export.
-      The same bilinear form underlies the fast parallel FIR filters of <a href="#lean/fastfir">X11</a>.</p>`,
+      The same bilinear form underlies the fast parallel FIR filters of <a href="#lean/fastfir">Fast parallel FIR (FFA)</a>.</p>`,
   };
 
   async function open(id) {
-    cur = id; renderTree();
     const n = find(id);
-    if (!n) return;
+    if (n) { for (let q = n.parent; q; q = q.parent) TREE[q.id] = true; saveTree(); }
+    cur = id; renderTree();
+    if (!n) { $("#leandetail").innerHTML = `<p class="muted">There is no page “${esc(id)}”. Pick one from the menu on the left.</p>`; return; }
     const D = $("#leandetail");
     editor = null;
-    if (n.type === "root") {
-      D.innerHTML = `<h2>${esc(n.title)}</h2><p>${esc(n.note)}</p>
-        <p>Lean library <code>${esc(CAT.library.name)}</code> (Lean ${esc(CAT.library.lean_version)}, no Mathlib): ${CAT.library.files.map((f) => `<code>${esc(f)}</code>`).join(", ")}.</p>`;
+    if (n.type === "root" || n.type === "group") {   // a folder: what is in it, one line per page
+      const line = (c) => `<li><a href="#lean/${c.id}">${esc(c.title)}</a>${c.full && c.full !== c.title ? ` <span class="muted">${esc(c.full)}</span>` : ""} ${mark(c)}
+        ${c.children ? `<ul>${c.children.map(line).join("")}</ul>` : ""}</li>`;
+      D.innerHTML = `${n.parent ? `<div class="muted">${path(n)}</div>` : ""}<h2>${esc(n.title)}</h2><p>${esc(n.note)}</p><ul class="kb-index">${n.children.map(line).join("")}</ul>
+        <p class="muted small">✓ = proved in Lean ${esc(CAT.library.lean_version)}, library <code>${esc(CAT.library.name)}</code>, without Mathlib.</p>`;
       return;
     }
     if (n.status === "planned") { D.innerHTML = header(n) + `<p>Not formalized yet. Source: ${bookLink(n)}.</p>`; return; }
@@ -884,6 +922,7 @@
     if (n.type === "generality" && !facts.length) facts.push("retime", "pipeline", "finegrain", "nodesplit", "gdfg", "lookahead", "cascade", "lti", "iir", "fastfir", "unfold", "fold");
     if (n.type === "strengthfir" && !facts.length) facts.push("strength_reduction", "polyphase", "subfilter", "fastfir", "transpose", "fast_conv");
     if (n.type === "archmap" && !facts.length) facts.push("archmap", "transfer_matrix", "strength_reduction", "rotator", "orth_transform");
+    if (n.type === "tmatrix" && !facts.length) facts.push("transfer_matrix", "archmap", "orth_transform", "transpose");
     if (n.type === "dct" && !facts.length) facts.push("dct", "idct", "orth_transform");
     if (n.type === "dctarch" && !facts.length) facts.push("fast_dct", "dct", "archmap", "rotator", "strength_reduction");
     if (n.type === "fastconv" && !facts.length) facts.push("fast_conv", "cook_toom", "mod_cook_toom", "crt_poly", "winograd", "mod_winograd", "iterated_conv", "cyclic_conv", "conv_inspection", "fastfir");
@@ -2650,7 +2689,7 @@
   async function renderIirVerdicts(host) {
     const X = await (await fetch("static/transformations.json", { cache: "no-cache" })).json();
     const col = { valid: "#1f7a3a", "valid-restricted": "#9a6b00", invalid: "#b3261e", "not-applicable": "#b3261e", open: "#777" };
-    host.innerHTML = `<p>Every transformation in the catalogue (<a href="#lean/xforms">F14</a>), checked on recursive (IIR) graphs. The semantics is
+    host.innerHTML = `<p>Every transformation in the catalogue (<a href="#lean/xforms">Catalogue of all transformations</a>), checked on recursive (IIR) graphs. The semantics is
       <code>SFG.iirSig</code>: proved to be the unique solution of the node equations of any SFG without a delay-free loop
       (<code>iirSig_isSol</code>, <code>sol_unique</code>), and equal to the FIR semantics on acyclic graphs (<code>acyclic_response</code>).</p>
       <table class="mtab"><tr><th>transformation</th><th>on IIR</th><th>why</th><th>Lean</th></tr>
@@ -3504,8 +3543,7 @@ HTTP: curl -X POST -H 'Content-Type: application/json' -d '{"graph": {...}, "par
         .map((o) => ({ id: "c-" + o.id, title: o.label, type: "concept", onto: o.id, status: STATUS_TO_BADGE[o.status] })),
     })).filter((g) => g.children.length);
     groups.sort((a, b) => (b.kind === "representation") - (a.kind === "representation"));
-    groups.forEach((g) => { if (g.kind === "representation") g.collapsed = false; });
-    return { id: "concepts", title: "Concepts (ontology)", type: "conceptindex", children: groups };
+        return { id: "concepts", title: "All concepts", type: "conceptindex", collapsed: true, children: groups };
   }
   async function findDecl(name) {
     const noNs = name.replace(/^DSP\./, ""), short = noNs.replace(/^(SFG|DFG|OpDFG|FnDFG)\./, "");
@@ -3530,7 +3568,7 @@ HTTP: curl -X POST -H 'Content-Type: application/json' -d '{"graph": {...}, "par
     D.innerHTML = header(n) + `<p class="muted">${esc(ONTO.kinds[o.kind] || o.kind)} · ${statusChip(o.status)}
         ${o.book ? ` · book: ${esc(o.book)}${o.pdf_page ? ` (<a href="#page/${o.pdf_page}">open page</a>)` : ""}` : ""}
         ${o.technique ? ` · technique <a href="#${o.technique}">${o.technique}</a>` : ""}
-        ${pages.length ? ` · formalization page: ${pages.map((c) => `<a href="#lean/${c.id}">${esc((c.num ? c.num + " " : "") + c.title)}</a>`).join(", ")}` : ""}</p>
+        ${pages.length ? ` · formalization page: ${pages.map((c) => `<a href="#lean/${c.id}">${esc(c.full || c.title)}</a>`).join(", ")}` : ""}</p>
       <h4>Definition</h4><div class="mathbox" style="text-align:left">${esc(o.definition || "(no definition yet)")}</div>
       ${o.overview ? `<div class="overview">${o.overview}</div>` : ""}
       ${(o.aliases || []).length ? `<p class="muted">Also called / search terms: ${o.aliases.map(esc).join(", ")}</p>` : ""}
@@ -3569,8 +3607,8 @@ HTTP: curl -X POST -H 'Content-Type: application/json' -d '{"graph": {...}, "par
       fetch("/static/lean-catalog.json", { credentials: "same-origin", cache: "no-cache" }).then((r) => r.json()),
       fetch("/static/ontology.json", { credentials: "same-origin", cache: "no-cache" }).then((r) => r.json()),
     ]);
-    CAT.roots.push(buildConceptTree());
-    CAT.roots.forEach((r) => index(r, null));
+    CAT.roots.forEach((r, i) => index(r, null, String(i + 1)));
+    const concepts = buildConceptTree(); CAT.roots.push(concepts); index(concepts, null);
     renderTree();
     $("#leantree").addEventListener("click", (e) => {
       if (e.target.tagName === "SUMMARY" && !e.target.dataset.id) return;   // arrow: just fold/unfold
