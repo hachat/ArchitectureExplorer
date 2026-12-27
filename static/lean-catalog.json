@@ -51,7 +51,8 @@
    "DspKb/DCT.lean",
    "DspKb/DCTArch.lean",
    "DspKb/DCTExport.lean",
-   "DspKb/Lifetime.lean"
+   "DspKb/Lifetime.lean",
+   "DspKb/Multiplier.lean"
   ]
  },
  "roots": [
@@ -176,6 +177,47 @@
        },
        "file": "DspKb/DCTArch.lean",
        "onto": "fast_dct"
+      }
+     ]
+    },
+    {
+     "id": "multiplier",
+     "title": "Binary multiplier",
+     "full": "Binary multiplier: dots, adder tree, final adder (App. E.3, §13.2)",
+     "status": "done",
+     "type": "multiplier",
+     "book": {
+      "section": "E.3, 13.2",
+      "pdf_page": 766
+     },
+     "file": "DspKb/Multiplier.lean",
+     "onto": "multiplier",
+     "children": [
+      {
+       "id": "adder-tree",
+       "title": "Array, Wallace and Dadda trees",
+       "full": "Carry-save array, Wallace tree and Dadda tree (App. E.3, Fig. E.5–E.7)",
+       "status": "done",
+       "type": "addertree",
+       "book": {
+        "section": "E.3",
+        "pdf_page": 766
+       },
+       "file": "DspKb/Multiplier.lean",
+       "onto": "adder_tree"
+      },
+      {
+       "id": "booth-rows",
+       "title": "Booth and signed rows",
+       "full": "Radix-4 Booth recoding and signed (Baugh–Wooley) partial products (§13.2.2, §13.2.3)",
+       "status": "done",
+       "type": "boothrows",
+       "book": {
+        "section": "13.2.2–13.2.3",
+        "pdf_page": 497
+       },
+       "file": "DspKb/Multiplier.lean",
+       "onto": "booth"
       }
      ]
     },
@@ -732,6 +774,28 @@
        },
        "file": "DspKb/ArchMap.lean",
        "onto": "archmap"
+      }
+     ]
+    },
+    {
+     "id": "g-arith",
+     "title": "Computer arithmetic",
+     "type": "group",
+     "note": "Rules that change the inside of a multiplier and keep the product (App. E.3, Ch. 13).",
+     "collapsed": true,
+     "children": [
+      {
+       "id": "mul-rules",
+       "title": "Multiplier conversion rules",
+       "full": "Conversion rules between multiplier forms: exchange, idle adder, string and complement rule",
+       "status": "done",
+       "type": "mulrules",
+       "book": {
+        "section": "E.3, 13.2.3",
+        "pdf_page": 766
+       },
+       "file": "DspKb/Multiplier.lean",
+       "onto": "wire_swap"
       }
      ]
     }

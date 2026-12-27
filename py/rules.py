@@ -185,7 +185,20 @@ GLOBAL_OPS = [
      "params": {"method": "clustered (any M) | scattered (M = 2, 4, 8, 16; one section per doubling) | scattered_direct (one section)",
                 "M": "registers wanted in the loop, ≥ 2", "values": "optional {a1: 0.5, …}: checks that clustered look-ahead adds no unstable pole"},
      "function_metric": "function"},
+    {"id": "reduce", "catalogue": "tree_reduce", "apply": "reduce",
+     "relation": "same product: another adder tree on the same dots, reached by exchanging equal-weight wires and adding or removing idle adders "
+                 "(Mul.swaps_connect, Mul.conserve)",
+     "params": {"tree": "array | wallace | dadda (default: keep)", "adder": "final adder: ripple | fast (default: keep)"}, "function_metric": "function"},
+    {"id": "rewire", "catalogue": "wire_swap", "apply": "rewire",
+     "relation": "same product: only wires of equal weight changed places (Mul.swaps_connect, Mul.conserve)",
+     "params": {"swaps": "list of [wire, wire]; a wire is A<k>.s or A<k>.c (sum or carry of adder A<k>) or the id of a dot",
+                "idle": "list of wires that get an idle adder", "remove": "list of idle adders to take out, or \"all\"",
+                "goal": "or \"fastest\": the same adders wired for the earliest arrival"}, "function_metric": "function"},
+    {"id": "recode", "catalogue": "booth_recode", "apply": "recode",
+     "relation": "same product from other partial products; the adder tree is rebuilt for them",
+     "params": {"rows": "booth (radix-4 Booth) | and (one row per multiplier bit)"}, "function_metric": "function"},
 ]
+MUL_OPS = ("reduce", "rewire", "recode")          # binary multipliers (multiplier.py)
 
 
 def _catalogue() -> dict:
@@ -216,7 +229,12 @@ def global_ops() -> list[dict]:
 def _checks(op: str, graph: dict, params: dict, t_mult: float = 2.0, t_add: float = 1.0) -> list[dict]:
     if graph.get("kind") == "folded":
         return [{"id": "not_folded", "ok": False, "detail": "a folded architecture is final here; go back to the design before folding"}]
+    import multiplier
+    if op in MUL_OPS:
+        return multiplier.checks(op, graph, params)
     if op == "fold":
+        if multiplier.is_bitlevel(graph):
+            return [{"id": "bit_cells", "ok": False, "detail": "folding shares word-level multipliers and adders; sharing the full adders of a bit-level multiplier is not available yet"}]
         import folding
         p = folding.plan(graph, int(params.get("N", 2)), params.get("sets"), bool(params.get("pipelined", True)), t_mult, t_add)
         return p["checks"]
@@ -319,6 +337,8 @@ def _checks(op: str, graph: dict, params: dict, t_mult: float = 2.0, t_add: floa
         ins = [n["id"] for n in nodes if n.get("op") == "input"]
         moved = [v for v in ins if r.get(v, 0) != 0]
         c.append({"id": "inputs_fixed", "ok": not moved, "detail": "r(input) = 0 (hypothesis of SFG.retime_iirResponse; the output is then delayed by r(output))" + (f"; moved inputs: {moved}" if moved else "")})
+    if op in ("pipeline", "retime") and multiplier.is_bitlevel(graph) and (up := multiplier.startup_check(graph)):
+        c.append(up)
     return c
 
 
@@ -330,6 +350,9 @@ def _apply_algorithm(op: str, graph: dict, params: dict) -> dict:
     if op == "lookahead":
         import lookahead
         return lookahead.apply(graph, params)
+    if op in MUL_OPS:
+        import multiplier
+        return multiplier.apply(op, graph, params)
     taps = graphs.fir_taps(graph)
     if op == "fastconv":
         import fastconv
@@ -361,7 +384,7 @@ def apply_global(op: str, graph: dict, params: dict | None = None, analyze: bool
            "checks": checks, "metrics": meta["metrics"]}
     if valid:
         try:
-            g2 = _apply_algorithm(op, graph, params) if op in ("fastconv", "systolic", "archmap", "lookahead") else \
+            g2 = _apply_algorithm(op, graph, params) if op in ("fastconv", "systolic", "archmap", "lookahead", *MUL_OPS) else \
                 graphs.transform(graph, meta["apply"], **({**params, "t_mult": t_mult} if op == "split" else {**params, "t_mult": t_mult, "t_add": t_add} if op == "fold" else params))
         except graphs.GraphError as e:
             return {**out, "valid": False, "safe": False, "error": str(e)}
@@ -377,9 +400,12 @@ def _arrivals(graph: dict, t_mult: float, t_add: float) -> dict:
     d = graphs.to_dfg(graph, t_mult, t_add)
     t = {n["id"]: float(n.get("time", 0)) for n in d["nodes"]}
     preds: dict = {n["id"]: [] for n in d["nodes"]}
+    first: dict = {}
     for e in d["edges"]:
         if not e.get("delay"):
-            preds[e["to"]].append(e["from"])
+            preds[e["to"]].append((e["from"], float(e.get("wait", 0) or 0)))
+        elif e.get("wait"):
+            first[e["to"]] = max(first.get(e["to"], 0.0), float(e["wait"]))
     arr: dict = {}
 
     def go(v, depth=0):
@@ -387,7 +413,7 @@ def _arrivals(graph: dict, t_mult: float, t_add: float) -> dict:
             return arr[v]
         if depth > 5000:
             raise graphs.GraphError("zero-delay loop")
-        arr[v] = t[v] + max((go(u, depth + 1) for u in preds[v]), default=0.0)
+        arr[v] = t[v] + max([first.get(v, 0.0), *(go(u, depth + 1) + wait for u, wait in preds[v])])
         return arr[v]
     for v in t:
         go(v)
@@ -395,7 +421,11 @@ def _arrivals(graph: dict, t_mult: float, t_add: float) -> dict:
 
 
 def arrival_cuts(graph: dict, t_mult: float = 2.0, t_add: float = 1.0) -> list[tuple[str, dict, str]]:
-    """The arrival-time cutsets S = {v : arrival(v) <= tau}, one per distinct arrival time, as pipeline steps."""
+    """The arrival-time cutsets S = {v : arrival(v) <= tau}, one per distinct arrival time, as pipeline steps.
+    A bit-level multiplier is cut between its reduction stages instead."""
+    import multiplier
+    if multiplier.is_bitlevel(graph):
+        return multiplier.stage_cuts(graph)
     kind, nodes, edges = graphs._norm(graph)
     try:
         arr = _arrivals(graph, t_mult, t_add)
@@ -420,9 +450,13 @@ def neighbours(graph: dict, t_mult: float = 2.0, t_add: float = 1.0, max_nodes: 
     if graph.get("kind") == "folded":
         raise graphs.GraphError("a folded architecture is final here; explore from the design before folding")
     before = graphs.analyze(graph, t_mult, t_add)["values"]
-    cands: list[tuple[str, dict, str]] = [("transpose", {}, "transpose")]
+    import multiplier
+    bitlevel = multiplier.is_bitlevel(graph)
+    cands: list[tuple[str, dict, str]] = [] if bitlevel else [("transpose", {}, "transpose")]
+    if bitlevel:
+        cands += [(op, p, label) for op, p, label in multiplier.options(graph)]
     nm = before.get("multipliers") or 0
-    for N in sorted({2, 4, nm} - {0, 1}):
+    for N in () if bitlevel else sorted({2, 4, nm} - {0, 1}):
         cands.append(("fold", {"N": N}, f"fold N = {N} (folding sets in ASAP order)"))
     for J in (2, 3, 4):
         cands.append(("unfold", {"J": J}, f"unfold J = {J}"))

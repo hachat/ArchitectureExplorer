@@ -312,7 +312,8 @@
          "enum": [
           "fir",
           "iir",
-          "dct"
+          "dct",
+          "mult"
          ]
         }
        },

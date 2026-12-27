@@ -58,13 +58,13 @@
   }
 
   function criticalPath(nodes, edges) {
-    const t = {}, succ = {}, indeg = {};
-    nodes.forEach((n) => { t[n.id] = +n.time || 0; succ[n.id] = []; indeg[n.id] = 0; });
-    edges.forEach((e) => { if (e.delay === 0) { succ[e.from].push(e.to); indeg[e.to]++; } });
+    const t = {}, succ = {}, indeg = {}, first = {};   // e.wait: extra time of a slow input pin (bit-level full adders), as in graphs.py
+    nodes.forEach((n) => { t[n.id] = +n.time || 0; succ[n.id] = []; indeg[n.id] = 0; first[n.id] = 0; });
+    edges.forEach((e) => { const wt = +e.wait || 0; if (e.delay === 0) { succ[e.from].push([e.to, wt]); indeg[e.to]++; } else first[e.to] = Math.max(first[e.to], wt); });
     const order = [], stack = Object.keys(indeg).filter((v) => indeg[v] === 0);
     while (stack.length) {
       const v = stack.pop(); order.push(v);
-      for (const w of succ[v]) if (--indeg[w] === 0) stack.push(w);
+      for (const [w] of succ[v]) if (--indeg[w] === 0) stack.push(w);
     }
     if (order.length !== nodes.length) {
       const bad = Object.keys(indeg).filter((v) => indeg[v] > 0);
@@ -75,8 +75,8 @@
     // covers the I/O ends (a maximal path, which cannot be extended), as in graphs.py _critical_path.
     const best = {}, hops = {}, prev = {};
     const better = (a, n, b, m) => a > b || (a === b && n > m);
-    order.forEach((v) => { best[v] = t[v]; hops[v] = 1; prev[v] = null; });
-    for (const v of order) for (const w of succ[v]) if (better(best[v] + t[w], hops[v] + 1, best[w], hops[w])) { best[w] = best[v] + t[w]; hops[w] = hops[v] + 1; prev[w] = v; }
+    order.forEach((v) => { best[v] = first[v] + t[v]; hops[v] = 1; prev[v] = null; });
+    for (const v of order) for (const [w, wt] of succ[v]) if (better(best[v] + wt + t[w], hops[v] + 1, best[w], hops[w])) { best[w] = best[v] + wt + t[w]; hops[w] = hops[v] + 1; prev[w] = v; }
     let end = null, cp = 0;
     for (const v of order) if (end === null || better(best[v], hops[v], best[end], hops[end])) end = v;
     if (end !== null) cp = best[end];
@@ -88,7 +88,9 @@
   function loops(nodes, edges, limit = 20000) {
     const idx = {}; nodes.forEach((n, i) => { idx[n.id] = i; });
     const out = nodes.map(() => []);
-    edges.forEach((e, k) => out[idx[e.from]].push([idx[e.to], k]));
+    let live = edges.map((e, k) => [idx[e.from], idx[e.to], k]);   // nodes that no loop can pass are dropped first, as in graphs.py
+    for (;;) { const i = new Set(live.map((x) => x[1])), o = new Set(live.map((x) => x[0])), kept = live.filter((x) => i.has(x[0]) && o.has(x[1])); if (kept.length === live.length) break; live = kept; }
+    live.forEach(([v, w, k]) => out[v].push([w, k]));
     const cycles = [];
     for (let s = 0; s < nodes.length; s++) {
       const stack = [[s, 0, []]], onPath = new Set([s]);
@@ -130,7 +132,8 @@
     const { cp, path } = criticalPath(d.nodes, d.edges);
     const ib = iterationBound(d.nodes, d.edges);
     const inputs = nodes.filter((n) => n.op === "input").map((n) => n.id);
-    const L = p.parallelism ? +p.parallelism : Math.max(inputs.length, 1);
+    const operands = new Set(nodes.filter((n) => n.op === "input" && n.operand).map((n) => n.operand));   // a and b of a multiplier are one sample
+    const L = p.parallelism ? +p.parallelism : Math.max(Math.floor(inputs.length / Math.max(operands.size, 1)), 1);
     const Ts = cp / L, Tss = Ts * ns * 1e-9;
     const thr = Tss > 0 ? 1 / Tss : null;
     const work = d.nodes.reduce((a, n) => a + (+n.time || 0), 0);

@@ -197,15 +197,18 @@ def _critical_path(nodes: list[dict], edges: list[dict]) -> tuple[float, list[st
     t = {n["id"]: float(n.get("time", 0) or 0) for n in nodes}
     succ = defaultdict(list)
     indeg = {n["id"]: 0 for n in nodes}
+    first = dict.fromkeys(indeg, 0.0)       # `wait`: extra time of a slow input pin (bit-level full adders, multiplier.py)
     for e in edges:
         if e["delay"] == 0:
-            succ[e["from"]].append(e["to"])
+            succ[e["from"]].append((e["to"], float(e.get("wait", 0) or 0)))
             indeg[e["to"]] += 1
+        else:
+            first[e["to"]] = max(first[e["to"]], float(e.get("wait", 0) or 0))
     order, stack = [], [v for v, d in indeg.items() if d == 0]
     while stack:
         v = stack.pop()
         order.append(v)
-        for w in succ[v]:
+        for w, _ in succ[v]:
             indeg[w] -= 1
             if indeg[w] == 0:
                 stack.append(w)
@@ -213,11 +216,11 @@ def _critical_path(nodes: list[dict], edges: list[dict]) -> tuple[float, list[st
         bad = [v for v, d in indeg.items() if d > 0]
         raise GraphError("delay-free loop through " + ", ".join(bad[:6]) + ": the graph is not computable")
     # key = (time, nodes): lexicographic, so ties in time prefer the longer (I/O-to-I/O) path
-    best = {v: (t[v], 1) for v in order}
+    best = {v: (first[v] + t[v], 1) for v in order}
     prev: dict[str, str | None] = {v: None for v in order}
     for v in order:
-        for w in succ[v]:
-            cand = (best[v][0] + t[w], best[v][1] + 1)
+        for w, wait in succ[v]:
+            cand = (best[v][0] + wait + t[w], best[v][1] + 1)
             if cand > best[w]:
                 best[w], prev[w] = cand, v
     end = max(order, key=lambda v: best[v]) if order else None
@@ -232,9 +235,17 @@ def _critical_path(nodes: list[dict], edges: list[dict]) -> tuple[float, list[st
 def _loops(nodes: list[dict], edges: list[dict], limit: int = 20000) -> tuple[list[list[int]], bool]:
     """Simple cycles as lists of edge indices (DFS from each start node over higher-indexed nodes)."""
     idx = {n["id"]: i for i, n in enumerate(nodes)}
+    # nodes that no loop can pass (nothing left before or after them) are dropped first: a feed-forward graph needs no search
+    live = [(idx[e["from"]], idx[e["to"]], k) for k, e in enumerate(edges)]
+    while True:
+        has_in, has_out = {w for _, w, _ in live}, {v for v, _, _ in live}
+        kept = [x for x in live if x[0] in has_in and x[1] in has_out]
+        if len(kept) == len(live):
+            break
+        live = kept
     out = defaultdict(list)
-    for k, e in enumerate(edges):
-        out[idx[e["from"]]].append((idx[e["to"]], k))
+    for v, w, k in live:
+        out[v].append((w, k))
     cycles: list[list[int]] = []
     capped = False
     for s in range(len(nodes)):
@@ -307,7 +318,10 @@ def analyze(graph: dict, t_mult: float = 2.0, t_add: float = 1.0, unit_ns: float
     cp, cp_path = _critical_path(dn, de)
     ib = _iteration_bound(dn, de)
     inputs = [n["id"] for n in nodes if n.get("op") == "input"]
-    L = int(parallelism) if parallelism else max(len(inputs), 1)
+    bits = any(n.get("op") in ("fa", "ha", "cpa") for n in nodes)
+    # the operands a and b of a multiplier belong to one sample (field operand): they do not make it 2-parallel
+    operands = {n["operand"] for n in nodes if n.get("op") == "input" and n.get("operand")}
+    L = int(parallelism) if parallelism else max(len(inputs) // max(len(operands), 1), 1)
     t_clk = cp
     t_sample = t_clk / L if L else t_clk
     t_sample_s = t_sample * unit_ns * 1e-9
@@ -322,6 +336,9 @@ def analyze(graph: dict, t_mult: float = 2.0, t_add: float = 1.0, unit_ns: float
     }
     am = area_model(word_bits, area_mult, area_add, area_reg)
     values["area"] = am["A_M"] * mults + am["A_A"] * adds + am["A_R"] * delays
+    if bits:                                # bit-level design: count its cells; the word-level area and rate models do not apply
+        import multiplier
+        values = {**values, "multipliers": None, "adders": None, "macs": None, "ops_per_sample": None, "area": None, "data_rate": None, **multiplier.values(graph)}
     notes = []
     # the iteration bound is per iteration of the graph drawn (L samples when it is unfolded or parallel), so it bounds the clock
     if ib["value"] and ib["value"] > t_clk:
@@ -407,6 +424,11 @@ def cutset_side(nodes: list[dict], edges: list[dict], cut: set[tuple[str, str]])
 
 
 def transform(graph: dict, op: str, **params) -> dict:
+    g = _transform(graph, op, **params)
+    return {**g, "mult": graph["mult"]} if isinstance(graph, dict) and graph.get("mult") and "mult" not in g else g
+
+
+def _transform(graph: dict, op: str, **params) -> dict:
     kind, nodes, edges = _norm(graph)
     name = graph.get("name") or "graph"
     if op == "transpose":

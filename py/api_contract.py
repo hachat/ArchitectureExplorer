@@ -16,9 +16,18 @@ removal version, and are only removed in the next MAJOR.
 """
 from __future__ import annotations
 
-API_VERSION = "2.11.0"
+API_VERSION = "2.12.0"
 
 CHANGELOG = [
+    {"version": "2.12.0", "date": "2026-12-27",
+     "changes": ["MCP `multiplier_design` / POST /api/multiplier {N, signed?, rows?, tree?, adder?, a?, b?}: binary multipliers at the bit level "
+                 "(Parhi App. E.3 and §13.2; lean/DspKb/Multiplier.lean) as design graphs of full and half adders. Additive.",
+                 "MCP `multiplier_convert` / POST /api/multiplier/convert {graph, tree | target}: the steps that turn one adder tree into another by "
+                 "exchanging equal-weight wires and adding or removing idle adders. Additive.",
+                 "Global ops `reduce` {tree, adder}, `rewire` {swaps, idle, remove} or {goal: fastest} and `recode` {rows}. Additive.",
+                 "Graph edges may carry `wait` (extra time of a slow input pin, after the registers), `out`, `port` and `bits`; nodes may carry `operand`. For bit-level "
+                 "graphs analyze_graph returns full_adders, half_adders, dots and final_adder_bits, counts one-bit registers, and leaves the word-level "
+                 "values (multipliers, adders, area, …) null. Additive."]},
     {"version": "2.11.0", "date": "2026-12-22",
      "changes": ["MCP `list_moves` / POST /api/moves {graph, transformation?, values?}: every systematic way a catalogue transformation fits a design, "
                  "as checked step lists; MCP `apply_moves` / POST /api/moves/apply {graph, steps}: apply such a list step by step. The Explorer's "
@@ -176,7 +185,7 @@ TRANSFORMATION_SCHEMA = {
         "tool": {"type": "object", "required": ["kind"], "description": "how the transformation is executed: graph (list_moves / apply_moves), calculation (its own API) or none (reason)",
                  "properties": {"kind": {"enum": ["graph", "calculation", "none"]}, "explorer": {"type": ["string", "null"], "description": "ribbon tool of the Explorer"},
                                 "option": {"type": "object", "description": "what to preselect in that tool"}, "option_label": {"type": "string"},
-                                "start": {"type": "object", "description": "a design it fits"}, "designs": {"type": "array", "items": {"enum": ["fir", "iir", "dct"]}},
+                                "start": {"type": "object", "description": "a design it fits"}, "designs": {"type": "array", "items": {"enum": ["fir", "iir", "dct", "mult"]}},
                                 "pages": {"type": "array", "items": {"type": "string"}, "description": "knowledge base pages"},
                                 "mcp": {"type": "string"}, "api": {"type": "string"}, "reason": {"type": "string"}}},
     },
@@ -477,6 +486,16 @@ TOOL_OUTPUTS: dict[str, dict] = {
         "note": {"type": "string"}, "book": _OBJ, "lean": {"type": "array"},
         "structures": {"type": "array", "items": {"type": "object", "required": ["structure", "name", "multipliers", "adders", "lean"]}},
         "graph": _ref("graph"), "x": {"type": "array"}, "y": {"type": "array"}}}, _ERR]},
+    "multiplier_design": {"oneOf": [{"type": "object", "required": ["N", "signed", "rows", "tree", "adder", "graph", "designs", "check"], "properties": {
+        "N": {"type": "integer"}, "signed": {"type": "boolean"}, "rows": {"enum": ["and", "booth"]}, "tree": {"enum": ["array", "wallace", "dadda"]},
+        "adder": {"enum": ["ripple", "fast"]}, "graph": _ref("graph"), "designs": {"type": "array", "items": {"type": "object", "required": [
+            "rows", "tree", "name", "full_adders", "half_adders", "stages", "tree_time", "final_adder_bits", "critical_path", "dots", "height"]}},
+        "check": {"type": "object", "required": ["ok", "pairs"]}, "rules": {"type": "array"}, "time_unit": {"type": "string"}, "lean": {"type": "array"}, "book": _OBJ,
+        "a": {"type": "integer"}, "b": {"type": "integer"}, "p": {"type": "integer"}}}, _ERR]},
+    "multiplier_convert": {"oneOf": [{"type": "object", "required": ["from", "to", "tree", "moves", "swaps", "idle", "graph"], "properties": {
+        "from": _OBJ, "to": _OBJ, "tree": {"type": "string"}, "swaps": {"type": "integer"}, "idle": {"type": "integer"}, "names": _OBJ, "lean": {"type": "array"},
+        "moves": {"type": "array", "items": {"type": "object", "required": ["rule"], "properties": {"rule": {"enum": ["Z+", "W", "Z-"]}}}},
+        "graph": _ref("graph")}}, _ERR]},
     "transfer_matrix": {"oneOf": [{"type": "object", "required": ["inputs", "outputs", "cells", "recursive", "terms", "start"], "properties": {
         "inputs": {"type": "array"}, "outputs": {"type": "array"}, "recursive": {"type": "boolean"}, "terms": {"type": "integer", "description": "clocks compared"}, "shown": {"type": "integer", "description": "clocks written out in the cells and the paths"},
         "cells": {"type": "array", "description": "outputs × inputs, each {text, value, paths}"},
@@ -590,6 +609,16 @@ ROUTES: dict[str, dict] = {
                               "N": {"enum": [2, 4, 8, 16]}, "structure": {"enum": ["", "direct", "evenodd", "rotators", "fig914", "fast"]},
                               "inverse": {"type": "boolean"}, "x": {"type": "array", "items": {"type": "number"}}}}}}},
                           "responses": {**_ok(TOOL_OUTPUTS["dct_design"]), "400": {"description": "bad request", "content": {_J: {"schema": _ERR}}}}}},
+    "/api/multiplier": {"post": {"summary": "A binary multiplier at the bit level: array, Wallace or Dadda tree, AND or Booth rows (MCP multiplier_design)",
+                                 "requestBody": {"required": True, "content": {_J: {"schema": {"type": "object", "properties": {
+                                     "N": {"enum": [4, 6, 8, 12, 16]}, "signed": {"type": "boolean"}, "rows": {"enum": ["and", "booth"]},
+                                     "tree": {"enum": ["array", "wallace", "dadda"]}, "adder": {"enum": ["ripple", "fast"]},
+                                     "a": {"type": "integer"}, "b": {"type": "integer"}}}}}},
+                                 "responses": {**_ok(TOOL_OUTPUTS["multiplier_design"]), "400": {"description": "bad request", "content": {_J: {"schema": _ERR}}}}}},
+    "/api/multiplier/convert": {"post": {"summary": "The wire exchanges that turn one adder tree into another (MCP multiplier_convert)",
+                                         "requestBody": {"required": True, "content": {_J: {"schema": {"type": "object", "required": ["graph"], "properties": {
+                                             "graph": _ref("graph"), "tree": {"enum": ["array", "wallace", "dadda"]}, "target": _ref("graph")}}}}},
+                                         "responses": {**_ok(TOOL_OUTPUTS["multiplier_convert"]), "400": {"description": "bad request", "content": {_J: {"schema": _ERR}}}}}},
     "/api/transfer": {"post": {"summary": "Transfer matrix of a signal-flow graph, compared with another one, with the paths of one entry (MCP transfer_matrix)",
                                "requestBody": {"required": True, "content": {_J: {"schema": {"type": "object", "required": ["graph"], "properties": {
                                    "graph": _ref("graph"), "start": _ref("graph"), "N": {"enum": [2, 4, 8, 16, None]},
@@ -628,7 +657,7 @@ ROUTES: dict[str, dict] = {
                                                   "503": {"description": "Lean checker not installed on this server"}}}},
     "/api/rules/global": {"post": {"summary": "Apply a global graph operator after validity checks (MCP apply_global_rewrite)",
                                    "requestBody": {"required": True, "content": {_J: {"schema": {"type": "object", "required": ["op", "graph"], "properties": {
-                                       "op": {"enum": ["pipeline", "unfold", "transpose", "retime", "split", "fold", "parallel", "fastfir", "fastconv", "systolic", "archmap"]}, "graph": _ref("graph"),
+                                       "op": {"enum": ["pipeline", "unfold", "transpose", "retime", "split", "fold", "parallel", "fastfir", "fastconv", "systolic", "archmap", "lookahead", "reduce", "rewire", "recode"]}, "graph": _ref("graph"),
                                        "params": {"type": "object"}, "t_mult": {"type": "number"}, "t_add": {"type": "number"}}}}}},
                                    "responses": {**_ok(TOOL_OUTPUTS["apply_global_rewrite"]), "400": {"description": "bad request", "content": {_J: {"schema": _ERR}}}}}},
     "/api/ppa": {"post": {"summary": "PPA evaluation, Pareto front and weighted-cost ranking of candidate designs (MCP ppa_evaluate)",

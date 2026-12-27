@@ -413,6 +413,16 @@ nav .menu.shut .menu-items { display: none; }
 #leantree .node .nm { flex: 1; }
 #leantree .tick, .kb-index .tick { flex: none; color: #2e7d32; font-size: 12px; }
 .kb-index { line-height: 1.7; }
+/* dot diagrams of binary multipliers (dots.js, mul.js) */
+.dotk .dk-ring { stroke: transparent; stroke-width: 2.4; } .dotk .dk-dot.hl .dk-ring { stroke: #ff8a00; } .dotk .dk-add.hl rect { stroke: #ff8a00; stroke-width: 2.6; }
+.dotk .dk-dot.sel .dk-ring, .dotk .dk-dot.moved .dk-ring { stroke: #ff8a00; stroke-width: 3.2; }
+.dk-legend { display: flex; flex-wrap: wrap; gap: 2px 14px; padding: 4px 10px 6px; border-top: 1px solid #eee; color: #333; } .dk-legend svg { vertical-align: -3px; }
+.mu-conv { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 8px; } .mu-conv .ok { color: #1f7a3a; } .mu-conv .bad { color: #b3261e; }
+.mu-tot { font-size: 11.5px; } .mu-tot td { text-align: center; padding: 1px 3px; min-width: 14px; } .mu-tot th { padding: 1px 3px; white-space: nowrap; }
+.xl-hint { background: #fff7ea; border: 1px solid #f1d9ae; border-radius: 4px; padding: 6px 8px; font-size: 13px; }
+[data-msign].on, [data-form].on, [data-dctinv].on { background: var(--accent-soft); border-color: var(--accent); font-weight: 600; }
+.wb-pane .mtab.small th, .wb-pane .mtab.small td { padding: 4px 6px; }
+.dk-kb { max-width: 760px; margin: 8px 0 12px; min-height: 120px; } .dk-kb button.on { background: var(--accent-soft); border-color: var(--accent); font-weight: 600; }
 
 .py-toast { position: fixed; right: 16px; bottom: 16px; z-index: 50; max-width: 420px; padding: 10px 14px; border-radius: 8px;
   background: #1d1d1b; color: #fff; font-size: 13.5px; box-shadow: 0 4px 14px rgba(0,0,0,.25); display: none; }

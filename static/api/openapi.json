@@ -2,7 +2,7 @@
  "openapi": "3.1.0",
  "info": {
   "title": "Parhi VLSI DSP knowledge base API",
-  "version": "2.11.0",
+  "version": "2.12.0",
   "description": "REST API of the DSP knowledge base. The same data is served as MCP tools at /mcp (see /static/api/mcp-tools.json). Versioning and deprecation policy: docs/API.md. Every response carries the header X-KB-API-Version."
  },
  "servers": [
@@ -1215,6 +1215,323 @@
     }
    }
   },
+  "/api/multiplier": {
+   "post": {
+    "summary": "A binary multiplier at the bit level: array, Wallace or Dadda tree, AND or Booth rows (MCP multiplier_design)",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "N": {
+          "enum": [
+           4,
+           6,
+           8,
+           12,
+           16
+          ]
+         },
+         "signed": {
+          "type": "boolean"
+         },
+         "rows": {
+          "enum": [
+           "and",
+           "booth"
+          ]
+         },
+         "tree": {
+          "enum": [
+           "array",
+           "wallace",
+           "dadda"
+          ]
+         },
+         "adder": {
+          "enum": [
+           "ripple",
+           "fast"
+          ]
+         },
+         "a": {
+          "type": "integer"
+         },
+         "b": {
+          "type": "integer"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "oneOf": [
+          {
+           "type": "object",
+           "required": [
+            "N",
+            "signed",
+            "rows",
+            "tree",
+            "adder",
+            "graph",
+            "designs",
+            "check"
+           ],
+           "properties": {
+            "N": {
+             "type": "integer"
+            },
+            "signed": {
+             "type": "boolean"
+            },
+            "rows": {
+             "enum": [
+              "and",
+              "booth"
+             ]
+            },
+            "tree": {
+             "enum": [
+              "array",
+              "wallace",
+              "dadda"
+             ]
+            },
+            "adder": {
+             "enum": [
+              "ripple",
+              "fast"
+             ]
+            },
+            "graph": {
+             "$ref": "schemas/graph.schema.json"
+            },
+            "designs": {
+             "type": "array",
+             "items": {
+              "type": "object",
+              "required": [
+               "rows",
+               "tree",
+               "name",
+               "full_adders",
+               "half_adders",
+               "stages",
+               "tree_time",
+               "final_adder_bits",
+               "critical_path",
+               "dots",
+               "height"
+              ]
+             }
+            },
+            "check": {
+             "type": "object",
+             "required": [
+              "ok",
+              "pairs"
+             ]
+            },
+            "rules": {
+             "type": "array"
+            },
+            "time_unit": {
+             "type": "string"
+            },
+            "lean": {
+             "type": "array"
+            },
+            "book": {
+             "type": "object"
+            },
+            "a": {
+             "type": "integer"
+            },
+            "b": {
+             "type": "integer"
+            },
+            "p": {
+             "type": "integer"
+            }
+           }
+          },
+          {
+           "type": "object",
+           "required": [
+            "error"
+           ],
+           "properties": {
+            "error": {
+             "type": "string"
+            }
+           }
+          }
+         ]
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "bad request",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "error"
+         ],
+         "properties": {
+          "error": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/multiplier/convert": {
+   "post": {
+    "summary": "The wire exchanges that turn one adder tree into another (MCP multiplier_convert)",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "graph"
+        ],
+        "properties": {
+         "graph": {
+          "$ref": "schemas/graph.schema.json"
+         },
+         "tree": {
+          "enum": [
+           "array",
+           "wallace",
+           "dadda"
+          ]
+         },
+         "target": {
+          "$ref": "schemas/graph.schema.json"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "oneOf": [
+          {
+           "type": "object",
+           "required": [
+            "from",
+            "to",
+            "tree",
+            "moves",
+            "swaps",
+            "idle",
+            "graph"
+           ],
+           "properties": {
+            "from": {
+             "type": "object"
+            },
+            "to": {
+             "type": "object"
+            },
+            "tree": {
+             "type": "string"
+            },
+            "swaps": {
+             "type": "integer"
+            },
+            "idle": {
+             "type": "integer"
+            },
+            "names": {
+             "type": "object"
+            },
+            "lean": {
+             "type": "array"
+            },
+            "moves": {
+             "type": "array",
+             "items": {
+              "type": "object",
+              "required": [
+               "rule"
+              ],
+              "properties": {
+               "rule": {
+                "enum": [
+                 "Z+",
+                 "W",
+                 "Z-"
+                ]
+               }
+              }
+             }
+            },
+            "graph": {
+             "$ref": "schemas/graph.schema.json"
+            }
+           }
+          },
+          {
+           "type": "object",
+           "required": [
+            "error"
+           ],
+           "properties": {
+            "error": {
+             "type": "string"
+            }
+           }
+          }
+         ]
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "bad request",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "error"
+         ],
+         "properties": {
+          "error": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/transfer": {
    "post": {
     "summary": "Transfer matrix of a signal-flow graph, compared with another one, with the paths of one entry (MCP transfer_matrix)",
@@ -1982,7 +2299,11 @@
            "fastfir",
            "fastconv",
            "systolic",
-           "archmap"
+           "archmap",
+           "lookahead",
+           "reduce",
+           "rewire",
+           "recode"
           ]
          },
          "graph": {

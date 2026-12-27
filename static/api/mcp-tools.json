@@ -1,5 +1,5 @@
 {
- "api_version": "2.11.0",
+ "api_version": "2.12.0",
  "endpoint": "/mcp (streamable HTTP, stateless, JSON responses)",
  "auth": "Authorization: Bearer <ACCESS_TOKEN>",
  "tools": [
@@ -1407,7 +1407,7 @@
   },
   {
    "name": "apply_global_rewrite",
-   "description": "Apply a global graph operator (an OpenEvolve-style mutation) to an SFG/DFG after executable validity checks: op = pipeline (params {edges: [[from,to],...], k}), unfold ({J}), transpose, retime ({r: {node: int}}), split ({edges, m1}), lookahead ({method: clustered|scattered|scattered_direct, M, values?}: M registers in the loop of an IIR filter), fold ({N, sets?, pipelined?}: folding with retiming for folding, Fold.Folding.folded_correct), parallel ({ffa: 'plain2'…}), fastfir ({ffa: '2'|'3'}). Returns valid, safe (behaviour preservation proved in Lean AND preconditions checked), each check with detail, the relation to the input (e.g. 'same output delayed by k samples'), the Lean theorem names, the catalogue metric formulas, and when valid the new graph with metrics before/after. Graph JSON: {\"kind\": \"sfg\"|\"dfg\", \"nodes\": [{\"id\", \"op\": input|output|add|mult|node, \"time\"}], \"edges\": [{\"from\", \"to\", \"delay\": int, \"gain\"}]}. SFG: branches carry gain and delays, a node sums its inputs, gain != 1 is a multiplier. DFG: nodes are operations with execution time 'time' (u.t.), edges carry delays.",
+   "description": "Apply a global graph operator (an OpenEvolve-style mutation) to an SFG/DFG after executable validity checks: op = pipeline (params {edges: [[from,to],...], k}), unfold ({J}), transpose, retime ({r: {node: int}}), split ({edges, m1}), lookahead ({method: clustered|scattered|scattered_direct, M, values?}: M registers in the loop of an IIR filter), reduce ({tree: array|wallace|dadda, adder: ripple|fast}), rewire ({swaps: [[wire, wire]], idle, remove} or {goal: fastest}) and recode ({rows: and|booth}) for binary multipliers, fold ({N, sets?, pipelined?}: folding with retiming for folding, Fold.Folding.folded_correct), parallel ({ffa: 'plain2'…}), fastfir ({ffa: '2'|'3'}). Returns valid, safe (behaviour preservation proved in Lean AND preconditions checked), each check with detail, the relation to the input (e.g. 'same output delayed by k samples'), the Lean theorem names, the catalogue metric formulas, and when valid the new graph with metrics before/after. Graph JSON: {\"kind\": \"sfg\"|\"dfg\", \"nodes\": [{\"id\", \"op\": input|output|add|mult|node, \"time\"}], \"edges\": [{\"from\", \"to\", \"delay\": int, \"gain\"}]}. SFG: branches carry gain and delays, a node sums its inputs, gain != 1 is a multiplier. DFG: nodes are operations with execution time 'time' (u.t.), edges carry delays.",
    "inputSchema": {
     "properties": {
      "op": {
@@ -2351,6 +2351,277 @@
        },
        "y": {
         "type": "array"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "required": [
+       "error"
+      ],
+      "properties": {
+       "error": {
+        "type": "string"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "multiplier_design",
+   "description": "Binary N × N multiplier at the bit level (Parhi App. E.3, §13.2; Lean DspKb/Multiplier.lean), N = 4, 6, 8, 12 or 16, signed or unsigned: the dots (rows: and = one row per multiplier bit, Baugh-Wooley when signed; booth = radix-4 Booth digits), an adder tree of full and half adders (tree: array, wallace, dadda) and the final adder (ripple | fast). Returns the design graph (kind dfg; cells pp, sel, neg, one, fa, ha, cpa) for analyze_graph, list_moves and apply_global_rewrite (ops reduce, rewire, recode, pipeline, retime, unfold), a table that compares all six forms, and a check against direct multiplication. a and b are multiplied by simulating the circuit.",
+   "inputSchema": {
+    "properties": {
+     "N": {
+      "default": 8,
+      "title": "N",
+      "type": "integer"
+     },
+     "signed": {
+      "default": false,
+      "title": "Signed",
+      "type": "boolean"
+     },
+     "rows": {
+      "default": "and",
+      "title": "Rows",
+      "type": "string"
+     },
+     "tree": {
+      "default": "array",
+      "title": "Tree",
+      "type": "string"
+     },
+     "adder": {
+      "default": "fast",
+      "title": "Adder",
+      "type": "string"
+     },
+     "a": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "A"
+     },
+     "b": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "B"
+     }
+    },
+    "title": "multiplier_designArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "oneOf": [
+     {
+      "type": "object",
+      "required": [
+       "N",
+       "signed",
+       "rows",
+       "tree",
+       "adder",
+       "graph",
+       "designs",
+       "check"
+      ],
+      "properties": {
+       "N": {
+        "type": "integer"
+       },
+       "signed": {
+        "type": "boolean"
+       },
+       "rows": {
+        "enum": [
+         "and",
+         "booth"
+        ]
+       },
+       "tree": {
+        "enum": [
+         "array",
+         "wallace",
+         "dadda"
+        ]
+       },
+       "adder": {
+        "enum": [
+         "ripple",
+         "fast"
+        ]
+       },
+       "graph": {
+        "$ref": "schemas/graph.schema.json"
+       },
+       "designs": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": [
+          "rows",
+          "tree",
+          "name",
+          "full_adders",
+          "half_adders",
+          "stages",
+          "tree_time",
+          "final_adder_bits",
+          "critical_path",
+          "dots",
+          "height"
+         ]
+        }
+       },
+       "check": {
+        "type": "object",
+        "required": [
+         "ok",
+         "pairs"
+        ]
+       },
+       "rules": {
+        "type": "array"
+       },
+       "time_unit": {
+        "type": "string"
+       },
+       "lean": {
+        "type": "array"
+       },
+       "book": {
+        "type": "object"
+       },
+       "a": {
+        "type": "integer"
+       },
+       "b": {
+        "type": "integer"
+       },
+       "p": {
+        "type": "integer"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "required": [
+       "error"
+      ],
+      "properties": {
+       "error": {
+        "type": "string"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "multiplier_convert",
+   "description": "Turn one adder tree of a multiplier into another, step by step, with two rules only: W, exchange two wires of equal weight, and Z, put in or take out an idle adder (Lean Mul.swaps_connect, Mul.idle_fa; the product never changes, Mul.conserve). graph: a multiplier from multiplier_design; tree: array | wallace | dadda, or target: another multiplier graph on the same dots. Returns moves [{rule, col, …}], the counts of both trees and the final graph. Booth rows are other dots: use op recode for them.",
+   "inputSchema": {
+    "properties": {
+     "graph": {
+      "additionalProperties": true,
+      "title": "Graph",
+      "type": "object"
+     },
+     "tree": {
+      "default": "",
+      "title": "Tree",
+      "type": "string"
+     },
+     "target": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Target"
+     }
+    },
+    "required": [
+     "graph"
+    ],
+    "title": "multiplier_convertArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "oneOf": [
+     {
+      "type": "object",
+      "required": [
+       "from",
+       "to",
+       "tree",
+       "moves",
+       "swaps",
+       "idle",
+       "graph"
+      ],
+      "properties": {
+       "from": {
+        "type": "object"
+       },
+       "to": {
+        "type": "object"
+       },
+       "tree": {
+        "type": "string"
+       },
+       "swaps": {
+        "type": "integer"
+       },
+       "idle": {
+        "type": "integer"
+       },
+       "names": {
+        "type": "object"
+       },
+       "lean": {
+        "type": "array"
+       },
+       "moves": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": [
+          "rule"
+         ],
+         "properties": {
+          "rule": {
+           "enum": [
+            "Z+",
+            "W",
+            "Z-"
+           ]
+          }
+         }
+        }
+       },
+       "graph": {
+        "$ref": "schemas/graph.schema.json"
        }
       }
      },

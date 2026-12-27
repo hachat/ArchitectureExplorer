@@ -2758,6 +2758,198 @@
         "fast_cost: exactly (N/2)·log₂N + 1 multiplications and (3N/2)·log₂N − N + 1 additions; 13 and 29 for N = 8 (Lean, proved)"
       ],
       "techniques": []
+    },
+    {
+      "id": "multiplier",
+      "label": "Binary multiplier",
+      "kind": "system",
+      "status": "proved",
+      "book": "App. E.3, printed p. 758–761; §13.2, printed p. 478–489",
+      "pdf_page": 766,
+      "lean": "DSP.Mul.multiplier_correct",
+      "definition": "p = a·b for two N-bit numbers, in three parts: the partial-product bits (dots), an adder tree that reduces them to two rows, and a final carry-propagate adder. A dot in column c is worth 2^c.",
+      "aliases": [
+        "parallel multiplier",
+        "N × N multiplier",
+        "bit-level multiplier",
+        "partial products",
+        "hardware multiplier"
+      ],
+      "facts": [
+        "multiplier_correct: every reduction of the AND dots to one row gives a·b, for every wordlength (Lean, proved)",
+        "trees_agree: two reductions of the same dots to one row give the same bits (Lean, proved)",
+        "drop_mod: dots of column 2N and above can be left out (Lean, proved)"
+      ],
+      "techniques": []
+    },
+    {
+      "id": "dot_matrix",
+      "label": "Dot matrix (partial-product matrix)",
+      "kind": "representation",
+      "status": "proved",
+      "book": "Fig. E.5(a), printed p. 759",
+      "pdf_page": 767,
+      "lean": "DSP.Mul.value, DSP.Mul.andMatrix_value",
+      "definition": "The bits still to be added, drawn as dots in columns; its value is Σ 2^column·bit. A full adder replaces three dots of a column by a sum in that column and a carry in the next one, and the value stays.",
+      "aliases": [
+        "dot diagram",
+        "partial product matrix",
+        "bit matrix",
+        "bit heap"
+      ],
+      "facts": [
+        "fa_value: a + b + c = sum + 2·carry (Lean, proved)",
+        "Reduces.value: any number of adder steps keeps the value (Lean, proved)",
+        "andMatrix_value: the AND dots are worth a·b (Lean, proved)"
+      ],
+      "techniques": []
+    },
+    {
+      "id": "adder_tree",
+      "label": "Adder tree of a multiplier",
+      "kind": "structure",
+      "status": "proved",
+      "book": "App. E.3, printed p. 758",
+      "pdf_page": 766,
+      "lean": "DSP.Mul.Wiring, DSP.Mul.conserve",
+      "definition": "Full and half adders that reduce the dot matrix to two rows. In Lean a tree is a wiring: every wire goes to exactly one place of its own column and there is no loop.",
+      "aliases": [
+        "reduction tree",
+        "carry-save tree",
+        "compressor tree",
+        "column compression"
+      ],
+      "facts": [
+        "conserve: every wiring keeps the weighted sum of its dots (Lean, proved)",
+        "adder_count: full adders (idle ones and half adders filled up with zeros included) = dots in − dots left (Lean, proved)",
+        "stage_height: a stage takes a height h to ⌈2h/3⌉ at best (Lean, proved)"
+      ],
+      "techniques": []
+    },
+    {
+      "id": "array_multiplier",
+      "label": "Carry-save array multiplier",
+      "kind": "structure",
+      "status": "checked",
+      "book": "§13.2.1.2, Fig. 13.5, 13.6, printed p. 483–485",
+      "pdf_page": 494,
+      "lean": "DSP.Mul.conserve",
+      "definition": "The adder tree that adds one row of partial products per stage: N − 1 stages, regular and easy to lay out, slow.",
+      "aliases": [
+        "array multiplier",
+        "carry-save multiplier",
+        "Braun multiplier"
+      ],
+      "facts": [
+        "8 × 8 unsigned: 42 full adders, 7 half adders, 7 stages, 7-bit final adder (counted on the graph)"
+      ],
+      "techniques": []
+    },
+    {
+      "id": "wallace",
+      "label": "Wallace tree",
+      "kind": "structure",
+      "status": "checked",
+      "book": "App. E.3, Fig. E.5, E.6, printed p. 758–760",
+      "pdf_page": 766,
+      "lean": "DSP.Mul.conserve, DSP.Mul.stage_height",
+      "definition": "In every stage take the rows in groups of three and add each group with full adders (3 dots in a column) and half adders (2 dots); the other rows pass. Reduces as early as possible.",
+      "aliases": [
+        "Wallace multiplier",
+        "Wallace tree multiplier"
+      ],
+      "facts": [
+        "4 × 4: 5 full and 3 half adders (p. 758); 8 × 8: 38 full and 15 half adders, 10-bit final adder (p. 759–761); the KB builds the tree and counts the same",
+        "heights go from h to ⌈2h/3⌉ (Mul.stage_height; Lean, proved)"
+      ],
+      "techniques": []
+    },
+    {
+      "id": "dadda",
+      "label": "Dadda tree",
+      "kind": "structure",
+      "status": "checked",
+      "book": "App. E.3, Fig. E.7, printed p. 759–761",
+      "pdf_page": 767,
+      "lean": "DSP.Mul.conserve, DSP.Mul.stage_capacity",
+      "definition": "In every stage use only the adders needed to reach the next height of the sequence 2, 3, 4, 6, 9, 13, … (each at most 1.5 times the one before). Reduces as late as possible.",
+      "aliases": [
+        "Dadda multiplier",
+        "Dadda tree multiplier"
+      ],
+      "facts": [
+        "stage_capacity: one stage can reach height d exactly from heights up to ⌊3d/2⌋ (Lean, proved)",
+        "N × N unsigned: N² − 4N + 3 full and N − 1 half adders, final adder 2N − 2 bits (tested for N = 4 … 16; 35, 7 and 14 for N = 8 as in the book)"
+      ],
+      "techniques": []
+    },
+    {
+      "id": "wire_swap",
+      "label": "Exchange of equal-weight wires (rule W) and idle adders (rule Z)",
+      "kind": "transformation",
+      "status": "proved",
+      "book": "App. E.3 (dots of one column), printed p. 758",
+      "pdf_page": 766,
+      "lean": "DSP.Mul.swaps_connect, DSP.Mul.idle_fa",
+      "definition": "Rule W: two wires of the same column may change places. Rule Z: an adder with one used input passes it on, so it may be put in or taken out. Together they turn every adder tree into every other tree on the same dots.",
+      "aliases": [
+        "wire swap",
+        "rewiring",
+        "tree conversion",
+        "Wallace to Dadda",
+        "commutation of adder inputs"
+      ],
+      "facts": [
+        "swaps_connect: rule W connects any two valid trees with the same adders per column (Lean, proved)",
+        "idle_fa: rule Z makes the numbers of adders equal (Lean, proved)",
+        "conserve: the product never changes (Lean, proved)"
+      ],
+      "techniques": []
+    },
+    {
+      "id": "booth",
+      "label": "Radix-4 Booth recoding",
+      "kind": "transformation",
+      "status": "proved",
+      "book": "§13.2.3, (13.8)–(13.11), Table 13.1, printed p. 486–488",
+      "pdf_page": 498,
+      "lean": "DSP.Mul.booth_correct, DSP.Mul.booth_multiplies_signed, DSP.Mul.booth_multiplies_unsigned",
+      "definition": "Replace the multiplier bits by digits b′(i) = −2b(2i+1) + b(2i) + b(2i−1) in {−2, −1, 0, 1, 2} (13.10): half as many rows, each a shifted and perhaps inverted copy of a. It changes the dots, so wire exchanges alone never reach it.",
+      "aliases": [
+        "modified Booth recoding",
+        "Booth multiplier",
+        "Booth-recoded multiplier",
+        "5-level Booth recoding",
+        "radix-4 multiplier"
+      ],
+      "facts": [
+        "string_rule: x·2^k = x·2^(k+1) − x·2^k, the rule behind (13.8) (Lean, proved)",
+        "boothS_correct: Σ digit·4^i is the two's-complement value, (13.11); booth_correct: unsigned with one more digit (Lean, proved)",
+        "booth_multiplies_signed, booth_multiplies_unsigned: the rows add up to a·b (Lean, proved)",
+        "8 × 8 Dadda tree: 35 → 24 full adders unsigned, 36 → 15 signed (counted on the graph)"
+      ],
+      "techniques": []
+    },
+    {
+      "id": "baugh_wooley",
+      "label": "Baugh–Wooley signed multiplication",
+      "kind": "transformation",
+      "status": "proved",
+      "book": "§13.2.2, Fig. 13.8, printed p. 484–486",
+      "pdf_page": 497,
+      "lean": "DSP.Mul.baughWooley_correct, DSP.Mul.complement_rule",
+      "definition": "Two's-complement multiplication with positive dots only: a dot of negative weight is inverted, −x = (1 − x) − 1, and the constants are added up once.",
+      "aliases": [
+        "Baugh-Wooley",
+        "signed multiplier",
+        "two's complement multiplier",
+        "sign extension elimination"
+      ],
+      "facts": [
+        "complement_rule: −x·w = (NOT x)·w − w (Lean, proved)",
+        "baughWooley_correct: the inverted dots and the constants give the signed product, for every wordlength (Lean, proved)"
+      ],
+      "techniques": []
     }
   ],
   "edges": [
@@ -4050,6 +4242,81 @@
       "from": "dct",
       "to": "transfer_matrix",
       "rel": "defined-by"
+    },
+    {
+      "from": "multiplier",
+      "to": "dsp",
+      "rel": "is-a"
+    },
+    {
+      "from": "multiplier",
+      "to": "dot_matrix",
+      "rel": "defined-by"
+    },
+    {
+      "from": "adder_tree",
+      "to": "dot_matrix",
+      "rel": "built-from"
+    },
+    {
+      "from": "multiplier",
+      "to": "adder_tree",
+      "rel": "built-from"
+    },
+    {
+      "from": "array_multiplier",
+      "to": "adder_tree",
+      "rel": "is-a"
+    },
+    {
+      "from": "wallace",
+      "to": "adder_tree",
+      "rel": "is-a"
+    },
+    {
+      "from": "dadda",
+      "to": "adder_tree",
+      "rel": "is-a"
+    },
+    {
+      "from": "wire_swap",
+      "to": "adder_tree",
+      "rel": "preserves"
+    },
+    {
+      "from": "wire_swap",
+      "to": "wallace",
+      "rel": "produces"
+    },
+    {
+      "from": "wire_swap",
+      "to": "dadda",
+      "rel": "produces"
+    },
+    {
+      "from": "wire_swap",
+      "to": "array_multiplier",
+      "rel": "produces"
+    },
+    {
+      "from": "booth",
+      "to": "dot_matrix",
+      "rel": "produces"
+    },
+    {
+      "from": "baugh_wooley",
+      "to": "dot_matrix",
+      "rel": "produces"
+    },
+    {
+      "from": "booth",
+      "to": "multiplier",
+      "rel": "realizes (proved)"
+    },
+    {
+      "from": "baugh_wooley",
+      "to": "multiplier",
+      "rel": "realizes (proved)"
     }
   ]
 }

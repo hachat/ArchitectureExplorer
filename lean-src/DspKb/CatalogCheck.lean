@@ -29,6 +29,7 @@ import DspKb.LTI
 import DspKb.FastFIRAny
 import DspKb.Polyphase
 import DspKb.DCTArch
+import DspKb.Multiplier
 
 #check @DSP.Arch.Ctx.replace
 #check @DSP.Arch.Ctx.replace_adds
@@ -268,6 +269,27 @@ import DspKb.DCTArch
 #check @DSP.LowPower.totalCapR
 #check @DSP.LowPower.totalCap_37_38
 #check @DSP.LowPower.voltage_equation
+#check @DSP.Mul.adder_count
+#check @DSP.Mul.baughWooley_correct
+#check @DSP.Mul.boothS_correct
+#check @DSP.Mul.booth_correct
+#check @DSP.Mul.booth_multiplies_signed
+#check @DSP.Mul.booth_multiplies_unsigned
+#check @DSP.Mul.booth_row_signed
+#check @DSP.Mul.booth_row_unsigned
+#check @DSP.Mul.complement_rule
+#check @DSP.Mul.conserve
+#check @DSP.Mul.fa_value
+#check @DSP.Mul.ha_is_fa
+#check @DSP.Mul.idle_fa
+#check @DSP.Mul.multiplier_correct
+#check @DSP.Mul.rowsS
+#check @DSP.Mul.rowsU
+#check @DSP.Mul.stage_capacity
+#check @DSP.Mul.stage_height
+#check @DSP.Mul.string_rule
+#check @DSP.Mul.swaps_connect
+#check @DSP.Mul.trees_agree
 #check @DSP.OrthTransform.inverse_by_transposition
 #check @DSP.PFA.correct
 #check @DSP.PFA.correct_serial

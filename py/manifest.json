@@ -28,6 +28,10 @@
   "url": "py/dct.py"
  },
  {
+  "path": "multiplier.py",
+  "url": "py/multiplier.py"
+ },
+ {
   "path": "transfer.py",
   "url": "py/transfer.py"
  },

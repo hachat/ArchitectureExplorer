@@ -704,6 +704,69 @@
    "concepts": [
     "dct"
    ]
+  },
+  {
+   "id": "E20",
+   "title": "Stages of the 8 × 8 Dadda multiplier: 5 matrices, 4 adder stages",
+   "kind": "ambiguity",
+   "status": "resolved-in-kb",
+   "book": [
+    {
+     "printed": 759,
+     "pdf": 767,
+     "section": "E.3",
+     "quote": "This architecture consists of 5 stages and a final vector merging portion."
+    },
+    {
+     "printed": 758,
+     "pdf": 766,
+     "section": "E.3",
+     "quote": "the partial products are added in 5 stages. As before, stage 5 involves the use of fast carry-propagate adder."
+    }
+   ],
+   "claim": "The 8 × 8 Dadda multiplier has 5 stages and a final adder, the 8 × 8 Wallace tree 5 stages with the final adder included.",
+   "concern": "The two sentences count differently. Fig. E.7 labels the two rows that are left as stage 5, although no full or half adder works on them. With heights 8, 6, 4, 3, 2 there are 4 stages of adders, as in the Wallace tree.",
+   "resolution": "The KB counts stages of full and half adders and names the final adder apart: 4 stages for both 8 × 8 trees.",
+   "evidence": [
+    {
+     "lean": "Mul.stage_capacity",
+     "what": "one stage reaches height d exactly from heights up to ⌊3d/2⌋: 2, 3, 4, 6 and then 8 ≤ 9, so 4 stages for 8 rows"
+    }
+   ],
+   "concepts": [
+    "dadda",
+    "wallace"
+   ]
+  },
+  {
+   "id": "E21",
+   "title": "Dadda heights: ⌈2p/3⌉ is not always the least reduction",
+   "kind": "ambiguity",
+   "status": "resolved-in-kb",
+   "book": [
+    {
+     "printed": 759,
+     "pdf": 767,
+     "section": "E.3",
+     "quote": "if the height of the partial product matrix is p at stage n, then the maximum height of the partial product matrix at stage n + 1 should be ⌈2p/3⌉"
+    }
+   ],
+   "claim": "The next height is ⌈2p/3⌉, and at each stage only the minimum amount of reduction is done.",
+   "concern": "⌈2p/3⌉ is the most one stage can do, not the least that is needed. For p = 8 both give 6, the book's example. For p = 12 the formula gives 8, but 9 is enough: 12, 9, 6, 4, 3, 2 takes as many stages as 12, 8, 6, 4, 3, 2 and uses fewer adders early.",
+   "resolution": "The KB takes the heights backwards from 2, each at most ⌊3/2⌋ times the one below: 2, 3, 4, 6, 9, 13, …",
+   "evidence": [
+    {
+     "lean": "Mul.stage_capacity",
+     "what": "height h can become d in one stage exactly when h ≤ ⌊3d/2⌋"
+    },
+    {
+     "lean": "Mul.stage_height",
+     "what": "⌈2h/3⌉ is the best one stage can do"
+    }
+   ],
+   "concepts": [
+    "dadda"
+   ]
   }
  ]
 }

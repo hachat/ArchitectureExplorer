@@ -31,7 +31,10 @@ def shortest_clock(graph: dict, t_mult: float = 2.0, t_add: float = 1.0, latency
         t = 0.0
         if graphs._is_mult_edge(e) or e.get("stage"):
             t = float(e["time"]) if e.get("time") is not None else t_mult if graphs._is_mult_edge(e) else 0.0
-        if t and e.get("delay_first"):
+        if e.get("wait"):                    # a slow input pin: its time comes after the registers of the edge
+            t = float(e["wait"])
+            head[v] = max(head[v], t)
+        elif t and e.get("delay_first"):
             head[v] = max(head[v], t)
         else:
             tail[u] = max(tail[u], t)

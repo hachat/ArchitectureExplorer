@@ -43,4 +43,5 @@ import DspKb.ArchMap
 import DspKb.DCT
 import DspKb.DCTArch
 import DspKb.FastFIRAny
+import DspKb.Multiplier
 import DspKb.CatalogCheck

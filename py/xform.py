@@ -52,8 +52,12 @@ def _transpose(g, tm, ta):
 
 
 def _cuts(g, tm, ta):
-    for op, params, label in rules.arrival_cuts(g, tm, ta):
+    import multiplier
+    cuts = rules.arrival_cuts(g, tm, ta)
+    for op, params, label in cuts:
         yield _one(op, params, label)
+    if multiplier.is_bitlevel(g) and len(cuts) > 1:
+        yield f"registers after every stage ({len(cuts)} cuts)", [{"op": op, "params": p, "label": x} for op, p, x in cuts]
 
 
 def _split(g, tm, ta):
@@ -158,7 +162,17 @@ def _fastconv(*choices):
     return f
 
 
+def _multiplier(*ops):
+    def f(g, tm, ta):
+        import multiplier
+        for op, params, label in multiplier.options(g) if multiplier.is_bitlevel(g) else ():
+            if op in ops:
+                yield _one(op, params, label)
+    return f
+
+
 GENERATORS = {
+    "tree_reduce": _multiplier("reduce"), "wire_swap": _multiplier("rewire"), "booth_recode": _multiplier("recode"),
     "transpose": _transpose, "pipeline": _cuts, "nodesplit": _split, "finegrain": _finegrain, "retime": _retime, "unfold": _unfold,
     "parallel": _parallel, "lookahead": _lookahead, "fastfir": _fastfir, "fold": _fold, "systolic": _systolic, "archmap": _archmap,
     "mod_cook_toom": _fastconv(({"method": "modified_cook_toom", "L": 2}, "2 × 2 block"), ({"instance": "ex823"}, "Example 8.2.3 (2 × 2)")),

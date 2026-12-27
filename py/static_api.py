@@ -13,6 +13,7 @@ from urllib.parse import parse_qs
 import api_contract
 import dependence as DGM
 import dct as DCTM
+import multiplier as MUL
 import transfer as TM
 import xform as XF
 import fastconv as FCM
@@ -82,6 +83,15 @@ def route(method: str, path: str, query: dict, body):
         try:
             return 200, DCTM.view(int(b.get("N", 8)), b.get("structure") or "", bool(b.get("inverse", False)), b.get("x"))
         except (DCTM.DCTError, TypeError, ValueError) as e:
+            return 400, {"error": str(e)}
+    if path in ("/api/multiplier", "/api/multiplier/convert"):
+        b = body if isinstance(body, dict) else {}
+        try:
+            if path.endswith("/convert"):
+                return 200, MUL.conversion(b.get("graph") or {}, b.get("tree") or "", b.get("target"))
+            return 200, MUL.view(b.get("N", 8), bool(b.get("signed", False)), b.get("rows") or "and", b.get("tree") or "array", b.get("adder") or "fast",
+                                 b.get("a"), b.get("b"))
+        except (G.GraphError, KeyError, TypeError, ValueError) as e:
             return 400, {"error": str(e)}
     if path == "/api/transfer":
         b = body if isinstance(body, dict) else {}

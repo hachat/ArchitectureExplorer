@@ -3058,6 +3058,328 @@
     },
     "option_label": "inverse transform"
    }
+  },
+  {
+   "id": "tree_reduce",
+   "name": "Adder-tree conversion (array, Wallace, Dadda)",
+   "onto": "adder_tree",
+   "status": "proved",
+   "level": [
+    "bit-level architecture"
+   ],
+   "parameters": [
+    {
+     "name": "tree",
+     "meaning": "array, wallace or dadda"
+    },
+    {
+     "name": "adder",
+     "meaning": "final carry-propagate adder: ripple-carry or fast (tree carry look-ahead)"
+    }
+   ],
+   "precondition": "The design is a valid tree on the dots of a product: every wire goes to one place of its own column and there is no loop (Mul.Wiring). No registers inside yet.",
+   "preserves": {
+    "function": "the product exactly: every tree keeps the weighted sum of its dots, and a number has one binary form (Mul.conserve, Mul.trees_agree). Single sum and carry bits do change.",
+    "latency_samples": "unchanged"
+   },
+   "metrics": {
+    "function": {
+     "formula": "p = a·b",
+     "status": "proved-general",
+     "lean": [
+      "Mul.multiplier_correct",
+      "Mul.conserve",
+      "Mul.trees_agree",
+      "Mul.swaps_connect"
+     ]
+    },
+    "full_adders": {
+     "formula": "FA = dots in − dots left for the final adder",
+     "status": "proved-general",
+     "lean": [
+      "Mul.adder_count"
+     ],
+     "example": {
+      "value": "8 × 8: Wallace 64 − 26 = 38, Dadda 64 − 29 = 35 (p. 759-761)",
+      "lean": []
+     }
+    },
+    "stages": {
+     "formula": "height h → ⌈2h/3⌉ per stage, so from at most ⌊3d/2⌋ to d: 2, 3, 4, 6, 9, 13, …",
+     "status": "proved-general",
+     "lean": [
+      "Mul.stage_height",
+      "Mul.stage_capacity"
+     ],
+     "example": {
+      "value": "8 × 8: heights 8, 6, 4, 3, 2 in 4 stages",
+      "lean": []
+     }
+    },
+    "half_adders": {
+     "formula": "Dadda N − 1 for N × N unsigned; Wallace more",
+     "status": "tested",
+     "lean": []
+    },
+    "critical_path": {
+     "formula": "tree + final adder, from the cell delays of the graph",
+     "status": "tested",
+     "lean": []
+    }
+   },
+   "lean": [
+    "Mul.fa_value",
+    "Mul.multiplier_correct",
+    "Mul.conserve",
+    "Mul.trees_agree",
+    "Mul.swaps_connect",
+    "Mul.adder_count",
+    "Mul.stage_height",
+    "Mul.stage_capacity"
+   ],
+   "book": [
+    {
+     "what": "App. E.3 Wallace tree, Fig. E.5",
+     "printed": 758,
+     "pdf": 766
+    },
+    {
+     "what": "Dadda multiplier, comparison with Wallace",
+     "printed": 759,
+     "pdf": 767
+    },
+    {
+     "what": "Fig. E.6 8 × 8 Wallace tree",
+     "printed": 760,
+     "pdf": 768
+    },
+    {
+     "what": "Fig. E.7 8 × 8 Dadda multiplier",
+     "printed": 761,
+     "pdf": 769
+    },
+    {
+     "what": "§13.2.1.2 carry-save array, Fig. 13.6",
+     "printed": 485,
+     "pdf": 496
+    }
+   ],
+   "examples": [
+    "8 × 8, p. 759-761: Wallace 38 full and 15 half adders with a 10-bit final adder; Dadda 35 and 7 with a 14-bit one"
+   ],
+   "techniques": [],
+   "iir": {
+    "verdict": "valid",
+    "note": "The multiplier is a combinational block; inside a recursive filter the loop registers stay outside it (Arch.clocked_replace).",
+    "lean": [
+     "Arch.clocked_replace"
+    ]
+   },
+   "tool": {
+    "kind": "graph",
+    "designs": [
+     "mult"
+    ],
+    "start": {
+     "problem": "mult",
+     "N": 8
+    },
+    "explorer": "reduce",
+    "pages": [
+     "adder-tree",
+     "mul-rules"
+    ],
+    "mcp": "list_moves, apply_moves"
+   }
+  },
+  {
+   "id": "wire_swap",
+   "name": "Exchange of equal-weight wires, idle adders (rules W and Z)",
+   "onto": "wire_swap",
+   "status": "proved",
+   "level": [
+    "bit-level architecture"
+   ],
+   "parameters": [
+    {
+     "name": "x, y",
+     "meaning": "two wires of the same column"
+    }
+   ],
+   "precondition": "Both wires have the same weight 2^c and the exchange creates no loop (Mul.Swaps). An idle adder may be put on any wire or taken out again.",
+   "preserves": {
+    "function": "the product exactly (Mul.conserve holds for every valid tree)",
+    "latency_samples": "unchanged"
+   },
+   "metrics": {
+    "function": {
+     "formula": "Σ 2^col·bit at the final adder unchanged",
+     "status": "proved-general",
+     "lean": [
+      "Mul.conserve",
+      "Mul.swaps_connect"
+     ]
+    },
+    "full_adders": {
+     "formula": "unchanged by exchanges; ±1 idle adder by rule Z",
+     "status": "proved-general",
+     "lean": [
+      "Mul.adder_count",
+      "Mul.idle_fa"
+     ]
+    },
+    "critical_path": {
+     "formula": "depends on the wiring; the fastest option takes the earliest wires first",
+     "status": "tested",
+     "lean": [],
+     "example": {
+      "value": "8 × 8 Dadda tree: 8.5 → 6.5 XOR units with the same adders",
+      "lean": []
+     }
+    }
+   },
+   "lean": [
+    "Mul.swaps_connect",
+    "Mul.conserve",
+    "Mul.idle_fa",
+    "Mul.ha_is_fa",
+    "Mul.adder_count"
+   ],
+   "book": [
+    {
+     "what": "App. E.3: dots in one column, full and half adders",
+     "printed": 758,
+     "pdf": 766
+    }
+   ],
+   "examples": [],
+   "techniques": [],
+   "iir": {
+    "verdict": "valid",
+    "note": "The multiplier is a combinational block; inside a recursive filter the loop registers stay outside it (Arch.clocked_replace).",
+    "lean": [
+     "Arch.clocked_replace"
+    ]
+   },
+   "tool": {
+    "kind": "graph",
+    "designs": [
+     "mult"
+    ],
+    "start": {
+     "problem": "mult",
+     "N": 8
+    },
+    "explorer": "rewire",
+    "pages": [
+     "mul-rules",
+     "adder-tree"
+    ],
+    "mcp": "list_moves, apply_moves"
+   }
+  },
+  {
+   "id": "booth_recode",
+   "name": "Booth recoding of the partial products (rules S and N)",
+   "onto": "booth",
+   "status": "proved",
+   "level": [
+    "algorithm",
+    "bit-level architecture"
+   ],
+   "parameters": [
+    {
+     "name": "rows",
+     "meaning": "booth: one row per radix-4 digit; and: one row per multiplier bit"
+    }
+   ],
+   "precondition": "The design adds the partial products of a product; no registers inside yet. The adder tree is rebuilt, because it adds other dots.",
+   "preserves": {
+    "function": "the product exactly, signed or unsigned (Mul.booth_multiplies_signed, Mul.booth_multiplies_unsigned)",
+    "latency_samples": "unchanged"
+   },
+   "metrics": {
+    "function": {
+     "formula": "Σ digit(i)·4^i·a = a·b, digits in {−2, −1, 0, 1, 2}",
+     "status": "proved-general",
+     "lean": [
+      "Mul.booth_multiplies_signed",
+      "Mul.booth_multiplies_unsigned",
+      "Mul.booth_correct",
+      "Mul.boothS_correct"
+     ]
+    },
+    "rows": {
+     "formula": "N → N/2 digit rows (one more row unsigned), plus the sign bits",
+     "status": "construction",
+     "lean": [
+      "Mul.rowsS",
+      "Mul.rowsU"
+     ]
+    },
+    "full_adders": {
+     "formula": "fewer, counted on the new tree",
+     "status": "tested",
+     "lean": [],
+     "example": {
+      "value": "8 × 8 Dadda: 35 → 24 unsigned, 36 → 15 signed",
+      "lean": []
+     }
+    }
+   },
+   "lean": [
+    "Mul.string_rule",
+    "Mul.complement_rule",
+    "Mul.booth_correct",
+    "Mul.boothS_correct",
+    "Mul.booth_row_signed",
+    "Mul.booth_row_unsigned",
+    "Mul.booth_multiplies_signed",
+    "Mul.booth_multiplies_unsigned",
+    "Mul.baughWooley_correct"
+   ],
+   "book": [
+    {
+     "what": "§13.2.3 modified Booth recoding, eq. (13.8)",
+     "printed": 487,
+     "pdf": 498
+    },
+    {
+     "what": "Table 13.1, eq. (13.9)-(13.11)",
+     "printed": 488,
+     "pdf": 499
+    },
+    {
+     "what": "§13.2.2 Baugh-Wooley, Fig. 13.8",
+     "printed": 486,
+     "pdf": 497
+    }
+   ],
+   "examples": [],
+   "techniques": [],
+   "iir": {
+    "verdict": "valid",
+    "note": "The multiplier is a combinational block; inside a recursive filter the loop registers stay outside it (Arch.clocked_replace).",
+    "lean": [
+     "Arch.clocked_replace"
+    ]
+   },
+   "tool": {
+    "kind": "graph",
+    "designs": [
+     "mult"
+    ],
+    "start": {
+     "problem": "mult",
+     "N": 8
+    },
+    "explorer": "recode",
+    "pages": [
+     "booth-rows",
+     "mul-rules"
+    ],
+    "mcp": "list_moves, apply_moves"
+   }
   }
  ],
  "parameters": {
