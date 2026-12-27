@@ -14,7 +14,7 @@
     const L = ids.length;
     if (c.N) { const out = side === "out", freq = out !== c.inverse, many = L > c.N;
       return ids.map((_, i) => (freq ? "X" : "x") + `(${i % c.N})` + (many ? ` block ${Math.floor(i / c.N) + 1}` : "")); }
-    const v = side === "out" ? "y" : "x";
+    const v = c.problem === "mult" ? (side === "out" ? "p" : "a") : side === "out" ? "y" : "x";
     return ids.map((_, i) => (L === 1 ? `${v}(n)` : `${v}(${L}k${i ? "+" + i : ""})`));
   }
   // same weight, same colour: shows the structure of the table (e.g. the diagonals of a parallel filter)

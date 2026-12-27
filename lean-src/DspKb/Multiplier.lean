@@ -475,6 +475,49 @@ theorem baughWooley_correct (a b : List Bool) (s t : Bool) (hl : a.length = b.le
   generalize ((2:Int) ^ a.length) = p; generalize (ofBits a : Int) = x; generalize (ofBits b : Int) = y
   cases s <;> cases t <;> simp <;> grind
 
+/-! ### The multiplier in whole rows: row after row, Horner's rule, any tree
+    b is given by digits d₀, d₁, … (least significant first) of base B: its bits with B = 2, its Booth digits with B = 4. One row is d·a. -/
+
+/-- The number written by the digits. -/
+def weigh (B : Int) : List Int → Int | [] => 0 | d :: l => d + B * weigh B l
+/-- The rows, each shifted to its place: d₀·w·a, d₁·(w·B)·a, … -/
+def rowsOf (B a w : Int) : List Int → List Int | [] => [] | d :: l => d * w * a :: rowsOf B a (w * B) l
+/-- Row after row, the least significant first: the accumulator grows, the row is shifted. -/
+def shiftAdd (B a : Int) : Int → Int → List Int → Int | acc, _, [] => acc | acc, w, d :: l => shiftAdd B a (acc + d * w * a) (w * B) l
+theorem shiftAdd_correct (B a : Int) : ∀ (l : List Int) (acc w : Int), shiftAdd B a acc w l = acc + w * (weigh B l * a)
+  | [], acc, w => by simp [shiftAdd, weigh]
+  | d :: l, acc, w => by rw [shiftAdd, shiftAdd_correct B a l, weigh]; grind
+/-- **Horner's rule**, eq. (13.5), p. 484: the most significant row first, s ← B·s + d·a. The row stays, the accumulator is shifted. -/
+def horner (B a : Int) (l : List Int) : Int := l.reverse.foldl (fun s d => B * s + d * a) 0
+theorem horner_correct (B a : Int) (l : List Int) : horner B a l = weigh B l * a := by
+  unfold horner; rw [List.foldl_reverse]
+  induction l with
+  | nil => simp [weigh]
+  | cons d l ih => rw [List.foldr_cons, ih, weigh]; grind
+/-- Additions of two values in any order. -/
+inductive SumTree | leaf (x : Int) | node (l r : SumTree)
+def SumTree.eval : SumTree → Int | .leaf x => x | .node l r => l.eval + r.eval
+def SumTree.leaves : SumTree → List Int | .leaf x => [x] | .node l r => l.leaves ++ r.leaves
+theorem SumTree.eval_eq : ∀ t : SumTree, t.eval = t.leaves.sum
+  | .leaf x => by simp [eval, leaves]
+  | .node l r => by simp [eval, leaves, eval_eq l, eval_eq r]
+theorem rowsOf_sum (B a : Int) : ∀ (l : List Int) (w : Int), (rowsOf B a w l).sum = w * (weigh B l * a)
+  | [], w => by simp [rowsOf, weigh]
+  | d :: l, w => by rw [rowsOf, List.sum_cons, rowsOf_sum B a l, weigh]; grind
+theorem sum_perm {l m : List Int} (h : l.Perm m) : l.sum = m.sum := by
+  induction h with
+  | nil => rfl
+  | cons x _ ih => simp [ih]
+  | swap x y l => simp only [List.sum_cons]; omega
+  | trans _ _ h1 h2 => exact h1.trans h2
+/-- **Every tree of row adders multiplies**: whichever two rows are added first, the root is b·a. -/
+theorem SumTree.multiplies (B a : Int) (l : List Int) (t : SumTree) (h : t.leaves.Perm (rowsOf B a 1 l)) : t.eval = weigh B l * a := by
+  rw [t.eval_eq, sum_perm h, rowsOf_sum]; simp
+/-- The bits of an unsigned number are its digits of base 2. -/
+theorem weigh_bits : ∀ b : List Bool, weigh 2 (b.map (fun x => (x.toNat : Int))) = ofBits b
+  | [] => rfl
+  | x :: l => by simp [weigh, ofBits, weigh_bits l]
+
 end Mul
 
 /-! ### Pipelining a combinational circuit with any node functions -/

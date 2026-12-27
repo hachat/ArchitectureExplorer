@@ -23,7 +23,7 @@
   /** A branch with a multiplier (as GraphMetrics.toDFG decides it): explicit flag, else a non-unit gain. */
   const isMult = (e) => (typeof e.multiplier === "boolean" ? e.multiplier : !unitGain(e.gain));
   // symbol lengths along the wire, in drawing units (triangle, register box) and the gap kept around each
-  const SYM = { mult: 24, reg: 28 }, GAP = 6;
+  const SYM = { mult: 24, reg: 28, shift: 28 }, GAP = 6;
   const RAD = { port: 7, adder: 11, dot: 4 };
 
   /** Operator ids exactly as GraphMetrics.toDFG / graphs.to_dfg name them. */
@@ -41,12 +41,15 @@
     if (mode !== "block") return [];
     const M = mid && mid.get(e) ? [{ kind: "mult", op: mid.get(e), stage: e.stage || 0, len: SYM.mult, label: multLabel(e, edges) }] : [];
     const D = e.delay ? [{ kind: "reg", n: e.delay, len: SYM.reg }] : [];
+    const f = shiftOf(e); if (f !== 1) M.push({ kind: "shift", txt: `×${f}`, len: SYM.shift });
     return e.delay_first ? [...D, ...M] : [...M, ...D];
   }
+  /** The factor of a branch that is only shifted wires (gain 2ᵏ without a multiplier); 1 for every other branch. */
+  function shiftOf(e) { const f = isMult(e) || e.stage === 2 ? 1 : Number(String(e.gain === undefined || e.gain === null || e.gain === "" ? 1 : e.gain).replace("−", "-")); return Number.isFinite(f) && Math.abs(f) !== 1 ? f : 1; }
   /** Text beside a multiplier triangle: its coefficient, and ① / ② for the two stages of a split multiplier. */
   function multLabel(e, edges) {
     const e1 = e.stage === 2 && edges ? edges.find((x) => x.to === e.from && x.stage === 1) : null, x = e1 || e;
-    const g = unitGain(x.gain) && x.multiplier !== true ? "" : String(x.gain).replace(/^\((.*)\)$/, "$1").replace(/([habc])(\d+)/g, (_, c, k) => c + SUB(k)).replace(/\+ [−-]/g, "− ").replace(/^-1$/, "−1");
+    const g = unitGain(x.gain) && x.multiplier !== true ? "" : String(x.gain).replace(/^\((.*)\)$/, "$1").replace(/([habcd])(\d+)/g, (_, c, k) => c + SUB(k)).replace(/\+ [−-]/g, "− ").replace(/^-1$/, "−1");
     return [g, e.stage ? (e.stage === 1 ? "①" : "②") : ""].filter(Boolean).join(" ");
   }
   /** Box of that text, placed as the renderer places it (left of a vertical triangle, above a horizontal one). */
@@ -312,7 +315,7 @@
       const P = out.map(straighten).find((p) => okWire(e, p)); if (!P) return { from: cs, to: Math.max(cs + 1, cd) }; wires.push({ e, P });
     }
     // 3. symbols, each group where it touches no other symbol and no other wire
-    const boxes = [], routes = {};
+    const boxes = [], routes = {}, outN = {}; for (const w of rest) if (items.get(w).length) outN[w.from] = (outN[w.from] || 0) + 1;   // a wide fan-out: labels stand where the wires have spread
     const boxesOf = (it, x, yy, ang) => { const a = ang * Math.PI / 180, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a));
       if (it.kind === "label") { const w = it.len / 2; return [[x - w, yy - 24, x + w, yy + 5]]; }
       if (it.kind === "node") return [[x - 8, yy - 8, x + 8, yy + 8]];
@@ -323,7 +326,7 @@
       const tot = I.reduce((a, c) => a + c.len, 0) + GAP * (I.length - 1), segs = w.P.slice(1).map((q, i) => ({ a: w.P[i], b: q, i, l: Math.hypot(q[0] - w.P[i][0], q[1] - w.P[i][1]) }));
       const use = (w.lane && !arrow ? segs.filter((s) => s.a[1] === s.b[1] && s.i > 0 || segs.length === 1) : segs).filter((s) => s.l > tot + 24).sort((p, q) => q.l - p.l);
       for (const s of use) { const ux = (s.b[0] - s.a[0]) / s.l, uy = (s.b[1] - s.a[1]) / s.l, ang = Math.atan2(uy, ux) * 180 / Math.PI, lo = tot / 2 + 12, hi = s.l - tot / 2 - 12;
-        const pref = Math.abs(uy) < 0.01 ? s.l / 2 : 0.3 * s.l, ts = []; for (let t = lo; t <= hi; t += 4) ts.push(t); ts.push(hi); ts.sort((p, q) => Math.abs(p - pref) - Math.abs(q - pref));
+        const pref = Math.abs(uy) < 0.01 ? s.l / 2 : (outN[w.e.from] > 3 ? 0.72 : 0.3) * s.l, ts = []; for (let t = lo; t <= hi; t += 4) ts.push(t); ts.push(hi); ts.sort((p, q) => Math.abs(p - pref) - Math.abs(q - pref));
         for (const t of ts) {
           let u = t - tot / 2; const pl = I.map((c) => { const m = u + c.len / 2; u += c.len + GAP; return { ...c, x: s.a[0] + ux * m, y: s.a[1] + uy * m, ang }; });
           const B = pl.flatMap((c) => c.kind === "arrow" ? [[c.x - 5, c.y - 5, c.x + 5, c.y + 5]] : boxesOf(c, c.x, c.y, ang));
@@ -360,7 +363,7 @@
     // the second stage of a split multiplier is labelled with the coefficient of its first stage: one multiplication in two parts
     const e1 = e.stage === 2 && edges ? edges.find((x) => x.to === e.from && x.stage === 1) : null;
     if (e1) e = { ...e, gain: e1.gain, multiplier: true };
-    const g = unitGain(e.gain) && e.multiplier !== true ? "" : String(e.gain).replace(/^\((.*)\)$/, "$1").replace(/([habc])(\d+)/g, (_, c, k) => c + SUB(k)).replace(/\+ [−-]/g, "− ").replace(/^-1$/, "−1");
+    const g = unitGain(e.gain) && e.multiplier !== true ? "" : String(e.gain).replace(/^\((.*)\)$/, "$1").replace(/([habcd])(\d+)/g, (_, c, k) => c + SUB(k)).replace(/\+ [−-]/g, "− ").replace(/^-1$/, "−1");
     const dl = e.delay ? (e.delay === 1 ? "z⁻¹" : `z⁻${e.delay}`) : "";
     const part = e.stage ? (e.stage === 1 ? "①" : "②") : "";
     return (e.delay_first ? [dl, g, part] : [g, part, dl]).filter(Boolean).join(" ");
@@ -473,6 +476,8 @@
       for (const e of graph.edges) { const d = cnt("reg").filter((x) => x.edge === ekey(e)).reduce((s, x) => s + x.n, 0);
         if (d !== (e.delay || 0)) P.push(`edge ${ekey(e)} has ${e.delay || 0} delay(s), drawn ${d}`); }
     }
+    if (mode === "block") for (const e of graph.edges) { const d = cnt("shift").filter((x) => x.edge === ekey(e)).length, w = shiftOf(e) !== 1 ? 1 : 0;
+      if (d !== w) P.push(`shift of ${ekey(e)} drawn ${d} times, expected ${w}`); }
     // a subtracting branch (gain −1 without a multiplier) shows its minus sign at the adder, and no other branch does
     if (mode === "block") for (const e of graph.edges) { const d = cnt("sign").filter((x) => x.edge === ekey(e)).length, w = !(mults.get(e)) && Number(e.gain) === -1 ? 1 : 0;
       if (d !== w) P.push(`minus sign of ${ekey(e)} drawn ${d} times, expected ${w}`); }

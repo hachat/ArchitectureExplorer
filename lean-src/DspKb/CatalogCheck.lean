@@ -269,7 +269,9 @@ import DspKb.Multiplier
 #check @DSP.LowPower.totalCapR
 #check @DSP.LowPower.totalCap_37_38
 #check @DSP.LowPower.voltage_equation
+#check @DSP.Mul.SumTree.multiplies
 #check @DSP.Mul.adder_count
+#check @DSP.Mul.andMatrix_value
 #check @DSP.Mul.baughWooley_correct
 #check @DSP.Mul.boothS_correct
 #check @DSP.Mul.booth_correct
@@ -281,10 +283,12 @@ import DspKb.Multiplier
 #check @DSP.Mul.conserve
 #check @DSP.Mul.fa_value
 #check @DSP.Mul.ha_is_fa
+#check @DSP.Mul.horner_correct
 #check @DSP.Mul.idle_fa
 #check @DSP.Mul.multiplier_correct
 #check @DSP.Mul.rowsS
 #check @DSP.Mul.rowsU
+#check @DSP.Mul.shiftAdd_correct
 #check @DSP.Mul.stage_capacity
 #check @DSP.Mul.stage_height
 #check @DSP.Mul.string_rule

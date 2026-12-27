@@ -3060,14 +3060,107 @@
    }
   },
   {
-   "id": "tree_reduce",
-   "name": "Adder-tree conversion (array, Wallace, Dadda)",
-   "onto": "adder_tree",
+   "id": "bit_level",
+   "name": "From rows to full adders (bit-level refinement)",
+   "onto": "binary_multiplier",
    "status": "proved",
    "level": [
+    "architecture",
     "bit-level architecture"
    ],
    "parameters": [
+    {
+     "name": "tree",
+     "meaning": "array, wallace or dadda: how the full adders are wired"
+    },
+    {
+     "name": "adder",
+     "meaning": "final carry-propagate adder: ripple-carry or fast"
+    }
+   ],
+   "precondition": "A signal-flow graph of rows whose exact weight from a to p is Σ b(i)·2ⁱ, without registers and with one copy.",
+   "preserves": {
+    "function": "the product exactly (Mul.multiplier_correct, Mul.booth_multiplies_signed, Mul.booth_multiplies_unsigned)",
+    "latency_samples": "unchanged"
+   },
+   "metrics": {
+    "function": {
+     "formula": "p = a·b",
+     "status": "proved-general",
+     "lean": [
+      "Mul.multiplier_correct",
+      "Mul.andMatrix_value",
+      "Mul.booth_multiplies_signed",
+      "Mul.booth_multiplies_unsigned"
+     ]
+    },
+    "critical_path": {
+     "formula": "counted in gate delays from here on, no longer in row additions",
+     "status": "tested",
+     "lean": []
+    }
+   },
+   "lean": [
+    "Mul.multiplier_correct",
+    "Mul.andMatrix_value",
+    "Mul.booth_multiplies_signed",
+    "Mul.booth_multiplies_unsigned",
+    "Mul.baughWooley_correct"
+   ],
+   "book": [
+    {
+     "what": "§13.2.1.2 carry-save array, Fig. 13.6",
+     "printed": 485,
+     "pdf": 496
+    },
+    {
+     "what": "App. E.3 Wallace tree",
+     "printed": 758,
+     "pdf": 766
+    }
+   ],
+   "examples": [
+    "8 × 8: 7 row adders become 42 full and 7 half adders (carry-save array) and a final adder"
+   ],
+   "techniques": [],
+   "iir": {
+    "verdict": "valid",
+    "note": "The multiplier is a combinational block; inside a recursive filter the loop registers stay outside it (Arch.clocked_replace).",
+    "lean": [
+     "Arch.clocked_replace"
+    ]
+   },
+   "tool": {
+    "kind": "graph",
+    "designs": [
+     "mult"
+    ],
+    "start": {
+     "problem": "mult",
+     "N": 8
+    },
+    "explorer": "expand",
+    "pages": [
+     "adder-tree",
+     "mul-rules"
+    ],
+    "mcp": "list_moves, apply_moves"
+   }
+  },
+  {
+   "id": "tree_reduce",
+   "name": "Order of the additions (row by row, Horner, tree; array, Wallace, Dadda)",
+   "onto": "adder_tree",
+   "status": "proved",
+   "level": [
+    "architecture",
+    "bit-level architecture"
+   ],
+   "parameters": [
+    {
+     "name": "form",
+     "meaning": "for a signal-flow graph of rows: chain, horner or tree"
+    },
     {
      "name": "tree",
      "meaning": "array, wallace or dadda"
@@ -3077,7 +3170,7 @@
      "meaning": "final carry-propagate adder: ripple-carry or fast (tree carry look-ahead)"
     }
    ],
-   "precondition": "The design is a valid tree on the dots of a product: every wire goes to one place of its own column and there is no loop (Mul.Wiring). No registers inside yet.",
+   "precondition": "Rows: a signal-flow graph whose exact weight from a to p is Σ b(i)·2ⁱ. Full adders: the design is a valid tree on the dots of a product: every wire goes to one place of its own column and there is no loop (Mul.Wiring). No registers inside yet.",
    "preserves": {
     "function": "the product exactly: every tree keeps the weighted sum of its dots, and a number has one binary form (Mul.conserve, Mul.trees_agree). Single sum and carry bits do change.",
     "latency_samples": "unchanged"
@@ -3090,7 +3183,10 @@
       "Mul.multiplier_correct",
       "Mul.conserve",
       "Mul.trees_agree",
-      "Mul.swaps_connect"
+      "Mul.swaps_connect",
+      "Mul.SumTree.multiplies",
+      "Mul.horner_correct",
+      "Mul.shiftAdd_correct"
      ]
     },
     "full_adders": {
@@ -3135,7 +3231,10 @@
     "Mul.swaps_connect",
     "Mul.adder_count",
     "Mul.stage_height",
-    "Mul.stage_capacity"
+    "Mul.stage_capacity",
+    "Mul.SumTree.multiplies",
+    "Mul.horner_correct",
+    "Mul.shiftAdd_correct"
    ],
    "book": [
     {
@@ -3182,7 +3281,8 @@
     ],
     "start": {
      "problem": "mult",
-     "N": 8
+     "N": 8,
+     "level": "bit"
     },
     "explorer": "reduce",
     "pages": [
@@ -3268,7 +3368,8 @@
     ],
     "start": {
      "problem": "mult",
-     "N": 8
+     "N": 8,
+     "level": "bit"
     },
     "explorer": "rewire",
     "pages": [

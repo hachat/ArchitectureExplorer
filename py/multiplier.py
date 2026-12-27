@@ -811,6 +811,9 @@ def view(N: int = 8, signed: bool = False, rows: str = "and", tree: str = "array
            + (["Mul.booth_multiplies_signed" if signed else "Mul.booth_multiplies_unsigned"] if rows == "booth" else ["Mul.baughWooley_correct"] if signed else []),
            "book": {"wallace": "App. E.3, Fig. E.5, E.6, p. 758-760 [766-768]", "dadda": "App. E.3, Fig. E.7, p. 759-761 [767-769]",
                     "array": "§13.2.1.2, Fig. 13.6, p. 485 [496]", "booth": "§13.2.3, Table 13.1, p. 488 [499]", "signed": "§13.2.2, Fig. 13.8, p. 486 [497]"}}
+    import mulword
+    out["sfg"] = mulword.build(N, signed, rows, {"array": "chain"}.get(tree, "tree"))
+    out["forms"] = mulword.table(N, signed)
     if a is not None and b is not None:
         f = lambda v: v - (1 << 2 * N) if signed and v >> (2 * N - 1) else v  # noqa: E731
         lo, hi = (-(1 << N - 1), (1 << N - 1) - 1) if signed else (0, (1 << N) - 1)

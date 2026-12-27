@@ -44,7 +44,7 @@
           const m2 = `×₂(${e.from}→${e.to})`;
           N.push({ id: m2, op: "mult2", time: +e.time || 0 });
           E.push({ from: e.from, to: m2, delay: 0 }, { from: m2, to: e.to, delay: e.delay });
-        } else E.push({ from: e.from, to: e.to, delay: e.delay, ...(Number(String(e.gain).replace("−", "-")) === -1 ? { sign: -1 } : {}) });   // a subtracting branch keeps its sign
+        } else E.push({ from: e.from, to: e.to, delay: e.delay, ...(wireFactor(e.gain) !== 1 ? { sign: wireFactor(e.gain) } : {}) });   // a subtracting or shifting branch keeps its factor
         return;
       }
       let m = `×(${e.from}→${e.to})`;
@@ -56,6 +56,9 @@
     });
     return { kind: "dfg", nodes: N, edges: E };
   }
+
+  /** The number a branch without a multiplier scales by: 1, −1 (subtracted) or a power of two (shifted wires). */
+  const wireFactor = (g) => { const f = g === undefined || g === null || g === "" ? 1 : Number(String(g).replace("−", "-")); return Number.isFinite(f) ? f : 1; };
 
   function criticalPath(nodes, edges) {
     const t = {}, succ = {}, indeg = {}, first = {};   // e.wait: extra time of a slow input pin (bit-level full adders), as in graphs.py
@@ -143,7 +146,7 @@
       throughput: thr, data_rate: thr ? thr * W : null, concurrency: cp ? Math.round((work / cp) * 1000) / 1000 : null,
     };
     // Area = A_M·mults + A_A·adds + A_R·delays (Lean DSP.Area.area); default word model A_M = W², A_A = A_R = W
-    values.area = (p.area_mult ?? W * W) * mults + (p.area_add ?? W) * adds + (p.area_reg ?? W) * delays;
+    values.area = (p.area_mult ?? (graph.mult && graph.mult.level === "word" ? W : W * W)) * mults + (p.area_add ?? W) * adds + (p.area_reg ?? W) * delays;
     const notes = [];
     if (ib.value && ib.value > cp) notes.push("Clock period is below the iteration bound: not achievable as drawn.");   // T∞ is per iteration (L samples), so it bounds T_clk
     else if (ib.value && cp > ib.value) notes.push(`Critical path ${cp} u.t. exceeds the iteration bound ${ib.value} u.t.: retiming/pipelining can shorten the clock.`);

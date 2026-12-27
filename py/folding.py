@@ -88,8 +88,13 @@ def _least_delay(edges: list[dict], src: str) -> dict[str, int]:
     return d
 
 
-def _sign(s: int) -> dict:
-    return {"sign": -1} if s == -1 else {}
+def factor_label(f) -> str:
+    return "" if f == 1 else " (−)" if f == -1 else f" (×{f})"
+
+
+def _sign(s) -> dict:
+    """The factor of a branch without a multiplier: −1 for a subtraction, 2ᵏ for shifted wires."""
+    return {"sign": s} if s != 1 else {}
 
 
 def _kind(n: dict) -> str | None:
@@ -350,7 +355,7 @@ def fold(graph: dict, N: int, sets: dict | None = None, pipelined: bool = True, 
         if key in seen:
             continue
         seen.add(key)
-        fedges.append({"from": a, "to": b, "delay": t["DF_r"], "switch": f"{N}l+{sw}" + (" (−)" if t.get("sign") == -1 else "")})
+        fedges.append({"from": a, "to": b, "delay": t["DF_r"], "switch": f"{N}l+{sw}" + factor_label(t.get("sign", 1))})
     return {"kind": "folded", "name": f"folded N = {N}", "N": N, "P": p["P"], "clock": p["clock"], "pipelined": p["pipelined"],
             "nodes": gnodes, "edges": fedges, "ops": ops, "io": io,
             "folded_edges": [{"from": t["from"], "to": t["to"], "w": t["w_r"], "DF": t["DF_r"], **_sign(t.get("sign", 1))} for t in p["table"]],

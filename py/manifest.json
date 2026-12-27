@@ -32,6 +32,10 @@
   "url": "py/multiplier.py"
  },
  {
+  "path": "mulword.py",
+  "url": "py/mulword.py"
+ },
+ {
   "path": "transfer.py",
   "url": "py/transfer.py"
  },

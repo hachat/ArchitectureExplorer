@@ -122,6 +122,15 @@ def _norm(graph: dict) -> tuple[str, list[dict], list[dict]]:
     return kind, nodes, edges
 
 
+def _wire_factor(gain) -> int | float:
+    """The number a branch without a multiplier scales by: 1, −1 (subtracted) or a power of two (shifted wires)."""
+    try:
+        f = float(str(gain).replace("−", "-"))
+    except ValueError:
+        return 1
+    return int(f) if f == int(f) else f
+
+
 def _is_unit_gain(g: Any) -> bool:
     try:
         return float(g) == 1.0
@@ -168,8 +177,9 @@ def to_dfg(graph: dict, t_mult: float = 2.0, t_add: float = 1.0) -> dict:
                 out_edges.append({"from": e["from"], "to": m, "delay": 0})
                 out_edges.append({"from": m, "to": e["to"], "delay": e["delay"]})
             else:
-                # a subtracting branch (gain −1) is no operation of its own, but its sign belongs to the function
-                out_edges.append({"from": e["from"], "to": e["to"], "delay": e["delay"], **({"sign": -1} if str(e.get("gain")).replace("−", "-") in ("-1", "-1.0") else {})})
+                # a subtracting branch (gain −1) or a shift (gain 2ᵏ) is no operation of its own, but its factor belongs to the function
+                f = _wire_factor(e.get("gain", 1))
+                out_edges.append({"from": e["from"], "to": e["to"], "delay": e["delay"], **({"sign": f} if f != 1 else {})})
         else:
             m = f"×({e['from']}→{e['to']})"
             if m in used:
@@ -334,6 +344,8 @@ def analyze(graph: dict, t_mult: float = 2.0, t_add: float = 1.0, unit_ns: float
         "throughput": throughput, "data_rate": throughput * word_bits if throughput else None,
         "concurrency": round(work / cp, 3) if cp else None,
     }
+    if area_mult is None and (graph.get("mult") or {}).get("level") == "word":
+        area_mult = word_bits               # a "multiplier" is one row of W AND gates (mulword.py), not a W × W array
     am = area_model(word_bits, area_mult, area_add, area_reg)
     values["area"] = am["A_M"] * mults + am["A_A"] * adds + am["A_R"] * delays
     if bits:                                # bit-level design: count its cells; the word-level area and rate models do not apply

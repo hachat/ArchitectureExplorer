@@ -1,5 +1,5 @@
 {
- "api_version": "2.12.0",
+ "api_version": "2.13.0",
  "endpoint": "/mcp (streamable HTTP, stateless, JSON responses)",
  "auth": "Authorization: Bearer <ACCESS_TOKEN>",
  "tools": [
@@ -1407,7 +1407,7 @@
   },
   {
    "name": "apply_global_rewrite",
-   "description": "Apply a global graph operator (an OpenEvolve-style mutation) to an SFG/DFG after executable validity checks: op = pipeline (params {edges: [[from,to],...], k}), unfold ({J}), transpose, retime ({r: {node: int}}), split ({edges, m1}), lookahead ({method: clustered|scattered|scattered_direct, M, values?}: M registers in the loop of an IIR filter), reduce ({tree: array|wallace|dadda, adder: ripple|fast}), rewire ({swaps: [[wire, wire]], idle, remove} or {goal: fastest}) and recode ({rows: and|booth}) for binary multipliers, fold ({N, sets?, pipelined?}: folding with retiming for folding, Fold.Folding.folded_correct), parallel ({ffa: 'plain2'…}), fastfir ({ffa: '2'|'3'}). Returns valid, safe (behaviour preservation proved in Lean AND preconditions checked), each check with detail, the relation to the input (e.g. 'same output delayed by k samples'), the Lean theorem names, the catalogue metric formulas, and when valid the new graph with metrics before/after. Graph JSON: {\"kind\": \"sfg\"|\"dfg\", \"nodes\": [{\"id\", \"op\": input|output|add|mult|node, \"time\"}], \"edges\": [{\"from\", \"to\", \"delay\": int, \"gain\"}]}. SFG: branches carry gain and delays, a node sums its inputs, gain != 1 is a multiplier. DFG: nodes are operations with execution time 'time' (u.t.), edges carry delays.",
+   "description": "Apply a global graph operator (an OpenEvolve-style mutation) to an SFG/DFG after executable validity checks: op = pipeline (params {edges: [[from,to],...], k}), unfold ({J}), transpose, retime ({r: {node: int}}), split ({edges, m1}), lookahead ({method: clustered|scattered|scattered_direct, M, values?}: M registers in the loop of an IIR filter), reduce ({tree: array|wallace|dadda, adder: ripple|fast}, or {form: chain|horner|tree} for a multiplier in whole rows), expand ({tree, adder}: a multiplier in whole rows drawn in full adders), rewire ({swaps: [[wire, wire]], idle, remove} or {goal: fastest}) and recode ({rows: and|booth}) for binary multipliers, fold ({N, sets?, pipelined?}: folding with retiming for folding, Fold.Folding.folded_correct), parallel ({ffa: 'plain2'…}), fastfir ({ffa: '2'|'3'}). Returns valid, safe (behaviour preservation proved in Lean AND preconditions checked), each check with detail, the relation to the input (e.g. 'same output delayed by k samples'), the Lean theorem names, the catalogue metric formulas, and when valid the new graph with metrics before/after. Graph JSON: {\"kind\": \"sfg\"|\"dfg\", \"nodes\": [{\"id\", \"op\": input|output|add|mult|node, \"time\"}], \"edges\": [{\"from\", \"to\", \"delay\": int, \"gain\"}]}. SFG: branches carry gain and delays, a node sums its inputs, gain != 1 is a multiplier. DFG: nodes are operations with execution time 'time' (u.t.), edges carry delays.",
    "inputSchema": {
     "properties": {
      "op": {
@@ -2370,7 +2370,7 @@
   },
   {
    "name": "multiplier_design",
-   "description": "Binary N × N multiplier at the bit level (Parhi App. E.3, §13.2; Lean DspKb/Multiplier.lean), N = 4, 6, 8, 12 or 16, signed or unsigned: the dots (rows: and = one row per multiplier bit, Baugh-Wooley when signed; booth = radix-4 Booth digits), an adder tree of full and half adders (tree: array, wallace, dadda) and the final adder (ripple | fast). Returns the design graph (kind dfg; cells pp, sel, neg, one, fa, ha, cpa) for analyze_graph, list_moves and apply_global_rewrite (ops reduce, rewire, recode, pipeline, retime, unfold), a table that compares all six forms, and a check against direct multiplication. a and b are multiplied by simulating the circuit.",
+   "description": "Binary N × N multiplier at the bit level (Parhi App. E.3, §13.2; Lean DspKb/Multiplier.lean), N = 4, 6, 8, 12 or 16, signed or unsigned: the dots (rows: and = one row per multiplier bit, Baugh-Wooley when signed; booth = radix-4 Booth digits), an adder tree of full and half adders (tree: array, wallace, dadda) and the final adder (ripple | fast). Returns the design graph (kind dfg; cells pp, sel, neg, one, fa, ha, cpa) for analyze_graph, list_moves and apply_global_rewrite (ops reduce, rewire, recode, pipeline, retime, unfold), sfg: the same multiplier as a signal-flow graph of whole rows for all general ops (op expand turns it into full adders), forms: the costs of its forms, a table that compares all six forms, and a check against direct multiplication. a and b are multiplied by simulating the circuit.",
    "inputSchema": {
     "properties": {
      "N": {
@@ -2506,6 +2506,23 @@
        },
        "book": {
         "type": "object"
+       },
+       "sfg": {
+        "$ref": "schemas/graph.schema.json"
+       },
+       "forms": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": [
+          "rows",
+          "form",
+          "name",
+          "row_count",
+          "adders",
+          "critical_path"
+         ]
+        }
        },
        "a": {
         "type": "integer"

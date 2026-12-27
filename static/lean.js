@@ -825,11 +825,17 @@
     multiplier: `<div class="mathbox">p = a·b = Σ<sub>dots</sub> 2<sup>column</sup>·bit &nbsp;·&nbsp; a + b + c = sum + 2·carry &nbsp;·&nbsp; dots → adder tree → final adder</div>
       <p><b>Every parallel multiplier has three parts.</b> (1) The <i>dots</i>: one bit a<sub>i</sub>·b<sub>j</sub> per AND gate, in column i + j, so it is worth 2<sup>i+j</sup>. (2) The <i>adder tree</i>: full adders take three dots of one column and give back a sum in the same column and a carry in the next one. (3) When only two rows are left, one ordinary <i>final adder</i> adds them.</p>
       <div class="dk-kb" data-n="4" data-tree="wallace" data-pick="signed"></div>
-      <p><b>Why it is right.</b> A full adder keeps the weighted total, because a + b + c = sum + 2·carry (<code>Mul.fa_value</code>). So the total is the same after every stage (<code>Mul.Reduces.value</code>), it starts as a·b (<code>Mul.andMatrix_value</code>), and a number has only one binary form (<code>Mul.trees_agree</code>). This is <code>Mul.multiplier_correct</code>, proved for every wordlength and every order of adding. The Explorer shows these totals for numbers you choose, in the pane Weighted totals.</p>
+      <p><b>Why it is right.</b> A full adder keeps the weighted total, because a + b + c = sum + 2·carry (<code>Mul.fa_value</code>). So the total is the same after every stage (<code>Mul.Reduces.value</code>), it starts as a·b (<code>Mul.andMatrix_value</code>), and a number has only one binary form (<code>Mul.trees_agree</code>). This is <code>Mul.multiplier_correct</code>, proved for every wordlength and every order of adding. The Explorer shows these totals for numbers you choose, in the pane Weighted totals, and the dots in the pane Dependence graph.</p>
       <table class="mtab"><tr><th>part</th><th>choices</th><th>page</th></tr>
       <tr><td>dots</td><td>AND rows, signed (Baugh–Wooley) rows, Booth rows</td><td><a href="#lean/booth-rows">Booth and signed rows</a></td></tr>
       <tr><td>adder tree</td><td>carry-save array, Wallace, Dadda, or any other wiring</td><td><a href="#lean/adder-tree">Array, Wallace and Dadda trees</a></td></tr>
       <tr><td>final adder</td><td>ripple-carry (small, slow) or a fast one such as the tree adder of Fig. E.4</td><td></td></tr></table>
+      <p><b>As a data flow architecture.</b> The product is a sum of rows, p = Σ a·b<sub>i</sub>·2<sup>i</sup>, and for given b it is linear in a. So a multiplier has a signal-flow graph, like an FIR filter with the bits of b as coefficients: a branch b<sub>i</sub>·2<sup>i</sup> is one row of AND gates and a shift, a node adds two rows. The Explorer starts there, and Transpose, Pipeline cut, Retime, Unfold and Fold work on it. Inside a row adder are full adders. A full adder is not linear (its carry is a majority), so at that level there is a data-flow graph and a block diagram, but no signal-flow graph.</p>
+      <table class="mtab"><tr><th>order of the additions</th><th>recursion</th><th>longest path, N rows</th><th>Lean</th></tr>
+      <tr><td>row after row (array)</td><td>s ← s + d<sub>i</sub>·2<sup>i</sup>·a</td><td>N − 1 additions</td><td><code>Mul.shiftAdd_correct</code></td></tr>
+      <tr><td>Horner's rule, (13.5)</td><td>s ← 2·s + d<sub>i</sub>·a, most significant first</td><td>N − 1 additions</td><td><code>Mul.horner_correct</code></td></tr>
+      <tr><td>tree of row adders</td><td>any two rows first</td><td>⌈log₂N⌉ additions</td><td><code>Mul.SumTree.multiplies</code></td></tr></table>
+      <p>All three are proved for any digits and any base, so they hold for AND rows (bits, base 2) and for Booth rows (digits −2 … 2, base 4). Horner's form folded onto one adder is the classic shift-and-add multiplier.</p>
       <p><b>Can one form be turned into another?</b> Yes, with rules that never change the product: <a href="#lean/mul-rules">Multiplier conversion rules</a>.</p>
       <p class="muted">Book: App. E.3 (p. 758–761 [766–769]), §13.2 (p. 478–489 [489–500]). Delays are in XOR gate delays: AND ½, half adder 1, full adder 2 (1 from its fast input), final adder w + 1 (ripple) or 2⌈log₂w⌉ + 2 (fast). This is a common gate model, not from the book.</p>`,
     addertree: `<div class="mathbox">height h → ⌈2h/3⌉ per stage at best &nbsp;·&nbsp; full adders = dots in − dots left &nbsp;·&nbsp; Dadda heights 2, 3, 4, 6, 9, 13, …</div>
@@ -860,6 +866,8 @@
       <tr><td><b>Z</b> idle adder</td><td>put in or take out an adder with one used input; a half adder is a full adder with one input 0</td><td>x + 0 + 0 = x, carry 0</td><td><code>Mul.idle_fa</code>, <code>Mul.ha_is_fa</code></td></tr>
       <tr><td><b>S</b> string</td><td>x·2ᵏ becomes x·2ᵏ⁺¹ − x·2ᵏ</td><td>2 − 1 = 1</td><td><code>Mul.string_rule</code></td></tr>
       <tr><td><b>N</b> complement</td><td>a negative dot becomes an inverted dot and a constant</td><td>−x = (1 − x) − 1</td><td><code>Mul.complement_rule</code></td></tr></table>
+      <h4>Whole rows: any order of the additions</h4>
+      <p>Drawn in whole rows, the multiplier is a signal-flow graph, and its forms differ only in the order in which the rows are added (<code>Mul.SumTree.multiplies</code>, <code>Mul.horner_correct</code>). Here the general rules for linear circuits apply as well. ⊞ Full adders then opens the row adders, and the rules W and Z work on their single wires.</p>
       <h4>Any tree to any other tree: W and Z</h4>
       <p><code>Mul.swaps_connect</code>: two valid trees with the same number of adders in every column are connected by exchanges alone. Rule Z first makes the numbers equal. So array ↔ Wallace ↔ Dadda, and every tree in between, form one family. The proof is also the method: go through the columns from the right, and for each adder of the target bring its inputs in by exchanges. Every state on the way is a correct multiplier.</p>
       <table class="mtab"><tr><th>8 × 8 unsigned</th><th>exchanges (W)</th><th>idle adders (Z)</th></tr><tr><td>array → Wallace</td><td>65</td><td>6</td></tr><tr><td>array → Dadda</td><td>58</td><td>7</td></tr><tr><td>Wallace → Dadda</td><td>47</td><td>11</td></tr></table>
@@ -1048,14 +1056,14 @@
         e("d0", "v0", 0, "b0", true), ...R(P).map((k) => e("d" + k, "v" + k, 0, "b" + k, true)), ...R(P).map((k) => e("v" + k, "v" + (k - 1), 0, 1)), e("v0", "y", 0, 1)] };
   }
   /** Value of a branch gain ("h3", "(h0 + h1)", "−h2", "-1", 2, IIR "a1", "b0") for the coefficients h
-   *  (an FIR tap array, {a, b} for an IIR filter, or {N} for an N-point DCT, whose gains are c<i> = cos(iπ/2N), e.g.
+   *  (an FIR tap array, {a, b} for an IIR filter, {a: [], b, d} = the bits and Booth digits of b for a multiplier drawn in rows, or {N} for an N-point DCT, whose gains are c<i> = cos(iπ/2N), e.g.
    *  "c4", "(c7 − c1)", "1/(2c3)"). */
   function gainValue(g, h) {
     if (typeof g === "number") return g;
     const t = String(g).replace(/−/g, "-").replace(/·/g, "*")
-      .replace(/([hab]\d+)([⁰¹²³⁴⁵⁶⁷⁸⁹]+)/g, (_, v, k) => `(${Array(+[...k].map((c) => "⁰¹²³⁴⁵⁶⁷⁸⁹".indexOf(c)).join("")).fill(v).join("*")})`)
+      .replace(/([habd]\d+|\b\d+)([⁰¹²³⁴⁵⁶⁷⁸⁹]+)/g, (_, v, k) => `(${Array(+[...k].map((c) => "⁰¹²³⁴⁵⁶⁷⁸⁹".indexOf(c)).join("")).fill(v).join("*")})`)
       .replace(/(\d)(?=[ab]\d)/g, "$1*").replace(/h(\d+)/g, (_, i) => `(${+h[+i] || 0})`)
-      .replace(/\b([ab])(\d+)\b/g, (_, c, i) => `(${+((h[c] || [])[+i]) || 0})`)
+      .replace(/\b([abd])(\d+)\b/g, (_, c, i) => `(${+((h[c] || [])[+i]) || 0})`)
       .replace(/c(\d+)/g, (_, i) => `(${h.N ? Math.cos((+i * Math.PI) / (2 * h.N)) : NaN})`).replace(/([\d)])\s*\(/g, "$1*(");
     if (!/^[-+*/(). 0-9e]*$/.test(t)) return NaN;
     try { return Function(`"use strict";return (${t});`)(); } catch (e) { return NaN; }
@@ -1210,14 +1218,15 @@
     const TP = () => { const t = st.tech, a = tw(); return { t_mult: +t.tm, t_add: +t.ta, unit_ns: +t.ns, word_bits: +t.W, area_mult: a.AM, area_add: a.AA, area_reg: a.AR }; };
     const post = (url, body) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json()).catch((e) => ({ error: String(e) }));
     const KEYS = [["multipliers", "M"], ["adders", "A"], ["delays", "R"], ["critical_path", "CP (u.t.)"], ["parallelism", "L"], ["sample_period", "T_clk/L"]];
-    // a binary multiplier is drawn and counted in full and half adders (dots.js, mul.js)
+    // a binary multiplier has two levels: whole rows (an SFG like any other; its "multipliers" are rows of AND gates) and full adders (cells.js, dots.js, mul.js)
     const BITKEYS = [["full_adders", "FA"], ["half_adders", "HA"], ["final_adder_bits", "final adder bits"], ["delays", "R (bits)"], ["critical_path", "CP (XOR)"], ["parallelism", "L"]];
-    const bit = (g) => DotKit.is(g), keysOf = (v) => (v && v.full_adders !== undefined ? BITKEYS : KEYS);
+    const ROWKEYS = [["multipliers", "rows"], ["adders", "row adders"], ...KEYS.slice(2, 3), ["critical_path", "CP (row additions)"], ...KEYS.slice(4)];
+    const bit = (g) => DotKit.is(g), rowLevel = () => st.problem === "mult" && !st.custom, isBits = (v) => !!v && v.full_adders !== undefined, keysOf = (v) => (isBits(v) ? BITKEYS : rowLevel() ? ROWKEYS : KEYS);
     const fmt = (v) => (v === undefined || v === null ? "—" : Number.isInteger(v) ? String(v) : (+v).toFixed(2));
     const RND = Array.from({ length: 512 }, (_, i) => ((i * 7919 + 13) % 17) - 8);
     const INPUTS = { impulse: ["impulse δ(n)", (n) => (n === 0 ? 1 : 0)], step: ["step u(n)", (n) => (n >= 0 ? 1 : 0)], ramp: ["ramp n", (n) => (n >= 0 ? n : 0)],
       alt: ["alternating (−1)ⁿ", (n) => (n >= 0 ? (n % 2 ? -1 : 1) : 0)], rand: ["random (fixed)", (n) => (n >= 0 && n < 512 ? RND[n] : 0)] };
-    const xin = () => INPUTS[st.inp][1];
+    const xin = () => (rowLevel() ? MulPane.ain(st.mul) : INPUTS[st.inp][1]);
     // the tools of the ribbon; every transformation follows the same flow: set it up in the side pane → Check → Apply
     const TOOLS = {
       design: { ic: "✎", name: "Design", group: "Start", why: "Start here: pick the number of taps, the coefficients and the form. Every other tool works on this design." },
@@ -1245,12 +1254,14 @@
         what: "Map the dependence graph of the FIR (Fig. 7.2) onto a linear array with a projection vector d, processor vector p and scheduling vector s (§7.2): each processor keeps one weight; the input edge gets sᵀe registers per hop, the result edge too. Every run of the array computes the filter (DG.firArray_correct)." },
       archmap: { ic: "⇆", why: "Same function, cheaper circuit: swap a piece of the algorithm for an equivalent one with fewer multipliers. A multiplier costs roughly as much area and power as a whole word of adders (W adders), so trading one multiplication for one or a few additions is a clear win. The 8-point DCT goes from 57 multipliers to 13 this way.", name: "Alg–arch map", group: "Algorithms", op: "archmap", book: "§9.1, §9.3, Fig. 9.13, 9.14", lean: "Arch.Ctx.replace, Arch.xc_eq_xc3, DCT.fig914_correct",
         what: "Algorithm-architecture transformation: replace a block by another block with the same transfer matrix, anywhere in the circuit. Two ways: turn 4-multiplier rotator and butterfly blocks (a·u ± b·v, b·u ∓ a·v) into 3-multiplier ones, or rebuild a whole DCT as another proved structure." },
-      reduce: { ic: "⟱", name: "Reduce", group: "Arithmetic", op: "reduce", book: "App. E.3, Fig. E.5–E.7", lean: "Mul.conserve, Mul.swaps_connect", why: "A faster multiplier for about the same adders: a tree adds N rows in about log₁.₅ N stages instead of N − 1. Wallace leaves a short final adder, Dadda uses the fewest full and half adders.",
-        what: "Choose how the dots are added up: a carry-save array, a Wallace tree or a Dadda tree. Every tree keeps the weighted total of its dots, so the product is the same." },
+      reduce: { ic: "⟱", name: "Reduce", group: "Arithmetic", op: "reduce", book: "§13.2.1, eq. 13.5; App. E.3, Fig. E.5–E.7", lean: "Mul.shiftAdd_correct, Mul.horner_correct, Mul.SumTree.multiplies, Mul.conserve", why: "A faster multiplier for about the same adders: a tree adds N rows in about log N steps instead of N − 1.",
+        what: "Choose the order in which the rows are added. On the signal-flow graph of rows: one after another, by Horner's rule, or in a tree. In full adders: a carry-save array, a Wallace tree or a Dadda tree." },
       rewire: { ic: "⇅", name: "Rewire", group: "Arithmetic", op: "rewire", book: "App. E.3", lean: "Mul.conserve, Mul.idle_fa", why: "A shorter critical path with the same adders: let the bits that arrive last enter the last adders. This is also the rule behind every conversion between trees.",
         what: "Exchange two wires of equal weight (rule W), or put in and take out idle adders (rule Z)." },
       recode: { ic: "±", name: "Recode", group: "Arithmetic", op: "recode", book: "§13.2.3, Table 13.1", lean: "Mul.booth_multiplies_signed, Mul.booth_multiplies_unsigned", why: "About half as many rows to add, so fewer adders and fewer stages, most of all for signed numbers. Costs a Booth encoder per row and a selector per dot instead of an AND gate.",
-        what: "Read the multiplier b in radix-4 Booth digits −2 … 2 instead of single bits. This changes the dots; the same kind of tree then adds them." },
+        what: "Read the multiplier b in radix-4 Booth digits −2 … 2 instead of single bits. This changes the rows; the same kind of tree then adds them." },
+      expand: { ic: "⊞", name: "Full adders", group: "Arithmetic", op: "expand", book: "§13.2.1.2, Fig. 13.6; App. E.3", lean: "Mul.multiplier_correct, Mul.conserve", why: "To look inside the row adders: carries that wait between rows, Wallace and Dadda trees, single wires, and registers between the full-adder stages all need this level.",
+        what: "Draw the same multiplier in full and half adders: every row becomes its N bits, every row adder its full adders. From here on the design is a data-flow graph." },
       explore: { ic: "⌕", why: "Not sure what to try next? Lists every legal next step with its cost and speed and marks the best trade-offs.", name: "Explore", group: "Explore",
         what: "Try every applicable transformation on the current design (systematic parameters, pipelining at every arrival-time cutset) and compare them. MCP explore_rewrites." },
     };
@@ -1297,11 +1308,11 @@
     const goTo = (n) => { st.node = n; st.steps = pathOf(n).map((x) => x.step); reset(); return render(); };
     const newTree = () => { st.tree = mkNode(null, null); st.node = st.tree; st.steps = []; st.fold.clear(); };
     // coefficients the simulation evaluates the symbolic gains with: FIR taps h_k, or IIR {b_k, a_k}
-    const coef = () => (st.problem === "iir" ? st.iir : st.problem === "dct" ? { N: st.dct.N } : st.h);
+    const coef = () => (st.problem === "iir" ? st.iir : st.problem === "dct" ? { N: st.dct.N } : rowLevel() ? MulPane.coef(st.mul) : st.h);
     const PROBLEMS = { fir: ["FIR filter", "N-tap FIR filter y(n) = Σ h(k)·x(n − k), direct or transposed form (Parhi §1.2.3, Fig. 1.22)"],
       iir: ["IIR filter", "Order-P recursive (IIR) filter, direct form II: w(n) = x(n) + Σ a(k)·w(n − k), y(n) = Σ b(k)·w(n − k) (Parhi §1.2.3, eq. 1.6; loops need retiming / look-ahead, Ch. 4 and 10)"],
       dct: ["DCT", "N-point discrete cosine transform X(k) = e(k)·Σ x(n)·cos((2n + 1)kπ/2N) and its inverse, one block of N samples per clock (Parhi §9.3, eq. 9.46–9.48)"],
-      mult: ["Binary multiplier", "N × N bit multiplier p = a·b, signed or unsigned, drawn in full and half adders: carry-save array, Wallace and Dadda trees, Booth rows (Parhi App. E.3, §13.2)"] };
+      mult: ["Binary multiplier", "N × N bit multiplier p = a·b, signed or unsigned: a signal-flow graph of partial-product rows (row by row, Horner, tree; AND or Booth rows), and the data-flow graph of its full adders (array, Wallace, Dadda) (Parhi §13.2, App. E.3)"] };
     const fetchDCT = async () => { const { N, inverse } = st.dct, key = N + (inverse ? "i" : "");
       if (!st.dctInfo || st.dctInfo.key !== key) st.dctInfo = { key, ...(await post("/api/dct", { N, inverse, structure: "direct" })) };
       return st.dctInfo; };
@@ -1316,14 +1327,15 @@
       st.problem = p; const s = st.saved[p];
       if (s) { st.tree = s.tree; st.node = s.node; st.fold = s.fold; st.custom = s.custom; st.form = s.form; st.steps = pathOf(st.node).map((x) => x.step); }
       else { st.custom = null; st.form = "direct"; st.fold = new Set(); newTree(); }
+      if (p === "mult") showPane("dg");   // the dots of the multiplier
       st.tool = "design"; st.mcache.clear(); popup(null); reset(); showPane("tool"); render(); };
     const x3 = (s) => s.params.blocks || null;   // the blocks a 3-multiplier step replaced (null = every block)
     async function replay() {
       // the start design (direct / transposed FIR, or any graph from the analyzer); every step is re-applied and re-checked by the KB
       const seq = st.seq = (st.seq || 0) + 1;   // a newer change of the design makes this run out of date
-      let g = st.custom || (st.problem === "iir" ? iirGraphJS(st.iir.b.length - 1) : st.problem === "dct" ? (await fetchDCT()).graph : st.problem === "mult" ? (await fetchMul()).graph : firGraphJS(st.h.length));
+      let g = st.custom || (st.problem === "iir" ? iirGraphJS(st.iir.b.length - 1) : st.problem === "dct" ? (await fetchDCT()).graph : st.problem === "mult" ? (await fetchMul()).sfg : firGraphJS(st.h.length));
       const base = !st.custom && st.form === "transposed" ? [{ op: "transpose", params: {}, label: "transposed form (start)" }] : [];
-      const res = [{ graph: g, values: (await post("/api/graph/analyze", { graph: g, params: TP() })).values, label: st.custom ? `${st.custom.name || "your graph"} (start)` : st.problem === "iir" ? "direct form II (start)" : st.problem === "dct" ? `${st.dct.N}-point ${st.dct.inverse ? "inverse DCT" : "DCT"}, direct form (start)` : st.problem === "mult" ? `${st.mul.N} × ${st.mul.N} ${st.mul.signed ? "signed" : "unsigned"}, carry-save array (start)` : "direct form (start)" }];
+      const res = [{ graph: g, values: (await post("/api/graph/analyze", { graph: g, params: TP() })).values, label: st.custom ? `${st.custom.name || "your graph"} (start)` : st.problem === "iir" ? "direct form II (start)" : st.problem === "dct" ? `${st.dct.N}-point ${st.dct.inverse ? "inverse DCT" : "DCT"}, direct form (start)` : st.problem === "mult" ? `${st.mul.N} × ${st.mul.N} ${st.mul.signed ? "signed" : "unsigned"}, row after row (start)` : "direct form (start)" }];
       for (const s of [...base, ...st.steps]) {
         if (s.op === "lookahead" && s.params.values) s.params = { ...s.params, ...iirValues() };   // the stability check follows the coefficients
         const r = await post("/api/rules/global", { op: s.op, graph: g, params: s.op === "split" && s.share ? (s.params = { ...s.params, m1: s.share * st.tech.tm }) : s.params, t_mult: +st.tech.tm, t_add: +st.tech.ta });
@@ -1414,20 +1426,31 @@
     }
     // the catalogue entries whose systematic options a tool lists (POST /api/moves); fast convolution and mapping have their own lists
     const MOVES = { pipeline: ["pipeline"], finegrain: ["finegrain", "nodesplit"], retime: ["retime"], lookahead: ["lookahead"], unfold: ["unfold"], parallel: ["parallel"], fastfir: ["fastfir"], fold: ["fold"],
-      systolic: ["systolic"], transpose: ["transpose"], fastconv: ["mod_cook_toom", "iterated_conv"], archmap: ["archmap"], reduce: ["tree_reduce"], rewire: ["wire_swap"], recode: ["booth_recode"] };
+      systolic: ["systolic"], transpose: ["transpose"], fastconv: ["mod_cook_toom", "iterated_conv"], archmap: ["archmap"], reduce: ["tree_reduce"], rewire: ["wire_swap"], recode: ["booth_recode"], expand: ["bit_level"] };
     const isMulTool = (t) => !!MulPane.params(st)[t];
-    const hasMoves = () => !!MOVES[st.tool] && !(bit(st.cur) ? MulPane.NOT[st.tool] : isMulTool(st.tool)) && !(st.tool === "transpose" && st.problem === "dct" && !st.custom) && !(st.tool === "fastconv" && st.fc.method === "cyclic");
+    const hasMoves = () => !!MOVES[st.tool] && !(MulPane.not(st.cur, st.tool) || (isMulTool(st.tool) && !(st.cur && st.cur.mult))) && !(st.tool === "transpose" && st.problem === "dct" && !st.custom) && !(st.tool === "fastconv" && st.fc.method === "cyclic");
     const sidePane = () => sidePane0() + (hasMoves() ? `<div id="xl-opts"></div>` : "");
+    /** What the Dependence graph pane shows for a multiplier: the dots of the design on the canvas, or, for a design drawn in rows, the dots of the
+        last design before registers, copies or folding (one row = N dots). */
+    async function dotsOf(res, shown) {
+      if (!rowLevel()) return bit(shown.graph) ? { graph: shown.graph } : null;
+      if (bit(shown.graph)) return { graph: shown.graph };
+      const k = res.indexOf(shown); let i = k;
+      while (i > 0 && !(res[i].graph && res[i].graph.kind === "sfg" && !res[i].graph.edges.some((e) => e.delay) && res[i].graph.nodes.filter((n) => n.op === "output").length === 1)) i--;
+      const g = res[i].graph, M = (st.dotg = st.dotg || new WeakMap());
+      if (!M.has(g)) { const r = await post("/api/rules/global", { op: "expand", graph: g, params: {} }); M.set(g, r.graph || null); }
+      return M.get(g) ? { graph: M.get(g), rows: true, before: k - i } : null;
+    }
     /** The ready-made options of the current tool for the current design: pick one → Check → Apply. */
     function optHtml() {
       const O = st.mv; if (!O || !O.list) return `<p class="muted small" style="margin-top:12px">Trying the ready-made options on this design…</p>`;
       const ok = O.list.map((m, i) => ({ m, i })).filter(({ m }) => m.valid), no = O.list.filter((m) => !m.valid), b = O.before || {}, loop = b.iteration_bound > 0, par = ok.some(({ m }) => m.after.parallelism !== b.parallelism);
-      const bits = bit(st.cur), cells = (v) => bits ? ["full_adders", "half_adders", "final_adder_bits", "delays", "critical_path", ...(par ? ["sample_period"] : [])].map((k) => `<td>${fmt(v[k])}</td>`).join("") : `<td>${fmt(v.multipliers)}</td><td>${fmt(v.adders)}</td><td>${fmt(v.delays)}</td><td>${fmt(v.critical_path)}</td>${loop ? `<td>${fmt(v.iteration_bound)}</td>` : ""}${par ? `<td>${fmt(v.sample_period)}</td>` : ""}`;
+      const bits = bit(st.cur) || st.tool === "expand", RN = !bits && rowLevel(), cells = (v) => bits ? ["full_adders", "half_adders", "final_adder_bits", "delays", "critical_path", ...(par ? ["sample_period"] : [])].map((k) => `<td>${fmt(v[k])}</td>`).join("") : `<td>${fmt(v.multipliers)}</td><td>${fmt(v.adders)}</td><td>${fmt(v.delays)}</td><td>${fmt(v.critical_path)}</td>${loop ? `<td>${fmt(v.iteration_bound)}</td>` : ""}${par ? `<td>${fmt(v.sample_period)}</td>` : ""}`;
       const sel = st.opt !== null ? O.list[st.opt] : null, V = st.olive, ck = V ? V.steps.flatMap((s) => (s.checks || []).map((c) => ({ ...c, op: s.op }))) : [];
       return `<details class="small xl-optd" style="margin-top:12px"${st.optOpen ? " open" : ""}><summary><b>Ready-made options</b> for this design (${ok.length})</summary>
         ${O.error ? `<p class="bad small">${esc(O.error)}</p>` : ""}
-        ${ok.length ? `<table class="mtab small"><tr><th></th><th>option</th>${bits ? '<th title="full adders">FA</th><th title="half adders">HA</th><th title="bits of the final adder">final</th><th title="one-bit registers">R</th><th title="critical path in XOR gate delays">CP</th>' : '<th title="multipliers">M</th><th title="adders">A</th><th title="registers">R</th><th title="critical path, u.t.: the shortest clock">CP</th>'}${loop ? '<th title="iteration bound: no retiming can make the clock per sample shorter than this">T∞</th>' : ""}${par ? '<th title="clock period divided by samples per clock">T/L</th>' : ""}</tr>
-          <tr class="muted"><td></td><td>now</td>${cells(b)}</tr>
+        ${ok.length ? `<table class="mtab small"><tr><th></th><th>option</th>${bits ? '<th title="full adders">FA</th><th title="half adders">HA</th><th title="bits of the final adder">final</th><th title="one-bit registers">R</th><th title="critical path in XOR gate delays">CP</th>' : (RN ? '<th title="partial-product rows (a row of AND gates or Booth selectors)">rows</th>' : '<th title="multipliers">M</th>') + '<th title="adders">A</th><th title="registers">R</th><th title="critical path, u.t.: the shortest clock">CP</th>'}${loop ? '<th title="iteration bound: no retiming can make the clock per sample shorter than this">T∞</th>' : ""}${par ? '<th title="clock period divided by samples per clock">T/L</th>' : ""}</tr>
+          ${bits && !isBits(b) ? "" : `<tr class="muted"><td></td><td>now</td>${cells(b)}</tr>`}
           ${ok.map(({ m, i }) => `<tr class="xl-opt" data-i="${i}" style="cursor:pointer${i === st.opt ? ";background:#eef5ff" : ""}"><td><input type="radio" name="xl-opt"${i === st.opt ? " checked" : ""}></td><td>${esc(m.label)}</td>${cells(m.after)}</tr>`).join("")}</table>
           <div class="row"><button id="xl-ocheck"${sel ? "" : " disabled"}>Check option</button> <button id="xl-oapply"${V && V.valid ? "" : " disabled"} title="Enabled once the KB has accepted it">Apply</button>${V && V.graph ? ' <a href="#" id="xl-oview">preview</a>' : ""}</div>` : `<p class="muted">None of them fits this design.</p>`}
         ${V ? `<div style="background:${V.valid ? "#eef8ee" : "#fdeeee"};border-radius:6px;padding:6px 8px;margin-top:6px"><b>${V.valid ? "✓ Valid" : "✗ Not valid"}</b>${V.valid ? `: ${esc(V.steps.map((s) => s.relation).join("; then "))}` : ""}
@@ -1448,10 +1471,10 @@
       const cta = (ready, label) => `<div class="row"><button id="xl-check"${ready ? "" : " disabled"}>${label}</button> <button id="xl-apply"${st.live && st.live.valid ? "" : " disabled"} title="Enabled once the KB has accepted it">Apply</button></div>${verdict()}`;
       const mc = mulCtx(cta);
       if (st.tool === "design" && st.problem === "mult" && !st.custom) return MulPane.design(st, mc);
-      if (isMulTool(st.tool)) return head + (bit(st.cur) ? (st.cur.edges.some((e) => e.delay) || st.cur.nodes.some((n) => "copy" in n)
-          ? `<p class="xl-hint">This design already holds registers or several copies. Change the tree first: go ↶ Up in the recipe to the design before that step.</p>` : MulPane[st.tool](st, mc))
+      if (isMulTool(st.tool)) return head + (st.cur.mult ? MulPane.not(st.cur, st.tool) ? MulPane.hint(st, mc) : (st.cur.edges.some((e) => e.delay) || st.cur.nodes.filter((n) => n.op === "output").length > 1 || st.cur.kind === "folded"
+          ? `<p class="xl-hint">This design already holds registers or several copies. Do this step first: go ↶ Up in the recipe to the design before the registers.</p>` : MulPane[st.tool](st, mc))
         : `<p class="xl-hint">This tool changes the inside of a binary multiplier. <button data-problem="mult">Open the problem Binary multiplier</button></p>`);
-      if (bit(st.cur) && MulPane.NOT[st.tool]) return head + `<p class="xl-hint"><b>Not for a bit-level multiplier.</b> ${esc(MulPane.NOT[st.tool])}</p>`;
+      if (MulPane.not(st.cur, st.tool)) return head + MulPane.hint(st, mc);
       if (bit(st.cur) && st.tool === "pipeline") return head + `<p class="small">Registers go between the reduction stages: every wire that crosses the cut gets one. Pick a cut below, Check, Apply. Apply several cuts one after another for a shorter clock.</p>`;
       if (bit(st.cur) && st.tool === "retime") return head + `<p class="small">Retiming moves registers through the adders. The options below place them for the shortest clock${st.cur.nodes.length > 80 ? `; that search handles up to 80 cells and this design has ${st.cur.nodes.length}, so use the cuts of ✂ Pipeline cut here, or try N = 4` : ""}.</p>`;
       if (st.tool === "design" && st.problem === "iir" && !st.custom) {
@@ -1662,7 +1685,7 @@
       if (!R) return `<p class="muted small">Analyzing…</p>`;
       if (R.error) return `<p class="bad">${esc(R.error)}</p>`;
       const v = R.values || {}, v0 = (R0 && R0.values) || R0 || {};
-      const SHORT = { multipliers: "M", adders: "A", macs: "MAC", ops_per_sample: "ops/sample", delays: "delays", registers: "regs", critical_path: "CP", iteration_bound: "T∞",
+      const SHORT = { multipliers: rowLevel() ? "rows" : "M", adders: "A", macs: "MAC", ops_per_sample: "ops/sample", delays: "delays", registers: "regs", critical_path: "CP", iteration_bound: "T∞",
         parallelism: "L", clock_period: "T_clk", sample_period: "T_clk/L", throughput: "throughput", data_rate: "data rate", concurrency: "concurrency", area: "area", folding_factor: "N (fold)", full_adders: "FA", half_adders: "HA", dots: "dots", final_adder_bits: "final adder" };
       const cf = (x) => { if (typeof x !== "number") return fmt(x); const a = Math.abs(x); return a >= 1e9 ? (x / 1e9).toFixed(2) + "G" : a >= 1e6 ? (x / 1e6).toFixed(1) + "M" : a >= 1e4 ? (x / 1e3).toFixed(1) + "k" : fmt(x); };
       // one register chip: delays Σw (= registers of a direct mapping, used for area); fan-out sharing shown inside it when it saves some.
@@ -1761,22 +1784,23 @@
         if (!st.syPrev || st.syPrev.key !== key) st.syPrev = { key, res: await post("/api/dg", { taps: st.h.length, samples: 6, ...pr }) }; }
       const res = st.results, broken = res.some((x) => x.step && !x.ok);
       const shown = st.view >= 0 && res[st.view] ? res[st.view] : [...res].reverse().find((x) => x.graph) || res[0];
-      const g = shown.graph, cur = st.cur, g0 = res[0].graph;
+      const g = shown.graph, cur = st.cur, base = res.find((x) => x.graph && bit(x.graph) === bit(g)) || res[0], g0 = base.graph;   // compared with the start design of the same level (rows or full adders)
       // simulation: this design against the start design (the KB's relation says they compute the same, up to a latency)
       let simHtml = "", sim = null, L = 1;
-      if (bit(g)) { MulPane.stop(st); await MulPane.info(st, { post }, MulPane.metaOf(cur)); }
+      if (cur.mult) { MulPane.stop(st); await MulPane.info(st, { post }, MulPane.metaOf(cur)); }
+      const dots = await dotsOf(res, shown);
       if (bit(g)) sim = MulPane.sim(st, g), simHtml = sim.html, L = sim.R.copies;
       else try {
         const rx = (n) => (n >= 0 && n < 512 ? RND[n] : 0);
-        const a = simAny(g, coef(), rx, 64), b0 = simulateSFG(g0, coef(), rx, 64 * a.L);
+        const ch = rowLevel() && !st.mul.b ? MulPane.coef({ ...st.mul, b: 1 }) : coef(), a = simAny(g, ch, rx, 64), b0 = simulateSFG(g0, ch, rx, 64 * a.L);   // b = 0 would hide every difference
         let lat = null; for (let d = 0; d < Math.max(40, 12 * a.L) && lat === null; d++) if (a.y.slice(0, d + 100).every((v, n) => Math.abs(v - (n - d >= 0 ? b0.y[n - d] : 0)) < 1e-9)) lat = d;
         sim = simAny(g, coef(), xin(), 64); L = sim.L;
         const r0 = simulateSFG(g0, coef(), xin(), 64 * L).y, yref = sim.y.map((_, n) => (lat !== null && n - lat >= 0 ? r0[n - lat] : 0));
-        simHtml = `<p class="small">${lat !== null ? "✓" : "✗"} <b>Simulated</b> with your coefficients: ${lat !== null ? `same output as the start design${lat ? `, ${lat} sample${lat > 1 ? "s" : ""} later (latency)` : ""}` : "output differs from the start design"}
+        simHtml = `<p class="small">${lat !== null ? "✓" : "✗"} <b>Simulated</b> with your ${rowLevel() ? "b" : "coefficients"}: ${lat !== null ? `same output as the start design${lat ? `, ${lat} sample${lat > 1 ? "s" : ""} later (latency)` : ""}` : "output differs from the start design"}
           (100 samples of a random input).${L > 1 ? ` One clock handles ${L} samples.` : ""}${sim.folded ? ` The folded hardware was run clock by clock: ${g.N} clocks per ${sim.L > 1 ? `block of ${sim.L} samples` : "sample"}, units shared as in the folding sets.` : ""}</p>${plotHtml(sim.y, yref, L)}`;
       } catch (e) { simHtml = `<p class="bad">Simulation: ${esc(e.message)}</p>`; }
-      const RK = keysOf(res[0].values), vals = (v) => RK.map(([k]) => `<td>${fmt(v && v[k])}</td>`).join("");
-      const delta = (a, b) => RK.map(([k]) => { const x = a && a[k], y = b && b[k]; if (x === undefined || y === undefined || x === y) return "<td></td>"; return `<td>${y > x ? "+" : "−"}${fmt(Math.abs(y - x))}</td>`; }).join("");
+      const RK = [...new Map([...keysOf(res[0].values), ...(res.some((x) => isBits(x.values)) ? BITKEYS : [])]).entries()], vals = (v) => RK.map(([k]) => `<td>${fmt(v && v[k])}</td>`).join("");
+      const delta = (a, b) => isBits(a) !== isBits(b) ? "" : RK.map(([k]) => { const x = a && a[k], y = b && b[k]; if (x === undefined || y === undefined || x === y) return "<td></td>"; return `<td>${y > x ? "+" : "−"}${fmt(Math.abs(y - x))}</td>`; }).join("");
       if (!st.gaRes && !st.mcache.has(g)) st.mcache.set(g, shown === res[0] ? { values: res[0].values } : await post("/api/graph/analyze", { graph: g, params: TP() }));
       if (shown === res[0] && !st.mcache.get(g).details) st.mcache.set(g, await post("/api/graph/analyze", { graph: g, params: TP() }));
       const shownLabel = shown.step ? opLabel(shown.step) : shown.label;
@@ -1785,7 +1809,7 @@
       const groups = []; for (const [id, t] of Object.entries(TOOLS)) { let gr = groups.find((x) => x.name === t.group); if (!gr) groups.push(gr = { name: t.group, ids: [] }); gr.ids.push(id); }
       const rb = (attrs, on, ic, label, tip, extra = "") => `<button class="xl-tool${on ? " on" : ""}" ${attrs} title="${esc(tip || label)}"${extra}><span class="ic">${ic}</span>${esc(label)}</button>`;
       const grp = (name, btns) => `<div class="xl-group"><div class="xl-btns">${btns}</div><div class="xl-gl">${esc(name)}</div></div>`;
-      const gvs = (q0 => q0 && q0._gv)(host.querySelector("#xl-gv")), bookOK = !gvs || gvs.bookLay !== false, dfgOnly = g.kind === "dfg";
+      const gvs = (q0 => q0 && q0._gv)(host.querySelector("#xl-gv")), bookOK = !gvs || gvs.bookLay !== false, dfgOnly = g.kind === "dfg", gm = bit(g) ? (st.gv.mode === "block" ? "block" : "dfg") : dfgOnly ? "dfg" : st.gv.mode;
       const transformTab = groups.map((gr) => grp(gr.name, gr.ids.map((id) => { const t = TOOLS[id];
           const btn = `<button class="xl-tool${st.tool === id ? " on" : ""}" data-tool="${id}" title="${esc(id === "design" ? `${t.what || t.name} Problem: ${PROBLEMS[st.problem][0]}.` : t.what || t.name)}"><span class="ic">${t.ic}</span>${esc(t.name)}${t.planned ? '<span class="muted" style="font-size:10px">planned</span>' : ""}</button>`;
           // Design carries the design-problem menu: a small ▾ at its top right (FIR default, IIR, more later)
@@ -1793,11 +1817,11 @@
             <span id="xl-probmenu" class="xl-probmenu" hidden>${Object.entries(PROBLEMS).map(([k, [l, d]]) => `<button data-problem="${k}" class="${k === st.problem ? "on" : ""}" title="${esc(d)}"><b>${esc(l)}</b>${k === "fir" ? ' <span class="muted">(default)</span>' : ""}<br><span class="muted small">${esc(d)}</span></button>`).join("")}</span></span>`; }).join("")
           + (gr.name === "Start" ? rb('data-ptoggle="editor" data-show="1"', visible("editor") && !st.layout.collapsed.includes("editor") && activeOf(stackOf("editor") || ["editor"]) === "editor", "▤", "JSON editor", "Show the design as JSON: edit it, analyze it, start from it") : ""))).join("")
         + grp("Recipe", rb('id="xl-undo"', false, "↶", "Up", "Go back one level; this branch stays in the recipe tree", st.steps.length ? "" : " disabled") + rb('id="xl-clear"', false, "⌂", "Start", "Back to the start design; every branch stays in the recipe tree", st.steps.length ? "" : " disabled"));
-      const viewTab = grp("Graph", rb('data-gmode="sfg"', st.gv.mode === "sfg" && !dfgOnly, "↝", "SFG", "Signal-flow graph (Parhi §1.4.2): gains on branches, z⁻¹ on delayed branches", dfgOnly ? " disabled" : "")
-            + rb('data-gmode="block"', st.gv.mode === "block" && !dfgOnly, "▭", "Block diagram", "Block diagram (Parhi §1.4.1): multipliers, adders and D registers", dfgOnly ? " disabled" : "")
-            + rb('data-gmode="dfg"', st.gv.mode === "dfg" || dfgOnly, "◉", bit(g) ? "Dot diagram" : "DFG", bit(g) ? "Dot diagram (Parhi Fig. E.5–E.7): one dot per bit, one oval per adder" : "Data-flow graph (Parhi §1.4.3): operations only; branch points folded into the edges"))
-        + grp("Layout", rb('data-glay="grid"', st.gv.lay === "grid" && bookOK, "▦", "Book grid", "Book-style layout on a snap grid (taps over accumulators, Fig. 1.22 and 3.18)", bookOK && st.gv.mode !== "dfg" ? "" : " disabled")
-            + rb('data-glay="elk"', st.gv.lay === "elk" || !bookOK, "⌘", bookOK ? "Auto (ELK)" : "Reset layout", "Layered layout (Eclipse Layout Kernel) snapped to the grid", st.gv.mode !== "dfg" ? "" : " disabled"))
+      const viewTab = grp("Graph", rb('data-gmode="sfg"', gm === "sfg", "↝", "SFG", bit(g) ? "Not at this level: an SFG needs linear nodes, and a full adder is not linear (its carry is a majority). The SFG of a multiplier is the graph of its rows: ↶ Up to the design before Full adders" : "Signal-flow graph (Parhi §1.4.2): gains on branches, z⁻¹ on delayed branches", dfgOnly ? " disabled" : "")
+            + rb('data-gmode="block"', gm === "block", "▭", "Block diagram", bit(g) ? "Block diagram (Parhi Fig. 13.6): AND gates, full and half adders, D registers" : "Block diagram (Parhi §1.4.1): multipliers, adders and D registers", dfgOnly && !bit(g) ? " disabled" : "")
+            + rb('data-gmode="dfg"', gm === "dfg", "◉", "DFG", "Data-flow graph (Parhi §1.4.3): operations only; branch points folded into the edges"))
+        + grp("Layout", rb('data-glay="grid"', st.gv.lay === "grid" && bookOK, "▦", "Book grid", "Book-style layout on a snap grid (taps over accumulators, Fig. 1.22 and 3.18)", bookOK && gm !== "dfg" && !bit(g) ? "" : " disabled")
+            + rb('data-glay="elk"', st.gv.lay === "elk" || !bookOK, "⌘", bookOK ? "Auto (ELK)" : "Reset layout", "Layered layout (Eclipse Layout Kernel) snapped to the grid", gm !== "dfg" && !bit(g) ? "" : " disabled"))
         + grp("Zoom", rb('id="xl-zin"', false, "＋", "In") + rb('id="xl-zout"', false, "－", "Out") + rb('id="xl-fit"', false, "⤢", "Fit", "Fit the whole graph"))
         + grp("Show", rb('id="xl-tcp"', st.gv.cp, "⚑", "Critical path", bit(g) ? "Longest path between registers, in XOR gate delays, in red" : "Longest zero-delay path at T_M = 2, T_A = 1 u.t., in red") + rb('id="xl-tdiff"', st.gv.diff !== false, "✚", "Changes", "Mark in green what the latest step added or changed (new nodes, new or moved delays, switches)") + rb('id="xl-tvals"', st.vals, "#", "Values", "Signal values at clock k on the graph (Simulation pane)")
           + (g.kind === "folded" ? rb('id="xl-tframe"', st.gv.frame !== false, "⬚", "Fold frame", "Dotted frame around the folded datapath in the block diagram (as Fig. 6.1(b), 6.4); off: as Fig. 6.12") : ""))
@@ -1808,11 +1832,11 @@
         ${st.rtab === "lean" ? "" : `<div class="xl-ribbon">${st.rtab === "view" ? viewTab : transformTab}</div>`}`;
       // ---- panes
       const T = TOOLS[st.tool];
-      const simPane = `<div class="xl-simbar" style="margin-top:0">${bit(g) ? MulPane.ab(st.mul) : `<b>Input</b> <select id="xl-in">${Object.entries(INPUTS).map(([k, [l]]) => `<option value="${k}"${k === st.inp ? " selected" : ""}>${l}</option>`).join("")}</select>`}
+      const simPane = `<div class="xl-simbar" style="margin-top:0">${bit(g) || rowLevel() ? MulPane.ab(st.mul) : `<b>Input</b> <select id="xl-in">${Object.entries(INPUTS).map(([k, [l]]) => `<option value="${k}"${k === st.inp ? " selected" : ""}>${l}</option>`).join("")}</select>`}
             <button id="xl-step" title="One clock">Step ▸</button><button id="xl-play" class="${st.playing ? "on" : ""}">${st.playing ? "Pause" : "Play"}</button><button id="xl-t0" title="Back to k = 0">⟲</button>
             <label><input id="xl-vals" type="checkbox"${st.vals ? " checked" : ""}> values on the graph</label><span class="muted">clock k = ${st.clk}</span></div>${simHtml}`;
       const pathIds = new Set([st.tree.id, ...pathOf(st.node).map((n) => n.id)]);
-      const mtx = (v) => v && v.full_adders !== undefined ? `FA ${fmt(v.full_adders)} · HA ${fmt(v.half_adders)} · final ${fmt(v.final_adder_bits)} bits · R ${fmt(v.delays)} · CP ${fmt(v.critical_path)} · L ${fmt(v.parallelism)}` : v ? `M ${fmt(v.multipliers)} · A ${fmt(v.adders)} · R ${fmt(v.delays)} · CP ${fmt(v.critical_path)} · L ${fmt(v.parallelism)} · T<sub>clk</sub>/L ${fmt(v.sample_period)}` : '<span class="muted">open it to compute</span>';
+      const mtx = (v) => v && v.full_adders !== undefined ? `FA ${fmt(v.full_adders)} · HA ${fmt(v.half_adders)} · final ${fmt(v.final_adder_bits)} bits · R ${fmt(v.delays)} · CP ${fmt(v.critical_path)} · L ${fmt(v.parallelism)}` : v ? `${rowLevel() ? "rows" : "M"} ${fmt(v.multipliers)} · A ${fmt(v.adders)} · R ${fmt(v.delays)} · CP ${fmt(v.critical_path)} · L ${fmt(v.parallelism)} · T<sub>clk</sub>/L ${fmt(v.sample_period)}` : '<span class="muted">open it to compute</span>';
       const count = (n) => n.kids.reduce((a, k) => a + 1 + count(k), 0);
       const treeHtml = (n, d) => { const f = st.fold.has(n.id), cur = n === st.node;
         return `<div class="rt-row${cur ? " cur" : ""}${pathIds.has(n.id) ? " path" : ""}" style="padding-left:${4 + d * 18}px">
@@ -1828,7 +1852,7 @@
           ${res.map((x, i) => `<tr${x === shown ? ' style="background:#eef5ff"' : ""}>
             <td>${i}</td><td>${x.step ? esc(opLabel(x.step)) : esc(x.label)}${x.step && !x.ok ? `<div class="bad small">${esc(x.r.error || (x.r.checks || []).filter((c) => !c.ok).map((c) => c.detail).join("; ") || "invalid")}</div>` : ""}<div class="muted small">${esc((x.r && x.r.relation) || "")}</div></td>
             <td class="small">${x.r ? (x.r.checks || []).map((c) => `<span title="${esc(c.detail)}">${c.ok ? "✓" : "✗"} ${esc(c.id)}</span>`).join("<br>") : ""}</td>
-            <td><div class="fact"><code>${x.r ? (x.r.lean || []).map(esc).join(", ") : st.custom ? "" : st.problem === "iir" ? "DSP.SFG.iirSig_isSol" : st.problem === "dct" ? "DSP.DCT.direct_correct" : st.problem === "mult" ? "DSP.Mul.multiplier_correct" : "DSP.firDirectSFG_correct"}</code></div></td>
+            <td><div class="fact"><code>${x.r ? (x.r.lean || []).map(esc).join(", ") : st.custom ? "" : st.problem === "iir" ? "DSP.SFG.iirSig_isSol" : st.problem === "dct" ? "DSP.DCT.direct_correct" : st.problem === "mult" ? "DSP.Mul.shiftAdd_correct" : "DSP.firDirectSFG_correct"}</code></div></td>
             ${vals(x.values)}<td>${x.graph ? `<a href="#" data-view="${i}">show</a>` : ""}</td></tr>
             ${i > 0 && x.values ? `<tr class="muted small"><td></td><td colspan="3" style="text-align:right">change</td>${delta(res[i - 1].values, x.values)}<td></td></tr>` : ""}`).join("")}
         </table></details>
@@ -1860,8 +1884,8 @@
       const mxCtx = { graph: mxg.graph, start: g0, label: mxg.step ? opLabel(mxg.step) : mxg.label, startLabel: res[0].label, folded: g.kind === "folded", onCanvas: mxg.graph === g,
         problem: st.problem, N: st.problem === "dct" ? st.dct.N : null, inverse: st.problem === "dct" && st.dct.inverse, post,
         block: mxk > 0 ? { before: res[mxk - 1].graph, after: res[mxk].graph, ids: x3(res[mxk].step), onCanvas: res[mxk].graph === g } : null };
-      const body = { matrix: bit(g) ? MulPane.totals(st, g, g0, fmt) : window.MXPane ? MXPane.html(st) : "", dg: window.DGPane ? DGPane.html(st, dgCtx) : "", tool: sidePane(), metrics: metricsPane(st.gaRes || st.mcache.get(g), res[0].values, st.gaRes ? "the edited JSON" : shownLabel), tech: techPane(), editor: editorPane(), sim: simPane, life: lifePane, recipe: recipePane };
-      const title = { ...PANES, ...(bit(g) ? { matrix: "Weighted totals" } : {}), tool: `${T.ic} ${T.name}` };
+      const body = { matrix: bit(g) ? MulPane.totals(st, g, g0, fmt) : window.MXPane ? MXPane.html(st) : "", dg: dots ? MulPane.dots(st, dots, { esc }) : window.DGPane ? DGPane.html(st, dgCtx) : "", tool: sidePane(), metrics: metricsPane(st.gaRes || st.mcache.get(g), base.values, st.gaRes ? "the edited JSON" : shownLabel), tech: techPane(), editor: editorPane(), sim: simPane, life: lifePane, recipe: recipePane };
+      const title = { ...PANES, ...(bit(g) ? { matrix: "Weighted totals" } : {}), ...(dots ? { dg: "Dependence graph (dots)" } : {}), tool: `${T.ic} ${T.name}` };
       const stackHtml = (k) => { const vis = k.filter(visible), id = activeOf(k), c = st.layout.collapsed.includes(id);
         const others = Object.keys(PANES).filter((x) => visible(x) && !k.includes(x));
         const tabMenu = (others.length || vis.length > 1) ? `<select data-tabwith title="Show this pane as a tab of another pane, or take it out of its tab group">
@@ -1874,7 +1898,7 @@
       const zone = (z) => { const ks = st.layout[z].filter((k) => k.some(visible)); return `<div class="wb-zone wb-${z}${ks.length ? "" : " empty"}" data-zone="${z}">${ks.map(stackHtml).join("")}</div>`; };
       host.innerHTML = ribbon + `<div class="wb">${zone("left")}
           <div class="wb-center"><div class="wb-canvas-h"><b>${esc(shownLabel)}</b>${shown !== res[res.length - 1] ? ` <span class="badge partial">step ${st.view} of ${res.length - 1}</span> <a href="#" id="xl-latest">show the latest</a>` : ""}
-            <span class="muted small">drag the background to pan, wheel to zoom${bit(g) ? ", point at a dot or an oval to follow it" : st.gv.mode !== "dfg" ? ", drag nodes to move them" : ""}</span></div><div id="xl-gv"></div></div>
+            <span class="muted small">drag the background to pan, wheel to zoom${bit(g) ? ", point at an adder or a wire to follow it" : st.gv.mode !== "dfg" ? ", drag nodes to move them" : ""}</span></div><div id="xl-gv"></div></div>
           ${zone("right")}${zone("bottom")}</div>`;
       if (init.src) init.src.style.display = st.rtab === "lean" ? "" : "none";
       if (st.rtab === "lean") { host.querySelector(".wb").style.display = "none"; host.querySelectorAll("[data-rtab]").forEach((b) => (b.onclick = () => { st.rtab = b.dataset.rtab; render(); })); return; }
@@ -1942,9 +1966,9 @@
           for (const p0 of z.querySelectorAll(".wb-pane")) { const r0 = p0.getBoundingClientRect();
             if (horiz ? e.clientY < r0.bottom && e.clientX < r0.left + r0.width / 2 : e.clientY < r0.top + r0.height / 2) { near = p0.dataset.pane; break; } }
           movePane(id, near ? { near } : { zone: z.dataset.zone }); render(); }; });
-      if (window.DGPane) DGPane.wire(host, st, dgCtx);
+      if (window.DGPane && !dots) DGPane.wire(host, st, dgCtx);
       if (window.MXPane && !bit(g)) MXPane.wire(host, st, mxCtx);
-      if (bit(g)) MulPane.wire(host, st, mulCtx());
+      if (cur.mult) MulPane.wire(host, st, { ...mulCtx(), step: addStep });
       on("#xl-undo", "onclick", () => { if (st.node.parent) goTo(st.node.parent); });
       on("#xl-clear", "onclick", () => goTo(st.tree));
       host.querySelectorAll("[data-node]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); const n = findNode(+a.dataset.node); if (n) { st.clk = 0; goTo(n); } }));
@@ -2059,14 +2083,16 @@
         st.clocked = true; st.playing = setInterval(() => { if (!document.body.contains(host)) return stopPlay(); st.clk = (st.clk + 1) % 24; render(); }, 1100); render(); });
       const editing = (st.tool === "pipeline" || st.tool === "retime" || st.tool === "finegrain") && g === cur;
       const val = st.vals && sim && sim.val ? { val: (id) => (sim.val[id] ? sim.val[id][st.clk] : undefined), reg: (e) => (sim.val[e.from] && st.clk - e.delay >= 0 ? sim.val[e.from][st.clk - e.delay] : 0) } : {};
-      const drawDots = (gr, note0, o = {}) => { let note = note0; const w = q("#xl-gv"), k0 = res.indexOf(shown), prevG = gr === g && k0 > 0 ? res[k0 - 1].graph : null;
-        const gv = w._gv && w._gv.graph === gr ? w._gv : (w._gv = { graph: gr, view: {}, pos: {} }), run = !st.clocked && gr.edges.some((e) => e.delay) ? MulPane.follow(st, gr) : gr === g ? sim : MulPane.sim(st, gr);
+      // a multiplier in full adders: kit = CellKit (DFG or block diagram, main view) or DotKit (dots, Dependence graph pane), with the same values and marks
+      const drawBits = (kit, w, gr, note0, o = {}) => { if (!w) return; let note = note0; const k0 = res.indexOf(shown), prevG = gr === g && k0 > 0 ? res[k0 - 1].graph : null, main = kit === CellKit, old = main ? w._gv : st.dv;
+        const gv = old && old.graph === gr ? old : { graph: gr, view: {}, pos: {} }; if (main) w._gv = gv; else st.dv = gv;
+        const run = !st.clocked && gr.edges.some((e) => e.delay) ? MulPane.follow(st, gr) : gr === g ? sim : MulPane.sim(st, gr);
         if (run.note && st.vals) note = [note, run.note].filter(Boolean).join(" ");
-        w._gvRedraw = () => drawDots(gr, note0, o);
-        DotKit.draw(w, gr, { note, panZoom: svgPanZoom, view: gv.view, prev: st.gv.diff !== false ? prevG : null, cp: st.gv.cp ? GraphMetrics.analyze(gr).details.critical_path_nodes : null,
+        if (main) w._gvRedraw = () => drawBits(kit, w, gr, note0, o);
+        kit.draw(w, gr, { note, mode: st.gv.mode === "block" ? "block" : "dfg", panZoom: svgPanZoom, view: gv.view, prev: st.gv.diff !== false ? prevG : null, cp: st.gv.cp ? GraphMetrics.analyze(gr).details.critical_path_nodes : null,
           ...(st.vals ? { val: (k) => run.R.val(k, run.k), out: (id, c) => run.R.out(id, c, run.k) } : {}),
           pick: st.tool === "rewire" && gr === cur && st.mul.act !== "remove" && !cur.edges.some((e) => e.delay) ? { sel: st.mul.sel, on: (k) => { MulPane.pick(st, k); st.live = null; popup(null); keepView(); render(); } } : null, ...o, ...(o.cp === false ? { cp: null } : {}) }); };
-      const drawIt = st.drawIt = (gr, note, o) => { const w = q("#xl-gv"); if (bit(gr)) return drawDots(gr, note, o);
+      const drawIt = st.drawIt = (gr, note, o) => { const w = q("#xl-gv"); if (bit(gr)) { drawBits(CellKit, w, gr, note, o); drawBits(DotKit, q("#xl-dots"), gr, "", o); return; }
         const k0 = res.indexOf(shown), prevG = gr === g && k0 > 0 ? res[k0 - 1].graph : null;
         return graphView(w, gr, { tp: TP(), ctl: st.gv, base: prevG, prev: st.gv.diff !== false ? prevG : null, extra: gr === g ? val : {}, note, pick: editing && gr === cur ? (st.tool === "finegrain"
           ? { selEdges: st.split, onEdge: (e) => { const k = e.from + ">" + e.to;
@@ -2100,20 +2126,21 @@
       const w = q("#xl-gv"); if (host._gvKeep) { w._gv = host._gvKeep; host._gvKeep = null; } else if (host._gvLast && host._gvLast.graph === g) w._gv = host._gvLast;
       const conv = bit(g) && MulPane.playing(st, g);
       if (conv) MulPane.showConv(st, mulCtx(), conv); else await drawIt(g, "");
+      if (dots && !bit(g)) drawBits(DotKit, q("#xl-dots"), dots.graph, "");
       host._gvLast = w._gv; host._applyHl([]);
       if (wire) wire(host);
     }
     function nbTable() {
       const nb = st.nb; if (nb.error) return `<p class="bad">${esc(nb.error)}</p>`;
       const ok = nb.candidates.map((c, i) => ({ c, i })).filter(({ c }) => c.valid && c.after);
-      const bits = bit(st.cur), cost = (v) => bits ? v.full_adders + v.half_adders + v.final_adder_bits + v.delays : v.multipliers + v.adders + v.delays, CN = bits ? "FA + HA + final adder bits + R" : "M+A+R", TN = bits ? "CP/L" : "T_clk/L";
+      const bits = bit(st.cur), same = ({ c }) => isBits(c.after) === bits, cost = (v) => bits ? v.full_adders + v.half_adders + v.final_adder_bits + v.delays : v.multipliers + v.adders + v.delays, CN = bits ? "FA + HA + final adder bits + R" : "M+A+R", TN = bits ? "CP/L" : "T_clk/L";
       const obj = (c) => [cost(c.after), c.after.sample_period];
       const dom = (a, b) => { const A = obj(a), B = obj(b); return A[0] <= B[0] && A[1] <= B[1] && (A[0] < B[0] || A[1] < B[1]); };
-      const front = new Set(ok.filter(({ c }) => !ok.some(({ c: d }) => d !== c && dom(d, c))).map(({ i }) => i));
+      const front = new Set(ok.filter(same).filter(({ c }) => !ok.filter(same).some(({ c: d }) => d !== c && dom(d, c))).map(({ i }) => i));
       return `<p class="small">From the current design (${CN} ${cost(nb.before)}, ${TN} ${fmt(nb.before.sample_period)}). ● = Pareto on resources vs sample period.</p>
         <table class="mtab small"><tr><th>step</th><th>${CN}</th><th>${TN}</th><th></th></tr>
         ${nb.candidates.map((c, i) => `<tr><td>${front.has(i) ? '<b style="color:#1f6fb2">●</b> ' : ""}${esc(c.label)}${c.valid ? "" : `<div class="muted">✗ ${esc((c.checks || []).filter((k) => !k.ok).map((k) => k.id).join(", ") || c.error || "")}</div>`}</td>
-          ${c.after ? `<td>${obj(c)[0]}</td><td>${fmt(c.after.sample_period)}</td>` : "<td></td><td></td>"}
+          ${c.after && isBits(c.after) !== bits ? `<td colspan="2" class="muted">other level: ${fmt(c.after.full_adders)} FA, ${fmt(c.after.half_adders)} HA</td>` : c.after ? `<td>${obj(c)[0]}</td><td>${fmt(c.after.sample_period)}</td>` : "<td></td><td></td>"}
           <td style="white-space:nowrap">${c.valid && c.graph ? `<a href="#" data-nbv="${i}">preview</a> <button data-nb="${i}">Apply</button>` : ""}</td></tr>`).join("")}</table>
         <p class="muted small">${bits ? "The cost counts cells and registers one by one; AND gates and Booth selectors are not in it." : `Folding (Ch. 6) is in the list with N = 2, 4 and N = the number of multipliers (folding sets in ASAP order; use the Fold tool to choose your own). Retiming is listed with the registers placed for the shortest clock (§4.4.2); IIR designs also get look-ahead.`}</p>`;
     }
@@ -2132,7 +2159,9 @@
       st.steps = []; st.node = st.tree; popup(null); reset();
       if (o.fc) st.fc = { ...st.fc, points: "", moduli: "", ...o.fc };
       if (o.open) st[o.open].open = true;
-      st.tool = T.explorer; showPane("tool"); return render(); };
+      st.tool = T.explorer; showPane("tool");
+      if (s.level === "bit") return addStep({ op: "expand", params: { tree: s.tree || "array", adder: "fast" } });   // this tool works on single wires
+      return render(); };
     return { run, change: (c) => { st.h = c.h; st.form = c.form; clearValues(); reset(); render(); } };
   }
 
@@ -2153,7 +2182,7 @@
 
   // ---------------------------------------------------------------- from the knowledge base to the tool that executes a transformation
   const TOOL_NAMES = { transpose: "⇄ Transpose", pipeline: "✂ Pipeline cut", finegrain: "⫶ Fine-grain", retime: "⟳ Retime", lookahead: "↻ Look-ahead", unfold: "⧉ Unfold", parallel: "∥ Parallel", fastfir: "⚡ Fast FIR", fold: "⤓ Fold",
-    fastconv: "⊛ Fast conv.", systolic: "▦ Systolic", archmap: "⇆ Alg–arch map", reduce: "⟱ Reduce", rewire: "⇅ Rewire", recode: "± Recode" };
+    fastconv: "⊛ Fast conv.", systolic: "▦ Systolic", archmap: "⇆ Alg–arch map", reduce: "⟱ Reduce", rewire: "⇅ Rewire", recode: "± Recode", expand: "⊞ Full adders" };
   let XF = null;
   const loadXF = async () => XF || (XF = (await (await fetch("static/transformations.json", { cache: "no-cache" })).json()));
   const toolLine = (t, named) => { const T = t.tool || { kind: "none", reason: "" };
@@ -2462,7 +2491,7 @@
     // a block transform names its terminals x(n) and X(k) (Fig. 9.10); an unfolded copy j adds the index
     const isXf = nodes.some((n) => n.op && /^X\d/.test(n.id));
     const portLabel = (n) => { const xf = isXf && /^([xX])(\d+)(?:_(\d+))?$/.exec(n.id); if (xf) return `${xf[1]}(${xf[2]})${xf[3] ? sub(xf[3]) : ""}`;
-      const m = /^([xy])_?(\d+)?$/.exec(n.id), role = n.op === "input" ? "x" : "y";
+      const m = /^([xy])_?(\d+)?$/.exec(n.id), role = graph.mult ? (n.op === "input" ? "a" : "p") : n.op === "input" ? "x" : "y";
       return !m ? n.id : ins.length < 2 ? `${role}(n)` : `${role}(${ins.length}k${+m[2] ? "+" + m[2] : ""})`; };
     const fmtV = (v) => (Number.isInteger(v) ? String(v) : v.toFixed(2));
 
@@ -2557,7 +2586,7 @@
         const labC = R && R.comps ? R.comps.find((c) => c.kind === "label") : null;
         // the gain shown for the second stage of a split multiplier is the one of its first stage (one multiplication, two parts)
         const e1 = e.stage === 2 ? edges.find((x) => x.to === e.from && x.stage === 1) : null;
-        const gtxt = (x) => (String(x.gain) === "1" && x.multiplier !== true ? "" : String(x.gain).replace(/^\((.*)\)$/, "$1").replace(/([habc])(\d+)/g, (_, c, k) => c + sub(k)).replace(/\+ [−-]/g, "− ").replace(/^-1$/, "−1"));
+        const gtxt = (x) => (String(x.gain) === "1" && x.multiplier !== true ? "" : String(x.gain).replace(/^\((.*)\)$/, "$1").replace(/([habcd])(\d+)/g, (_, c, k) => c + sub(k)).replace(/\+ [−-]/g, "− ").replace(/^-1$/, "−1"));
         const g = e1 ? gtxt(e1) : gtxt(e), part = e.stage ? (e.stage === 1 ? "①" : "②") : "";
         for (const c of comps) {
           if (c.kind === "mult") {
@@ -2568,6 +2597,10 @@
             const a = c.ang * Math.PI / 180, vert = Math.abs(Math.sin(a)) > 0.7;
             mk("text", vert ? { x: c.x - 16, y: c.y + 5, class: "lbl it", "text-anchor": "end", "data-role": "label", "data-edge": ek }
               : { x: c.x, y: c.y - 16, class: "lbl it", "text-anchor": "middle", "data-role": "label", "data-edge": ek }, L).textContent = t;
+          } else if (c.kind === "shift") {   // shifted wires: no gate, only a factor of two
+            const bx = mk("g", { transform: `translate(${c.x},${c.y})` }, E), t = mk("title", {}, bx); t.textContent = `${c.txt}: the wires are shifted, no hardware`;
+            mk("rect", { x: -14, y: -10, width: 28, height: 20, rx: 10, class: "box", "data-role": "shift", "data-edge": ek }, bx);
+            mk("text", { x: 0, y: 5, class: "lbl small", "text-anchor": "middle" }, bx).textContent = c.txt;
           } else if (c.kind === "reg") {
             const a = c.ang * Math.PI / 180, vert = Math.abs(Math.sin(a)) > 0.7, w = vert ? 22 : 28, h = vert ? 28 : 22;   // the long side along the wire
             const bx = mk("g", { transform: `translate(${c.x},${c.y})` }, E);
@@ -2843,7 +2876,7 @@
         if (m2) { const e = graph.edges.find((x) => x.from === m2[1] && x.to === m2[2]), t = e && e.time != null ? +e.time : 0; tot += t; return `× ② <span class="muted">(${t})</span>`; }
         const k = allIn[q] || 0, ta = o.tp ? +o.tp.t_add : 1, nd = graph.nodes.find((x) => x.id === q), op = nd && nd.op;
         // I/O ports are path ends (p. 31-32), labelled by role; an output that sums k branches is also k − 1 adders
-        const nm = op === "input" ? (ins.length > 1 ? `input ${esc(q)}` : "x(n)") : op === "output" ? (outs.length > 1 ? `output ${esc(q)}` : "y(n)") : esc(q);
+        const nm = op === "input" ? (ins.length > 1 ? `input ${esc(q)}` : graph.mult ? "a" : "x(n)") : op === "output" ? (outs.length > 1 ? `output ${esc(q)}` : graph.mult ? "p" : "y(n)") : esc(q);
         if (k >= 2) { tot += (k - 1) * ta; return `${nm} <span class="muted">(+${k > 2 ? `×${k - 1}` : ""}, ${(k - 1) * ta})</span>`; } return nm; });
       const p = document.createElement("p"); p.className = "small"; p.style.padding = "0 10px 6px";
       p.innerHTML = `<span style="color:#d0312d">critical path</span>: ${parts.join(" → ")} = <b>${tot} u.t.</b> <span class="muted">(times in brackets; a multiplier sits on its branch, so the red path starts at the branch's source node)</span>`;
@@ -2867,7 +2900,7 @@
       else it.box = bbox(el);
       if (d.role === "mult") Object.assign(it, { op: d.op, edge: d.edge, stage: +d.stage || 0 });
       if (d.role === "reg") Object.assign(it, { edge: d.edge, n: +d.n });
-      if (d.role === "label") it.edge = d.edge;
+      if (d.role === "label" || d.role === "shift") it.edge = d.edge;
       if (d.role === "sign") { it.edge = d.edge; if (it.box) { const [x0, y0, x1, y1] = it.box, m = (y0 + y1) / 2; it.box = [x0, m - 2, x1, m + 4]; } }
       if (d.role === "adder") Object.assign(it, { k: +d.k, out: true });
       items.push(it);
@@ -3562,7 +3595,7 @@ M ${o(c).mults}, A ${o(c).adds}, R ${o(c).regs}, L ${c.intrinsics.par}; cp ops/s
     svg.innerHTML = "";
     const ops = fg.ops, io = fg.io, unitOf = (v) => (ops[v] ? ops[v].unit : v);
     const sub = (k) => String(k).replace(/\d/g, (d) => "₀₁₂₃₄₅₆₇₈₉"[+d]);
-    const gl = (g) => String(g).replace(/^\((.*)\)$/, "$1").replace(/([habc])(\d+)/g, (_, c, k) => c + sub(k));
+    const gl = (g) => String(g).replace(/^\((.*)\)$/, "$1").replace(/([habcd])(\d+)/g, (_, c, k) => c + sub(k));
     // the chain at each source's output, as long as its longest folded edge
     const chain = {};
     for (const e of fg.folded_edges) { const s = unitOf(e.from); chain[s] = Math.max(chain[s] || 0, e.DF); }
@@ -3573,12 +3606,12 @@ M ${o(c).mults}, A ${o(c).adds}, R ${o(c).regs}, L ${c.intrinsics.par}; cp ops/s
     const outs = [];
     for (const [v, es] of Object.entries(ins)) es.forEach((e, i) => {
       const src = tap(unitOf(e.from), e.DF), slot = ops[v] ? ops[v].order : 0;
-      if (!ops[v]) { outs.push({ src, to: v, slot, minus: e.sign === -1 }); return; }
+      if (!ops[v]) { outs.push({ src, to: v, slot, f: e.sign || 1 }); return; }
       const key = ops[v].unit + "|" + i; (ports[key] = ports[key] || new Map());
-      const m = ports[key]; const sl = m.get(src) || []; sl.push(slot); if (e.sign === -1) (sl.minus = sl.minus || new Set()).add(slot); m.set(src, sl); });
+      const m = ports[key]; const sl = m.get(src) || []; sl.push(slot); if ((e.sign || 1) !== 1) (sl.fac = sl.fac || {})[slot] = e.sign; m.set(src, sl); });
     const nodes = [], edges = [], lab = {};
     const node = (id, w, h, kind, text) => { nodes.push({ id, width: w, height: h }); lab[id] = { kind, text }; };
-    for (const [v, op] of Object.entries(io)) node(v, 30, 30, "io", Object.values(io).filter((q) => q === op).length > 1 ? v : op === "input" ? "x(n)" : "y(n)");
+    for (const [v, op] of Object.entries(io)) node(v, 30, 30, "io", Object.values(io).filter((q) => q === op).length > 1 ? v : opts.base && opts.base.mult ? (op === "input" ? "a(n)" : "p(n)") : op === "input" ? "x(n)" : "y(n)");
     const units = fg.nodes.filter((n) => n.op === "mult" || n.op === "add");
     for (const u of units) {
       node(u.id, 40, 40, u.op, u.id);
@@ -3589,7 +3622,8 @@ M ${o(c).mults}, A ${o(c).adds}, R ${o(c).regs}, L ${c.intrinsics.par}; cp ops/s
       }
     }
     for (const [s, L] of Object.entries(chain)) for (let d = 1; d <= L; d++) { node(tap(s, d), 26, 22, "reg", "D"); edges.push({ from: tap(s, d - 1), to: tap(s, d), label: "", reg: true }); }
-    const fmtSlots = (sl) => [...new Set(sl)].sort((a, b) => a - b).map((x) => `${N}l+${x}`).join(", ") + (sl.minus ? ` (− at ${[...sl.minus].map((x) => `${N}l+${x}`).join(", ")})` : "");   // − : subtracted in that slot
+    const facTxt = (f) => (f === -1 ? "−" : `×${f}`);
+    const fmtSlots = (sl) => [...new Set(sl)].sort((a, b) => a - b).map((x) => `${N}l+${x}`).join(", ") + (sl.fac ? ` (${[...new Set(Object.values(sl.fac))].map((f) => f !== -1 && [...new Set(sl)].every((x) => sl.fac[x] === f) ? facTxt(f) : `${facTxt(f)} at ${Object.keys(sl.fac).filter((x) => sl.fac[x] === f).map((x) => `${N}l+${x}`).join(", ")}`).join("; ")})` : "");   // − : subtracted in that slot, ×2: shifted
     for (const [key, m] of Object.entries(ports)) {
       const [u, i] = key.split("|");
       if (m.size === 1) { const [[src, sl]] = [...m.entries()]; edges.push({ from: src, to: u, label: fmtSlots(sl) }); continue; }
@@ -3597,7 +3631,7 @@ M ${o(c).mults}, A ${o(c).adds}, R ${o(c).regs}, L ${c.intrinsics.par}; cp ops/s
       for (const [src, sl] of m) edges.push({ from: src, to: mx, label: fmtSlots(sl) });
       edges.push({ from: mx, to: u, label: "" });
     }
-    for (const o of outs) edges.push({ from: o.src, to: o.to, label: fmtSlots([o.slot]) + (o.minus ? " (−)" : "") });
+    for (const o of outs) edges.push({ from: o.src, to: o.to, label: fmtSlots([o.slot]) + (o.f !== 1 ? ` (${facTxt(o.f)})` : "") });
     const tw = (t) => t.length * 6.2 + 6;
     // Layout. With the design before folding (opts.base) every unit stays where its first operation was drawn (book grid or
     // ELK), the input/output keep their places, register chains run along the row of their source and switches sit just

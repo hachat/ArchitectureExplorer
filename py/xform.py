@@ -27,7 +27,7 @@ def catalogue() -> dict:
     return {t["id"]: t for t in json.loads(rules.CATALOG.read_text())["transformations"]}
 
 
-NAMES = {"pipeline": "pipeline cut", "split": "fine-grain", "lookahead": "look-ahead", "fastfir": "fast FIR", "fastconv": "fast FIR from", "archmap": "map"}
+NAMES = {"pipeline": "pipeline cut", "split": "fine-grain", "lookahead": "look-ahead", "fastfir": "fast FIR", "fastconv": "fast FIR from", "archmap": "map", "expand": "full adders"}
 
 
 def _one(op: str, params: dict, label: str) -> tuple[str, list[dict]]:
@@ -61,7 +61,8 @@ def _cuts(g, tm, ta):
 
 
 def _split(g, tm, ta):
-    m = _mults(g)
+    import mulword
+    m = [] if mulword.is_word(g) else _mults(g)        # a row of AND gates has nothing to split
     crit = _critical(g, tm, ta)
     for share, name in ((0.5, "½ + ½"), (0.25, "¼ + ¾"), (0.75, "¾ + ¼")):
         if m:
@@ -165,14 +166,15 @@ def _fastconv(*choices):
 def _multiplier(*ops):
     def f(g, tm, ta):
         import multiplier
-        for op, params, label in multiplier.options(g) if multiplier.is_bitlevel(g) else ():
+        import mulword
+        for op, params, label in multiplier.options(g) if multiplier.is_bitlevel(g) else mulword.options(g):
             if op in ops:
                 yield _one(op, params, label)
     return f
 
 
 GENERATORS = {
-    "tree_reduce": _multiplier("reduce"), "wire_swap": _multiplier("rewire"), "booth_recode": _multiplier("recode"),
+    "bit_level": _multiplier("expand"), "tree_reduce": _multiplier("reduce"), "wire_swap": _multiplier("rewire"), "booth_recode": _multiplier("recode"),
     "transpose": _transpose, "pipeline": _cuts, "nodesplit": _split, "finegrain": _finegrain, "retime": _retime, "unfold": _unfold,
     "parallel": _parallel, "lookahead": _lookahead, "fastfir": _fastfir, "fold": _fold, "systolic": _systolic, "archmap": _archmap,
     "mod_cook_toom": _fastconv(({"method": "modified_cook_toom", "L": 2}, "2 × 2 block"), ({"instance": "ex823"}, "Example 8.2.3 (2 × 2)")),

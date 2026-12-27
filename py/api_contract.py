@@ -16,9 +16,14 @@ removal version, and are only removed in the next MAJOR.
 """
 from __future__ import annotations
 
-API_VERSION = "2.12.0"
+API_VERSION = "2.13.0"
 
 CHANGELOG = [
+    {"version": "2.13.0", "date": "2026-12-27",
+     "changes": ["Multipliers in whole rows: `multiplier_design` also returns `sfg`, a signal-flow graph with one branch b(i)·2ⁱ per partial-product row (it works with every "
+                 "general op: transpose, pipeline, retime, unfold, fold), and `forms`, the costs of its forms. Additive.",
+                 "Global op `expand` {tree, adder}: such a graph drawn in full and half adders. Op `reduce` takes {form: chain | horner | tree} for graphs of rows, `recode` works on both. Additive.",
+                 "Edges without a multiplier may have a numeric gain (a shift, 2ᵏ); DFG and folded edges carry it in `sign`, which was only −1 before. Additive."]},
     {"version": "2.12.0", "date": "2026-12-27",
      "changes": ["MCP `multiplier_design` / POST /api/multiplier {N, signed?, rows?, tree?, adder?, a?, b?}: binary multipliers at the bit level "
                  "(Parhi App. E.3 and §13.2; lean/DspKb/Multiplier.lean) as design graphs of full and half adders. Additive.",
@@ -491,7 +496,7 @@ TOOL_OUTPUTS: dict[str, dict] = {
         "adder": {"enum": ["ripple", "fast"]}, "graph": _ref("graph"), "designs": {"type": "array", "items": {"type": "object", "required": [
             "rows", "tree", "name", "full_adders", "half_adders", "stages", "tree_time", "final_adder_bits", "critical_path", "dots", "height"]}},
         "check": {"type": "object", "required": ["ok", "pairs"]}, "rules": {"type": "array"}, "time_unit": {"type": "string"}, "lean": {"type": "array"}, "book": _OBJ,
-        "a": {"type": "integer"}, "b": {"type": "integer"}, "p": {"type": "integer"}}}, _ERR]},
+        "sfg": _ref("graph"), "forms": {"type": "array", "items": {"type": "object", "required": ["rows", "form", "name", "row_count", "adders", "critical_path"]}}, "a": {"type": "integer"}, "b": {"type": "integer"}, "p": {"type": "integer"}}}, _ERR]},
     "multiplier_convert": {"oneOf": [{"type": "object", "required": ["from", "to", "tree", "moves", "swaps", "idle", "graph"], "properties": {
         "from": _OBJ, "to": _OBJ, "tree": {"type": "string"}, "swaps": {"type": "integer"}, "idle": {"type": "integer"}, "names": _OBJ, "lean": {"type": "array"},
         "moves": {"type": "array", "items": {"type": "object", "required": ["rule"], "properties": {"rule": {"enum": ["Z+", "W", "Z-"]}}}},
@@ -657,7 +662,7 @@ ROUTES: dict[str, dict] = {
                                                   "503": {"description": "Lean checker not installed on this server"}}}},
     "/api/rules/global": {"post": {"summary": "Apply a global graph operator after validity checks (MCP apply_global_rewrite)",
                                    "requestBody": {"required": True, "content": {_J: {"schema": {"type": "object", "required": ["op", "graph"], "properties": {
-                                       "op": {"enum": ["pipeline", "unfold", "transpose", "retime", "split", "fold", "parallel", "fastfir", "fastconv", "systolic", "archmap", "lookahead", "reduce", "rewire", "recode"]}, "graph": _ref("graph"),
+                                       "op": {"enum": ["pipeline", "unfold", "transpose", "retime", "split", "fold", "parallel", "fastfir", "fastconv", "systolic", "archmap", "lookahead", "reduce", "rewire", "recode", "expand"]}, "graph": _ref("graph"),
                                        "params": {"type": "object"}, "t_mult": {"type": "number"}, "t_add": {"type": "number"}}}}}},
                                    "responses": {**_ok(TOOL_OUTPUTS["apply_global_rewrite"]), "400": {"description": "bad request", "content": {_J: {"schema": _ERR}}}}}},
     "/api/ppa": {"post": {"summary": "PPA evaluation, Pareto front and weighted-cost ranking of candidate designs (MCP ppa_evaluate)",

@@ -185,10 +185,13 @@ GLOBAL_OPS = [
      "params": {"method": "clustered (any M) | scattered (M = 2, 4, 8, 16; one section per doubling) | scattered_direct (one section)",
                 "M": "registers wanted in the loop, ≥ 2", "values": "optional {a1: 0.5, …}: checks that clustered look-ahead adds no unstable pole"},
      "function_metric": "function"},
+    {"id": "expand", "catalogue": "bit_level", "apply": "expand",
+     "relation": "same product: every row of the signal-flow graph drawn as its bits, every row adder as full and half adders (Mul.multiplier_correct)",
+     "params": {"tree": "array | wallace | dadda (default: array for a chain of rows, wallace for a tree)", "adder": "final adder: ripple | fast"}, "function_metric": "function"},
     {"id": "reduce", "catalogue": "tree_reduce", "apply": "reduce",
-     "relation": "same product: another adder tree on the same dots, reached by exchanging equal-weight wires and adding or removing idle adders "
-                 "(Mul.swaps_connect, Mul.conserve)",
-     "params": {"tree": "array | wallace | dadda (default: keep)", "adder": "final adder: ripple | fast (default: keep)"}, "function_metric": "function"},
+     "relation": "same product: the same rows or dots added in another order (rows: Mul.SumTree.multiplies, Mul.horner_correct; dots: Mul.swaps_connect, Mul.conserve)",
+     "params": {"tree": "design in full adders: array | wallace | dadda (default: keep)", "adder": "its final adder: ripple | fast (default: keep)",
+                "form": "signal-flow graph of rows: chain | horner | tree"}, "function_metric": "function"},
     {"id": "rewire", "catalogue": "wire_swap", "apply": "rewire",
      "relation": "same product: only wires of equal weight changed places (Mul.swaps_connect, Mul.conserve)",
      "params": {"swaps": "list of [wire, wire]; a wire is A<k>.s or A<k>.c (sum or carry of adder A<k>) or the id of a dot",
@@ -198,7 +201,7 @@ GLOBAL_OPS = [
      "relation": "same product from other partial products; the adder tree is rebuilt for them",
      "params": {"rows": "booth (radix-4 Booth) | and (one row per multiplier bit)"}, "function_metric": "function"},
 ]
-MUL_OPS = ("reduce", "rewire", "recode")          # binary multipliers (multiplier.py)
+MUL_OPS = ("expand", "reduce", "rewire", "recode")          # binary multipliers (multiplier.py)
 
 
 def _catalogue() -> dict:
@@ -230,7 +233,10 @@ def _checks(op: str, graph: dict, params: dict, t_mult: float = 2.0, t_add: floa
     if graph.get("kind") == "folded":
         return [{"id": "not_folded", "ok": False, "detail": "a folded architecture is final here; go back to the design before folding"}]
     import multiplier
+    import mulword
     if op in MUL_OPS:
+        if op == "expand" or mulword.is_word(graph):
+            return mulword.checks(op, graph, params)
         return multiplier.checks(op, graph, params)
     if op == "fold":
         if multiplier.is_bitlevel(graph):
@@ -352,7 +358,8 @@ def _apply_algorithm(op: str, graph: dict, params: dict) -> dict:
         return lookahead.apply(graph, params)
     if op in MUL_OPS:
         import multiplier
-        return multiplier.apply(op, graph, params)
+        import mulword
+        return (mulword if mulword.is_word(graph) else multiplier).apply(op, graph, params)
     taps = graphs.fir_taps(graph)
     if op == "fastconv":
         import fastconv
@@ -369,6 +376,9 @@ def _apply_algorithm(op: str, graph: dict, params: dict) -> dict:
 def apply_global(op: str, graph: dict, params: dict | None = None, analyze: bool = True,
                  t_mult: float = 2.0, t_add: float = 1.0) -> dict:
     params = params or {}
+    import mulword
+    if mulword.is_word(graph):
+        t_mult = 0.0            # a "multiplier" is a row of AND gates here, whose time the book leaves out (p. 494)
     meta = next((g for g in global_ops() if g["id"] == op), None)
     if meta is None:
         return {"error": f"unknown global operator {op!r}; use one of " + ", ".join(g["id"] for g in GLOBAL_OPS)}
@@ -454,7 +464,9 @@ def neighbours(graph: dict, t_mult: float = 2.0, t_add: float = 1.0, max_nodes: 
     bitlevel = multiplier.is_bitlevel(graph)
     cands: list[tuple[str, dict, str]] = [] if bitlevel else [("transpose", {}, "transpose")]
     if bitlevel:
-        cands += [(op, p, label) for op, p, label in multiplier.options(graph)]
+        cands += multiplier.options(graph)
+    import mulword
+    cands += mulword.options(graph)
     nm = before.get("multipliers") or 0
     for N in () if bitlevel else sorted({2, 4, nm} - {0, 1}):
         cands.append(("fold", {"N": N}, f"fold N = {N} (folding sets in ASAP order)"))

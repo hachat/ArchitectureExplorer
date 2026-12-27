@@ -358,6 +358,8 @@ def view(graph: dict, start: dict | None = None, N: int | None = None, sources: 
     c<i> the cosine cos(iπ/2N); leave it out to keep the names as symbols."""
     if N is not None and N not in DCT.SIZES:
         raise TransferError(f"N must be one of {', '.join(map(str, DCT.SIZES))}, not {N}")
+    import mulword
+    graph, start = mulword.in_bits(graph), mulword.in_bits(start) if start else start        # Booth digits in the bits of b
     net = Net(graph, N, sources, sinks)
     M = net.matrix()
     L = len(net.ins)
